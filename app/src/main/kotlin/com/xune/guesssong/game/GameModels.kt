@@ -1,8 +1,31 @@
 package com.xune.guesssong.game
 
 import com.xune.guesssong.core.Difficulty
+import com.xune.guesssong.core.ScoreBreakdown
 import com.xune.guesssong.data.AudioSource
 import com.xune.guesssong.data.Song
+
+/** 道具：每局各限 1 次，费用从本题得分扣除（最低保底 10 分，不出现负分） */
+enum class Item(val key: String, val label: String, val cost: Int, val desc: String) {
+    FIFTY("fifty", "50:50", 30, "排除两个错误选项"),
+    HINT("hint", "歌手年份", 20, "显示歌手与发行年份"),
+    EXTEND("extend", "延长 4 秒", 40, "当前片段多听 4 秒");
+
+    companion object {
+        fun from(key: String?): Item? = entries.firstOrNull { it.key == key }
+    }
+}
+
+/** 复习局来源：错题本 / 收藏 / 混合 */
+enum class ReviewMode(val key: String, val label: String) {
+    WRONG("wrong", "错题复习"),
+    FAVORITES("favorites", "收藏复习"),
+    MIX("mix", "混合复习");
+
+    companion object {
+        fun from(key: String?): ReviewMode? = entries.firstOrNull { it.key == key }
+    }
+}
 
 data class Question(
     val song: Song,
@@ -34,11 +57,22 @@ data class Run(
     val correct: Int = 0,
     val index: Int = 0,
     val finished: Boolean = false,
+    /** 复习局：不计分、不写战绩、不标记已出 */
+    val review: Boolean = false,
+    val reviewMode: ReviewMode? = null,
+    val movedOut: Int = 0,
+    val movedOutTitles: List<String> = emptyList(),
 ) {
     val current: Question get() = questions[index]
     val total: Int get() = questions.size
     val isLast: Boolean get() = index == questions.size - 1
 }
+
+data class SummarySong(
+    val song: Song,
+    val correct: Boolean,
+    val chosenIndex: Int?,
+)
 
 data class RunSummary(
     val runId: String,
@@ -47,7 +81,11 @@ data class RunSummary(
     val score: Int,
     val correct: Int,
     val total: Int,
-    val songs: List<Song>,
+    val songs: List<SummarySong>,
+    val isNewBest: Boolean = false,
+    val review: Boolean = false,
+    val movedOut: Int = 0,
+    val movedOutSongs: List<String> = emptyList(),
 )
 
 data class AnswerOutcome(
@@ -56,7 +94,10 @@ data class AnswerOutcome(
     val correct: Boolean,
     val timedOut: Boolean,
     val scoreDelta: Int,
-    val summary: RunSummary?,
+    val breakdown: ScoreBreakdown,
+    val movedOut: Int = 0,
+    val review: Boolean = false,
+    val summary: RunSummary? = null,
 )
 
 data class RunRequest(
@@ -80,6 +121,18 @@ object Categories {
         CategoryInfo("jpop", "日语流行", listOf("米津玄師", "YOASOBI", "RADWIMPS", "Aimer", "宇多田ヒカル", "King Gnu", "Ado")),
         CategoryInfo("kpop", "韩语流行", listOf("IU", "NewJeans", "BLACKPINK", "BIGBANG")),
     )
+
+    /** 首页曲库卡片的展示描述（与 Web 版视觉一致） */
+    fun descOf(key: String): String = when (key) {
+        MIX -> "粤语4+华语5+欧美1"
+        "cantonese" -> "港乐经典"
+        "mandopop" -> "华语老歌金曲"
+        "westpop" -> "英文流行金曲"
+        "jpop" -> "日系流行金曲"
+        "kpop" -> "韩系流行热单"
+        CUSTOM -> "多名歌手任意混搭"
+        else -> ""
+    }
 }
 
 data class CategoryInfo(

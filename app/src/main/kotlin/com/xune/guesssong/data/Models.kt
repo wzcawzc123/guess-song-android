@@ -19,6 +19,8 @@ data class Song(
     val provider: String = PROVIDER_GATEWAY,
     val previewUrl: String? = null,
     val category: String? = null,
+    /** 发行年份（iTunes 提供；网关曲目暂无） */
+    val releaseYear: Int? = null,
 ) {
     val songKey: String get() = com.xune.guesssong.core.SongText.songKey(title, artist)
     val isPreviewOnly: Boolean get() = provider == PROVIDER_ITUNES

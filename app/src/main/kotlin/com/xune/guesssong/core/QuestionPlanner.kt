@@ -46,10 +46,11 @@ object QuestionPlanner {
     ): QuestionTiming {
         val clip = difficulty.clipSeconds.toDouble()
         if (!fullLength) {
+            // 试听源只有 30 秒：高潮目标 40 秒，由播放器循环补满
             return QuestionTiming(
                 guessStartSec = maxOf(0.0, PREVIEW_SECONDS - clip - 2),
                 chorusStartSec = 0.0,
-                chorusSeconds = PREVIEW_SECONDS,
+                chorusSeconds = 40.0,
             )
         }
         val duration = maxOf(30.0, (durationMs ?: 240_000L) / 1000.0)

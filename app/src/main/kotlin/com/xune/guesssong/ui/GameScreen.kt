@@ -1,298 +1,587 @@
 package com.xune.guesssong.ui
 
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
 import androidx.compose.ui.platform.LocalUriHandler
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextDecoration
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.xune.guesssong.GamePhase
 import com.xune.guesssong.GameViewModel
 import com.xune.guesssong.PlayMode
 import com.xune.guesssong.Screen
 import com.xune.guesssong.audio.AudioController
+import com.xune.guesssong.core.Difficulty
 import com.xune.guesssong.core.Scoring
+import com.xune.guesssong.data.AudioSource
+import com.xune.guesssong.data.Song
+import com.xune.guesssong.game.AnswerOutcome
+import com.xune.guesssong.game.Item
 import com.xune.guesssong.game.Question
 import com.xune.guesssong.game.Run
-import top.yukonga.miuix.kmp.basic.Button
-import top.yukonga.miuix.kmp.basic.ButtonDefaults
-import top.yukonga.miuix.kmp.basic.Card
-import top.yukonga.miuix.kmp.basic.CardDefaults
-import top.yukonga.miuix.kmp.basic.HorizontalDivider
+import com.xune.guesssong.game.RunSummary
+import com.xune.guesssong.game.SummarySong
 import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.IconButton
 import top.yukonga.miuix.kmp.basic.InfiniteProgressIndicator
-import top.yukonga.miuix.kmp.basic.LinearProgressIndicator
-import top.yukonga.miuix.kmp.basic.Scaffold
 import top.yukonga.miuix.kmp.basic.Slider
-import top.yukonga.miuix.kmp.basic.SmallTitle
-import top.yukonga.miuix.kmp.basic.SmallTopAppBar
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.basic.TextButton
 import top.yukonga.miuix.kmp.icon.MiuixIcons
 import top.yukonga.miuix.kmp.icon.symbol.Close1
-import top.yukonga.miuix.kmp.icon.symbol.Music1
-import top.yukonga.miuix.kmp.icon.symbol.Pause
-import top.yukonga.miuix.kmp.icon.symbol.Play
+import top.yukonga.miuix.kmp.icon.symbol.Favorites
+import top.yukonga.miuix.kmp.icon.symbol.FavoritesFill
 import top.yukonga.miuix.kmp.icon.symbol.Refresh
 import top.yukonga.miuix.kmp.symbol.rememberSymbolPainter
 import top.yukonga.miuix.kmp.theme.MiuixTheme
+import kotlin.math.abs
+import kotlin.math.min
 
 @Composable
 fun GameScreen(vm: GameViewModel) {
     val run = vm.run
     if (run == null) {
-        vm.navigate(Screen.Home)
+        LaunchedEffect(Unit) { vm.navigate(Screen.Home) }
         return
     }
-    if (vm.showSummary) {
-        SummaryContent(vm, run)
-    } else {
-        QuestionContent(vm, run)
-    }
+    if (vm.showSummary) SummaryContent(vm, run) else GameContent(vm, run)
 }
 
+private fun formatClock(ms: Long): String {
+    val total = (ms.coerceAtLeast(0) / 1000)
+    return "%d:%02d".format(total / 60, total % 60)
+}
+
+private fun fmtHistory(at: Long): String = java.text.SimpleDateFormat("MM-dd HH:mm", java.util.Locale.getDefault()).format(java.util.Date(at))
+
+// ============================================================
+// 答题页
+// ============================================================
 @Composable
-private fun QuestionContent(vm: GameViewModel, run: Run) {
+private fun GameContent(vm: GameViewModel, run: Run) {
     val question = run.current
     val audioState by vm.audio.state.collectAsState()
-    val scrollState = rememberScrollState()
+    val reduce = vm.reduceMotion || LocalReduceMotion.current
 
-    Scaffold(
-        modifier = Modifier.fillMaxSize(),
-        containerColor = MiuixTheme.colorScheme.surface,
-        topBar = {
-            SmallTopAppBar(
-                title = run.label,
-                subtitle = "第 ${run.index + 1} / ${run.total} 题 · ${run.difficulty.label}",
-                navigationIcon = {
-                    IconButton(onClick = { vm.quitRun() }) {
-                        Icon(
-                            painter = rememberSymbolPainter(MiuixIcons.Symbol.Close1),
-                            contentDescription = "退出本局",
-                            tint = MiuixTheme.colorScheme.onSurface,
-                        )
+    BoxWithConstraints(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(Brush.verticalGradient(0f to Stage.BgCenter, 0.55f to Stage.Bg, 1f to Color(0xFF07070B)))
+            .then(if (vm.answered) Modifier.stageWash(vm.coverColor) else Modifier)
+            .onPreviewKeyEvent { e ->
+                if (e.type == KeyEventType.KeyDown && vm.phase == GamePhase.REVEALED) {
+                    val idx = when (e.key) {
+                        Key.One -> 0
+                        Key.Two -> 1
+                        Key.Three -> 2
+                        Key.Four -> 3
+                        Key.A -> 0
+                        Key.B -> 1
+                        Key.C -> 2
+                        Key.D -> 3
+                        else -> -1
                     }
-                },
-                actions = {
-                    Text(
-                        text = "${run.score} 分",
-                        style = MiuixTheme.textStyles.title4,
-                        color = MiuixTheme.colorScheme.primary,
-                        modifier = Modifier.padding(end = 16.dp),
-                    )
-                },
-            )
-        },
-    ) { padding ->
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(padding)
-                .verticalScroll(scrollState)
-                .padding(horizontal = 16.dp)
-                .padding(bottom = 28.dp),
-        ) {
-            CountdownBar(vm)
-            Spacer(Modifier.height(10.dp))
-            StageCard(vm, question, audioState)
-            Spacer(Modifier.height(14.dp))
-            SmallTitle("选出正确的歌名", modifier = Modifier.padding(horizontal = 0.dp))
-            OptionsSection(vm, question)
-            if (question.answered) {
-                Spacer(Modifier.height(14.dp))
-                RevealSection(vm, question, run, audioState)
-            }
-        }
-    }
-}
-
-@Composable
-private fun CountdownBar(vm: GameViewModel) {
-    val remaining = vm.countdownMs
-    val total = Scoring.QUESTION_TIME_MS.toFloat()
-    val fraction = when {
-        remaining == null -> 1f
-        else -> (remaining / total).coerceIn(0f, 1f)
-    }
-    val urgent = remaining != null && remaining <= Scoring.OPTIONS_REVEAL_MS
-    val seconds = when {
-        remaining == null -> "30"
-        else -> ((remaining + 999) / 1000).coerceAtLeast(0).toString()
-    }
-    Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-        Text(
-            text = "倒计时",
-            style = MiuixTheme.textStyles.footnote1,
-            color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-            modifier = Modifier.weight(1f),
-        )
-        Text(
-            text = if (vm.countdownStarted) "${seconds}s" else "30s",
-            style = MiuixTheme.textStyles.title4,
-            color = if (urgent) MiuixTheme.colorScheme.error else MiuixTheme.colorScheme.primary,
-        )
-    }
-    Spacer(Modifier.height(6.dp))
-    LinearProgressIndicator(progress = { fraction }, modifier = Modifier.fillMaxWidth())
-    if (!vm.countdownStarted) {
-        Spacer(Modifier.height(4.dp))
-        Text(
-            text = if (vm.currentQuestion?.answered == true) "" else "点「播放片段」后开始 30 秒倒计时，剩 8 秒自动亮出选项",
-            style = MiuixTheme.textStyles.footnote2,
-            color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-        )
-    }
-}
-
-@Composable
-private fun StageCard(vm: GameViewModel, question: Question, audioState: AudioController.State) {
-    val clipTotalMs = question.clipSeconds * 1000L
-    val preparing = audioState.phase == AudioController.Phase.PREPARING && vm.playMode == PlayMode.CLIP
-    val playing = audioState.phase == AudioController.Phase.PLAYING && vm.playMode == PlayMode.CLIP
-    Card(insideMargin = AppCardPadding, modifier = Modifier.fillMaxWidth()) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Box(
-                modifier = Modifier
-                    .size(44.dp)
-                    .clip(CircleShape),
-                contentAlignment = Alignment.Center,
+                    if (idx in 0 until question.options.size && idx !in vm.eliminated) {
+                        vm.chooseOption(idx)
+                        true
+                    } else false
+                } else false
+            },
+    ) {
+        val wide = maxWidth >= 1024.dp && maxWidth > maxHeight
+        if (wide) {
+            Row(
+                modifier = Modifier.fillMaxSize().padding(horizontal = 24.dp, vertical = 14.dp),
+                horizontalArrangement = Arrangement.spacedBy(24.dp),
             ) {
-                Icon(
-                    painter = rememberSymbolPainter(MiuixIcons.Symbol.Music1),
-                    contentDescription = null,
-                    modifier = Modifier.size(30.dp),
-                    tint = MiuixTheme.colorScheme.primary,
+                StageColumn(
+                    vm = vm,
+                    run = run,
+                    audioState = audioState,
+                    wide = true,
+                    modifier = Modifier.weight(0.55f).fillMaxHeight(),
+                    onQuitClick = { vm.askQuit() },
+                )
+                AnswerColumn(
+                    vm = vm,
+                    run = run,
+                    question = question,
+                    audioState = audioState,
+                    wide = true,
+                    modifier = Modifier.weight(0.45f).fillMaxHeight(),
                 )
             }
-            Spacer(Modifier.width(10.dp))
-            Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    text = if (question.answered) "揭晓阶段" else if (playing) "正在播放片段…" else if (preparing) "正在加载片段…" else "听片段，猜歌名",
-                    style = MiuixTheme.textStyles.title4,
-                    color = MiuixTheme.colorScheme.onSurface,
+        } else {
+            Column(modifier = Modifier.fillMaxSize()) {
+                StageColumn(
+                    vm = vm,
+                    run = run,
+                    audioState = audioState,
+                    wide = false,
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
+                    onQuitClick = { vm.askQuit() },
                 )
-                Spacer(Modifier.height(2.dp))
-                Text(
-                    text = vm.audioNotice.ifEmpty { "点「播放片段」听一段" },
-                    style = MiuixTheme.textStyles.footnote2,
-                    color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                AnswerColumn(
+                    vm = vm,
+                    run = run,
+                    question = question,
+                    audioState = audioState,
+                    wide = false,
+                    modifier = Modifier.weight(1f).fillMaxWidth().padding(horizontal = 16.dp),
                 )
             }
         }
-        if (vm.countdownStarted && !question.answered) {
-            Spacer(Modifier.height(10.dp))
-            val clipPosition = if (vm.playMode == PlayMode.CLIP) audioState.positionMs.coerceAtMost(clipTotalMs) else 0L
-            LinearProgressIndicator(
-                progress = { if (clipTotalMs <= 0) 0f else (clipPosition.toFloat() / clipTotalMs).coerceIn(0f, 1f) },
-                modifier = Modifier.fillMaxWidth(),
+
+        ScoreFloatOverlay(vm)
+        ToastHost(vm.toastMessage) { vm.consumeToast() }
+
+        if (vm.quitDialog) {
+            ConfirmDialog(
+                title = "退出本局？",
+                message = "当前进度与得分不会保存，退出后这局作废。",
+                confirmText = "退出",
+                danger = true,
+                onConfirm = { vm.confirmQuit() },
+                onDismiss = { vm.cancelQuit() },
             )
-            Spacer(Modifier.height(4.dp))
-            Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                Text(
-                    text = "${formatMs(clipPosition)} / ${formatMs(clipTotalMs)}",
-                    style = MiuixTheme.textStyles.footnote2,
-                    color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-                    modifier = Modifier.weight(1f),
-                )
-                if (vm.sourceLabel.isNotEmpty()) {
-                    Text(
-                        text = vm.sourceLabel,
-                        style = MiuixTheme.textStyles.footnote2,
-                        color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-                    )
-                }
-            }
         }
-        Spacer(Modifier.height(12.dp))
-        val error = vm.playbackError
-        if (error != null) {
+    }
+}
+
+@Composable
+private fun ScoreFloatOverlay(vm: GameViewModel) {
+    val outcome = vm.outcome ?: return
+    if (vm.reduceMotion || !outcome.correct || outcome.review || outcome.scoreDelta <= 0) return
+    key(outcome) {
+        val progress = remember { Animatable(0f) }
+        LaunchedEffect(Unit) { progress.animateTo(1f, tween(700, easing = FastOutSlowInEasing)) }
+        Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
             Text(
-                text = "音源不可用：$error",
-                style = MiuixTheme.textStyles.body2,
-                color = MiuixTheme.colorScheme.error,
+                text = "+${outcome.scoreDelta}",
+                color = Stage.GoldHi,
+                fontSize = 30.sp,
+                fontWeight = FontWeight.Black,
+                modifier = Modifier
+                    .padding(start = 40.dp, bottom = 60.dp)
+                    .graphicsLayer {
+                        val t = progress.value
+                        alpha = 1f - t * t
+                        translationY = -140.dp.toPx() * t
+                        val sc = 1.15f - 0.45f * t
+                        scaleX = sc
+                        scaleY = sc
+                    },
             )
-            Spacer(Modifier.height(8.dp))
-            TextButton(
-                text = "重试播放",
-                onClick = { vm.retryPlayback() },
-                modifier = Modifier.fillMaxWidth(),
-                colors = ButtonDefaults.textButtonColorsPrimary(),
-            )
-        } else if (!question.answered) {
-            if (preparing) {
-                Row(
-                    modifier = Modifier.fillMaxWidth().padding(vertical = 10.dp),
-                    horizontalArrangement = Arrangement.Center,
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    InfiniteProgressIndicator(modifier = Modifier.size(20.dp))
-                    Spacer(Modifier.width(10.dp))
-                    Text("正在缓冲音频…", style = MiuixTheme.textStyles.body2, color = MiuixTheme.colorScheme.onSurfaceVariantSummary)
-                }
-            } else {
-                Button(
-                    onClick = { vm.playClip() },
-                    modifier = Modifier.fillMaxWidth(),
-                    colors = ButtonDefaults.buttonColorsPrimary(),
-                    minHeight = 48.dp,
-                ) {
-                    Icon(
-                        painter = rememberSymbolPainter(if (playing) MiuixIcons.Symbol.Refresh else MiuixIcons.Symbol.Play),
-                        contentDescription = null,
-                        modifier = Modifier.size(20.dp),
-                        tint = MiuixTheme.colorScheme.onPrimary,
-                    )
+        }
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun StageColumn(
+    vm: GameViewModel,
+    run: Run,
+    audioState: AudioController.State,
+    wide: Boolean,
+    modifier: Modifier = Modifier,
+    onQuitClick: () -> Unit,
+) {
+    val reduce = vm.reduceMotion || LocalReduceMotion.current
+    val playing = vm.playMode == PlayMode.CLIP && audioState.phase == AudioController.Phase.PLAYING
+    val urgent = !vm.answered && vm.started && vm.countdownMs <= 5000L
+    val warn = !vm.answered && vm.started && vm.countdownMs in 5001L..8000L
+    val ringColor = when {
+        urgent -> Stage.Red
+        warn -> Stage.Orange
+        else -> Stage.Gold
+    }
+    val ringProgress = if (vm.started) (vm.countdownMs.toFloat() / Scoring.QUESTION_TIME_MS).coerceIn(0f, 1f) else 1f
+
+    // 唱片旋转：开启时匀速转，暂停/结束时平滑减速
+    val angle = remember { mutableFloatStateOf(12f) }
+    val playingState = rememberUpdatedState(playing)
+    LaunchedEffect(reduce) {
+        if (reduce) return@LaunchedEffect
+        var last = withFrameNanos { it }
+        var speed = 0f
+        while (true) {
+            val now = withFrameNanos { it }
+            val dt = ((now - last) / 1_000_000_000f).coerceIn(0f, 0.1f)
+            last = now
+            val target = if (playingState.value) 360f / 7f else 0f
+            speed += (target - speed) * min(1f, dt * 3.2f)
+            if (abs(speed) > 0.02f) {
+                angle.floatValue = (angle.floatValue + speed * dt) % 360f
+            }
+        }
+    }
+
+    // 紧急倒计时脉冲
+    val pulse = rememberInfiniteTransition(label = "pulse")
+    val pulseScale by pulse.animateFloat(
+        initialValue = 1f,
+        targetValue = if (urgent) 1.03f else 1f,
+        animationSpec = infiniteRepeatable(tween(450, easing = FastOutSlowInEasing), RepeatMode.Reverse),
+        label = "pulseScale",
+    )
+
+    Column(modifier = modifier, horizontalAlignment = Alignment.CenterHorizontally) {
+        Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            IconButton(onClick = onQuitClick) {
+                Icon(painter = rememberSymbolPainter(MiuixIcons.Symbol.Close1), contentDescription = "退出本局", tint = Stage.Text)
+            }
+            Row(modifier = Modifier.weight(1f).padding(start = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    run.label,
+                    color = Stage.Text,
+                    fontSize = 15.sp,
+                    fontWeight = FontWeight.Bold,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f, fill = false),
+                )
+                if (run.review) {
                     Spacer(Modifier.width(8.dp))
                     Text(
-                        text = when {
-                            !vm.countdownStarted -> "播放片段"
-                            vm.replays > 0 -> "重听片段（已重听 ${vm.replays} 次 · 每次 -${Scoring.REPLAY_PENALTY} 分）"
-                            else -> "重听片段"
-                        },
-                        style = MiuixTheme.textStyles.button,
-                        color = MiuixTheme.colorScheme.onPrimary,
+                        "复习局 · 不计分",
+                        color = Stage.Orange,
+                        fontSize = 10.sp,
+                        fontWeight = FontWeight.ExtraBold,
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(50))
+                            .background(Stage.OrangeSoft)
+                            .border(1.dp, Stage.Orange.copy(alpha = 0.35f), RoundedCornerShape(50))
+                            .padding(horizontal = 8.dp, vertical = 2.dp),
                     )
                 }
             }
+            Text("第 ${run.index + 1} / ${run.total} 题", color = Stage.Text2, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+        }
+
+        // 唱片舞台（在可用空间内自适应大小）
+        BoxWithConstraints(
+            modifier = Modifier.weight(1f, fill = wide).fillMaxWidth().padding(vertical = if (wide) 4.dp else 2.dp),
+            contentAlignment = Alignment.Center,
+        ) {
+            val base = if (wide) min(maxWidth.value * 0.78f, maxHeight.value * 0.92f) else min(maxWidth.value * 0.62f, 270f)
+            val vinylSize = base.coerceAtLeast(120f).dp
+            Box(modifier = Modifier.size(vinylSize * 1.0f).graphicsLayer {
+                scaleX = pulseScale
+                scaleY = pulseScale
+            }, contentAlignment = Alignment.Center) {
+                CountdownRing(
+                    progress = ringProgress,
+                    color = ringColor,
+                    modifier = Modifier.size(vinylSize),
+                    stroke = if (wide) 5.dp else 4.dp,
+                )
+                VinylFlipCard(
+                    flipped = vm.answered,
+                    modifier = Modifier
+                        .size(vinylSize * 0.84f)
+                        .clip(CircleShape),
+                    front = { VinylDisc(angleDeg = angle.floatValue, modifier = Modifier.fillMaxSize()) },
+                    back = {
+                        val cover = vm.outcome?.question?.song?.coverUrl ?: vm.currentQuestion?.song?.coverUrl ?: ""
+                        Box(
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .clip(CircleShape)
+                                .background(Color(0xFF17171F))
+                                .border(1.dp, Stage.Stroke, CircleShape),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            if (cover.isNotBlank()) {
+                                RemoteImage(url = cover, modifier = Modifier.fillMaxSize(), contentDescription = "歌曲封面")
+                            } else {
+                                Text("♪", color = Stage.Text3, fontSize = 42.sp)
+                            }
+                        }
+                    },
+                )
+                // 连对里程碑粒子
+                ParticleBurst(trigger = vm.streakBurst, modifier = Modifier.size(vinylSize * 1.6f))
+            }
+        }
+
+        WaveformBars(
+            active = playing || (vm.playMode == PlayMode.CHORUS && audioState.phase == AudioController.Phase.PLAYING),
+            modifier = Modifier.width(if (wide) 240.dp else 200.dp).height(if (wide) 30.dp else 24.dp),
+            barCount = 24,
+        )
+        Spacer(Modifier.height(if (wide) 10.dp else 8.dp))
+
+        // 舞台操作按钮（窄屏自动换行）
+        FlowRow(
+            horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.CenterHorizontally),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+            modifier = Modifier.fillMaxWidth(),
+        ) {
+            if (!vm.started) {
+                GoldButton(
+                    text = "▶ 播放片段",
+                    onClick = { vm.playClip() },
+                    modifier = Modifier.widthIn(min = 200.dp),
+                    height = 54,
+                )
+            } else if (!vm.answered) {
+                GhostButton(
+                    text = if (vm.replays > 0) "重听 -15 分 ×${vm.replays}" else "重听（-15 分）",
+                    onClick = { vm.replayClip() },
+                    height = 48,
+                )
+                if (!vm.revealed) {
+                    GhostButton(text = "显示答案选项", onClick = { vm.revealOptions() }, height = 48)
+                }
+                if (question_sources(vm) > 1) {
+                    GhostButton(text = "换音源", onClick = { vm.switchSource() }, height = 48)
+                }
+            }
+        }
+
+        // 道具提示条
+        vm.hintInfo?.let { h ->
+            Spacer(Modifier.height(8.dp))
+            Text(
+                text = "提示 · 歌手 ${h.artist} · ${h.year?.let { "$it 年" } ?: "年份未知"}${if (h.album.isNotBlank()) " · ${h.album}" else ""}",
+                color = Stage.GoldHi,
+                fontSize = 12.sp,
+                fontWeight = FontWeight.SemiBold,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier
+                    .clip(RoundedCornerShape(50))
+                    .background(Stage.GoldSoft)
+                    .border(1.dp, Stage.GoldLine, RoundedCornerShape(50))
+                    .padding(horizontal = 12.dp, vertical = 5.dp),
+            )
+        }
+
+        if (vm.sourceLine.isNotBlank()) {
+            Spacer(Modifier.height(6.dp))
+            Text(vm.sourceLine, color = Stage.Text3, fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        }
+        vm.playbackError?.let { err ->
+            Spacer(Modifier.height(4.dp))
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text("音源不可用：$err", color = Stage.Red, fontSize = 12.sp, modifier = Modifier.weight(1f, fill = false))
+                TextButton(text = "重试", onClick = { vm.retryPlayback() })
+            }
+        }
+        if (vm.stageHint.isNotBlank()) {
+            Spacer(Modifier.height(2.dp))
+            Text(vm.stageHint, color = Stage.Text2, fontSize = 12.sp, textAlign = TextAlign.Center, maxLines = 2, overflow = TextOverflow.Ellipsis)
         }
     }
 }
 
-private fun optionLetter(index: Int): String = listOf("A", "B", "C", "D", "E", "F").getOrElse(index) { "?" }
+private fun question_sources(vm: GameViewModel): Int = vm.currentQuestion?.sources?.size ?: 0
+
+@Composable
+private fun AnswerColumn(
+    vm: GameViewModel,
+    run: Run,
+    question: Question,
+    audioState: AudioController.State,
+    wide: Boolean,
+    modifier: Modifier = Modifier,
+) {
+    Column(modifier = modifier) {
+        Column(modifier = Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(bottom = 8.dp)) {
+            HudRow(vm, run)
+            Spacer(Modifier.height(if (wide) 8.dp else 10.dp))
+            OptionsSection(vm, question)
+            Spacer(Modifier.height(if (wide) 8.dp else 10.dp))
+            ItemsRow(vm, question)
+            if (vm.answered && vm.outcome != null) {
+                Spacer(Modifier.height(10.dp))
+                RevealPanel(vm, question, vm.outcome!!, audioState)
+            }
+        }
+        if (vm.answered) {
+            Spacer(Modifier.height(6.dp))
+            GoldButton(
+                text = if (run.isLast) "查看结算" else "下一题",
+                onClick = { vm.next() },
+                modifier = Modifier.fillMaxWidth().padding(bottom = 12.dp),
+                height = if (wide) 54 else 58,
+            )
+        } else {
+            Spacer(Modifier.height(6.dp))
+        }
+    }
+}
+
+@Composable
+private fun HudRow(vm: GameViewModel, run: Run) {
+    val urgent = !vm.answered && vm.started && vm.countdownMs <= 5000L
+    val warn = !vm.answered && vm.started && vm.countdownMs in 5001L..8000L
+    val hot = (run.streak) > 0
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+        // 得分
+        HudCell(modifier = Modifier.weight(1f), label = if (run.review) "复习局 · 不计分" else "本局得分") {
+            val scoreText = if (run.review) "—" else run.score.toString()
+            ScorePopText(text = scoreText, trigger = run.score)
+        }
+        // 连对
+        HudCell(modifier = Modifier.weight(1f), label = "连对") {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Box(
+                    modifier = Modifier
+                        .size(10.dp)
+                        .clip(CircleShape)
+                        .background(if (hot) Stage.Orange else Stage.Text3.copy(alpha = 0.5f)),
+                )
+                Spacer(Modifier.width(6.dp))
+                Text(run.streak.toString(), color = if (hot) Stage.Orange else Stage.Text, fontSize = 22.sp, fontWeight = FontWeight.Black)
+            }
+        }
+        // 倒计时
+        val cellColor = when {
+            !vm.started -> Stage.Text3
+            urgent -> Stage.Red
+            warn -> Stage.Orange
+            else -> Stage.Gold
+        }
+        val num = if (vm.started) ((vm.countdownMs + 999) / 1000).coerceAtLeast(0).toString() else "30"
+        Column(
+            modifier = Modifier
+                .clip(RoundedCornerShape(16.dp))
+                .background(Color.White.copy(alpha = 0.04f))
+                .border(1.dp, Stage.StrokeHi, RoundedCornerShape(16.dp))
+                .padding(horizontal = 12.dp, vertical = 4.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            Text("倒计时", color = Stage.Text2, fontSize = 10.sp)
+            Text(
+                num,
+                color = cellColor,
+                fontSize = 40.sp,
+                fontWeight = FontWeight.Black,
+                lineHeight = 44.sp,
+                modifier = Modifier.graphicsLayer {
+                    val s = if (urgent) 1.06f else 1f
+                    scaleX = s
+                    scaleY = s
+                },
+            )
+        }
+    }
+}
+
+@Composable
+private fun HudCell(modifier: Modifier = Modifier, label: String, content: @Composable () -> Unit) {
+    Column(
+        modifier = modifier
+            .clip(RoundedCornerShape(16.dp))
+            .background(Color.White.copy(alpha = 0.04f))
+            .border(1.dp, Stage.StrokeHi, RoundedCornerShape(16.dp))
+            .padding(horizontal = 10.dp, vertical = 6.dp),
+    ) {
+        Text(label, color = Stage.Text2, fontSize = 10.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Spacer(Modifier.height(2.dp))
+        content()
+    }
+}
+
+@Composable
+private fun ScorePopText(text: String, trigger: Int) {
+    val reduce = vmReduceMotion()
+    val scale = remember { Animatable(1f) }
+    var last by remember { mutableStateOf(trigger) }
+    LaunchedEffect(trigger) {
+        if (trigger != last && !reduce) {
+            scale.snapTo(1f)
+            scale.animateTo(1.18f, tween(160, easing = FastOutSlowInEasing))
+            scale.animateTo(1f, tween(220, easing = FastOutSlowInEasing))
+        }
+        last = trigger
+    }
+    Text(
+        text = text,
+        color = Stage.Text,
+        fontSize = 22.sp,
+        fontWeight = FontWeight.Black,
+        modifier = Modifier.graphicsLayer { scaleX = scale.value; scaleY = scale.value },
+    )
+}
+
+@Composable
+private fun vmReduceMotion(): Boolean = LocalReduceMotion.current
 
 @Composable
 private fun OptionsSection(vm: GameViewModel, question: Question) {
-    val revealed = vm.optionsRevealed || question.answered
-    val count = question.options.size
-    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        if (!revealed) {
-            for (i in 0 until maxOf(4, count)) {
-                key("placeholder-$i") { PlaceholderOptionCard(optionLetter(i)) }
-            }
-        } else {
-            for ((index, title) in question.options.withIndex()) {
-                key("option-$index") {
-                    OptionCard(index, title, question, onClick = { vm.chooseOption(index) })
+    val single = androidx.compose.foundation.layout.BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
+        val singleCols = maxWidth < 560.dp
+        val opts = question.options
+        val rows = if (singleCols) opts.indices.map { listOf(it) } else opts.indices.chunked(2)
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            rows.forEach { row ->
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                    row.forEach { i ->
+                        OptionCard(
+                            index = i,
+                            text = opts[i],
+                            vm = vm,
+                            question = question,
+                            modifier = Modifier.weight(1f),
+                        )
+                    }
+                    if (row.size == 1 && !singleCols) Spacer(Modifier.weight(1f))
                 }
             }
         }
@@ -300,341 +589,450 @@ private fun OptionsSection(vm: GameViewModel, question: Question) {
 }
 
 @Composable
-private fun PlaceholderOptionCard(letter: String) {
-    Card(insideMargin = AppCardPadding, modifier = Modifier.fillMaxWidth()) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            OptionBadge(letter = letter, active = false)
-            Spacer(Modifier.width(12.dp))
+private fun OptionCard(index: Int, text: String, vm: GameViewModel, question: Question, modifier: Modifier = Modifier) {
+    val phase = vm.phase
+    val answered = phase == GamePhase.ANSWERED
+    val revealed = phase == GamePhase.REVEALED || answered
+    val eliminated = index in vm.eliminated
+    val isCorrect = answered && index == question.correctIndex
+    val isChosen = answered && index == vm.chosenIndex
+    val outcome = vm.outcome
+    val shape = RoundedCornerShape(20.dp)
+
+    val borderColor: Color
+    val bgColor: Color
+    val letterBg: Color
+    val letterColor: Color
+    val contentColor: Color
+    when {
+        isCorrect -> {
+            borderColor = Stage.Green.copy(alpha = 0.75f); bgColor = Stage.GreenSoft
+            letterBg = Stage.Green; letterColor = Color(0xFF052313); contentColor = Stage.Text
+        }
+        isChosen -> {
+            borderColor = Stage.Red.copy(alpha = 0.75f); bgColor = Stage.RedSoft
+            letterBg = Stage.Red; letterColor = Color(0xFF2B0606); contentColor = Stage.Text
+        }
+        answered -> {
+            borderColor = Stage.StrokeHi; bgColor = Color.White.copy(alpha = 0.03f)
+            letterBg = Color.White.copy(alpha = 0.07f); letterColor = Stage.Text3; contentColor = Stage.Text3
+        }
+        revealed -> {
+            borderColor = Stage.Stroke; bgColor = Color.White.copy(alpha = 0.055f)
+            letterBg = Color.White.copy(alpha = 0.08f); letterColor = Stage.Text2; contentColor = Stage.Text
+        }
+        else -> {
+            borderColor = Stage.StrokeHi; bgColor = Color.White.copy(alpha = 0.025f)
+            letterBg = Color.White.copy(alpha = 0.05f); letterColor = Stage.Text3; contentColor = Stage.Text3
+        }
+    }
+    val clickable = revealed && !answered && !eliminated
+    val letter = listOf("A", "B", "C", "D", "E", "F").getOrElse(index) { "?" }
+    Row(
+        modifier = modifier
+            .graphicsLayer {
+                val alpha = when {
+                    eliminated && !answered -> 0.35f
+                    eliminated && answered && !isCorrect && !isChosen -> 0.35f
+                    answered && !isCorrect && !isChosen -> 0.45f
+                    else -> 1f
+                }
+                this.alpha = alpha
+            }
+            .clip(shape)
+            .background(bgColor, shape)
+            .border(1.dp, borderColor, shape)
+            .then(if (clickable) Modifier.clickable { vm.chooseOption(index) } else Modifier)
+            .padding(horizontal = 12.dp, vertical = 10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        Box(
+            modifier = Modifier.size(30.dp).clip(CircleShape).background(letterBg).border(1.dp, Stage.Stroke, CircleShape),
+            contentAlignment = Alignment.Center,
+        ) {
+            Text(letter, color = letterColor, fontSize = 12.sp, fontWeight = FontWeight.ExtraBold)
+        }
+        Box(modifier = Modifier.weight(1f)) {
+            if (revealed) {
+                Text(
+                    text = text,
+                    color = contentColor,
+                    fontSize = 15.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    lineHeight = 19.sp,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                    textDecoration = if (eliminated && !answered) TextDecoration.LineThrough else null,
+                )
+            } else {
+                MaskPlaceholder(vm.phase)
+            }
+        }
+        val mark = when {
+            isCorrect -> "✓"
+            isChosen -> "✕"
+            else -> ""
+        }
+        if (mark.isNotEmpty()) {
             Text(
-                text = "？？？？？？",
-                style = MiuixTheme.textStyles.body1,
-                color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                mark,
+                color = if (isCorrect) Stage.Green else Stage.Red,
+                fontSize = 18.sp,
+                fontWeight = FontWeight.Black,
+                modifier = Modifier.width(22.dp),
+                textAlign = TextAlign.Center,
             )
+        } else if (!revealed) {
+            Text("?", color = Stage.Text3, fontSize = 16.sp, fontWeight = FontWeight.Bold, modifier = Modifier.width(22.dp), textAlign = TextAlign.Center)
+        } else {
+            Spacer(Modifier.width(22.dp))
         }
     }
 }
 
 @Composable
-private fun OptionBadge(letter: String, active: Boolean) {
-    Box(
-        modifier = Modifier
-            .size(30.dp)
-            .clip(CircleShape)
-            .background(if (active) MiuixTheme.colorScheme.primary else MiuixTheme.colorScheme.surfaceContainerHigh),
-        contentAlignment = Alignment.Center,
-    ) {
-        Text(
-            text = letter,
-            style = MiuixTheme.textStyles.footnote1,
-            color = if (active) MiuixTheme.colorScheme.onPrimary else MiuixTheme.colorScheme.onSurfaceVariantSummary,
-        )
+private fun MaskPlaceholder(phase: GamePhase) {
+    val reduce = vmReduceMotion()
+    val transition = rememberInfiniteTransition(label = "mask")
+    val alpha by transition.animateFloat(
+        initialValue = 0.06f,
+        targetValue = 0.22f,
+        animationSpec = infiniteRepeatable(tween(900, easing = FastOutSlowInEasing), RepeatMode.Reverse),
+        label = "maskAlpha",
+    )
+    Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+        repeat(3) {
+            Box(
+                modifier = Modifier
+                    .width(26.dp)
+                    .height(8.dp)
+                    .clip(RoundedCornerShape(4.dp))
+                    .background(Color.White.copy(alpha = if (reduce) 0.12f else alpha)),
+            )
+        }
+    }
+}
+
+private fun itemEnabled(vm: GameViewModel, item: Item): Boolean {
+    if (vm.answered || item in vm.itemsUsed) return false
+    return when (item) {
+        Item.FIFTY -> vm.revealed
+        Item.HINT -> true
+        Item.EXTEND -> vm.started && !vm.revealed
     }
 }
 
 @Composable
-private fun OptionCard(index: Int, title: String, question: Question, onClick: () -> Unit) {
-    val answered = question.answered
-    val isCorrect = index == question.correctIndex
-    val isChosen = index == question.chosenIndex
-    val (container, content) = when {
-        !answered -> MiuixTheme.colorScheme.surfaceContainer to MiuixTheme.colorScheme.onSurface
-        isCorrect -> MiuixTheme.colorScheme.primaryContainer to MiuixTheme.colorScheme.onPrimaryContainer
-        isChosen -> MiuixTheme.colorScheme.errorContainer to MiuixTheme.colorScheme.onErrorContainer
-        else -> MiuixTheme.colorScheme.surfaceContainer to MiuixTheme.colorScheme.onSurfaceVariantSummary
-    }
-    val marker = when {
-        !answered -> ""
-        isCorrect -> "✓"
-        isChosen -> "✕"
-        else -> ""
-    }
-    Card(
-        modifier = Modifier.fillMaxWidth(),
-        insideMargin = AppCardPadding,
-        colors = CardDefaults.defaultColors(color = container, contentColor = content),
-        onClick = if (answered) null else onClick,
-    ) {
-        Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            OptionBadge(letter = optionLetter(index), active = answered && isCorrect)
-            Spacer(Modifier.width(12.dp))
-            Text(
-                text = title,
-                style = MiuixTheme.textStyles.body1,
-                color = content,
-                modifier = Modifier.weight(1f),
-            )
-            if (marker.isNotEmpty()) {
+private fun ItemsRow(vm: GameViewModel, question: Question) {
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+        Item.entries.forEach { item ->
+            val enabled = itemEnabled(vm, item)
+            val used = item in vm.itemsUsed
+            val shape = RoundedCornerShape(14.dp)
+            Row(
+                modifier = Modifier
+                    .weight(1f)
+                    .clip(shape)
+                    .background(if (enabled) Color.White.copy(alpha = 0.05f) else Color.White.copy(alpha = 0.02f), shape)
+                    .border(1.dp, if (enabled) Stage.Stroke else Stage.StrokeHi, shape)
+                    .then(if (enabled) Modifier.clickable { vm.useItem(item) } else Modifier)
+                    .padding(horizontal = 10.dp, vertical = 8.dp)
+                    .graphicsLayer { alpha = if (enabled) 1f else 0.45f },
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween,
+            ) {
+                Column(modifier = Modifier.weight(1f, fill = false)) {
+                    Text(item.label, color = if (enabled) Stage.Text else Stage.Text2, fontSize = 12.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                }
                 Text(
-                    text = marker,
-                    style = MiuixTheme.textStyles.title4,
-                    color = content,
+                    if (used) "已用" else "-${item.cost}",
+                    color = if (used) Stage.Text3 else Stage.Gold,
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.ExtraBold,
+                    maxLines = 1,
                 )
             }
         }
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun RevealSection(vm: GameViewModel, question: Question, run: Run, audioState: AudioController.State) {
+private fun RevealPanel(vm: GameViewModel, question: Question, outcome: AnswerOutcome, audioState: AudioController.State) {
     val uriHandler = LocalUriHandler.current
-    Card(insideMargin = AppCardPadding, modifier = Modifier.fillMaxWidth()) {
-        val headline = when {
-            question.timedOut -> "⏰ 时间到"
-            question.correct -> "答对了  +${question.scoreDelta} 分"
-            else -> "答错了"
-        }
+    val song = outcome.question.song
+    val review = outcome.review
+    val correct = outcome.correct
+    val resultColor = if (correct) Stage.Green else if (outcome.timedOut) Stage.Orange else Stage.Red
+    val resultText = if (review) {
+        if (correct) (if (outcome.movedOut > 0) "✓ 答对了 · 已移出错题本" else "✓ 答对了") else if (outcome.timedOut) "⏰ 超时未答" else "✕ 答错了"
+    } else {
+        if (correct) "✓ 答对了  +${outcome.scoreDelta} 分" else if (outcome.timedOut) "⏰ 超时未答" else "✕ 答错了"
+    }
+    val state by vm.gameState.collectAsState()
+    val favorite = state.favorites.any { it.key == song.songKey }
+    val bd = outcome.breakdown
+    val chorusLen = (question.chorusSeconds * 1000).toLong().coerceAtLeast(1000L)
+    val chorusPos = if (vm.playMode == PlayMode.CHORUS) audioState.positionMs.coerceIn(0L, audioState.rangeLengthMs.takeIf { it > 0 } ?: chorusLen) else 0L
+    val chorusRange = if (vm.playMode == PlayMode.CHORUS && audioState.rangeLengthMs > 0) audioState.rangeLengthMs else chorusLen
+    val chorusProgress = (chorusPos.toFloat() / chorusRange).coerceIn(0f, 1f)
+    val chorusPlaying = vm.playMode == PlayMode.CHORUS && audioState.phase == AudioController.Phase.PLAYING
+
+    StagePanel(modifier = Modifier.fillMaxWidth(), padding = androidx.compose.foundation.layout.PaddingValues(14.dp)) {
+        Text(resultText, color = resultColor, fontSize = 20.sp, fontWeight = FontWeight.Black)
+        Spacer(Modifier.height(4.dp))
+        Text(song.title, color = Stage.Text, fontSize = 20.sp, fontWeight = FontWeight.Black, maxLines = 2, overflow = TextOverflow.Ellipsis)
         Text(
-            text = headline,
-            style = MiuixTheme.textStyles.title3,
-            color = when {
-                question.timedOut -> MiuixTheme.colorScheme.error
-                question.correct -> MiuixTheme.colorScheme.primary
-                else -> MiuixTheme.colorScheme.error
-            },
+            listOfNotNull(song.artist, song.album.takeIf { it.isNotBlank() }, song.releaseYear?.let { "$it" }).joinToString(" · "),
+            color = Stage.Text2,
+            fontSize = 12.sp,
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.padding(top = 2.dp),
         )
-        if (!question.correct) {
-            Spacer(Modifier.height(4.dp))
-            Text(
-                text = "正确答案：${question.song.title}",
-                style = MiuixTheme.textStyles.body1,
-                color = MiuixTheme.colorScheme.onSurface,
-            )
+        if (!correct) {
+            Text("正确答案：${song.title}", color = Stage.Text, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = 4.dp))
         }
-        Spacer(Modifier.height(10.dp))
-        HorizontalDivider()
-        Spacer(Modifier.height(10.dp))
+        Spacer(Modifier.height(6.dp))
         Row(verticalAlignment = Alignment.CenterVertically) {
-            RemoteImage(
-                url = question.song.coverUrl,
-                modifier = Modifier.size(58.dp).clip(RoundedCornerShape(12.dp)),
-                contentDescription = null,
-            )
-            Spacer(Modifier.width(12.dp))
-            Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    text = question.song.title,
-                    style = MiuixTheme.textStyles.title4,
-                    color = MiuixTheme.colorScheme.onSurface,
-                    maxLines = 2,
-                )
-                Spacer(Modifier.height(2.dp))
-                Text(
-                    text = question.song.artist + if (question.song.album.isNotBlank()) " · ${question.song.album}" else "",
-                    style = MiuixTheme.textStyles.footnote2,
-                    color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-                    maxLines = 2,
-                )
-                Text(
-                    text = if (question.fullLength) "完整曲高潮片段" else "30 秒试听片段",
-                    style = MiuixTheme.textStyles.footnote2,
-                    color = MiuixTheme.colorScheme.primary,
+            IconButton(onClick = { vm.toggleFavorite(song) }, modifier = Modifier.size(38.dp)) {
+                Icon(
+                    painter = rememberSymbolPainter(if (favorite) MiuixIcons.Symbol.FavoritesFill else MiuixIcons.Symbol.Favorites),
+                    contentDescription = if (favorite) "取消收藏" else "收藏",
+                    tint = if (favorite) Stage.Red else Stage.Text2,
+                    modifier = Modifier.size(20.dp),
                 )
             }
-        }
-        if (question.song.externalUrl.isNotBlank()) {
-            Spacer(Modifier.height(6.dp))
-            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-                TextButton(
-                    text = "打开原曲页面 ›",
-                    onClick = {
-                        runCatching { uriHandler.openUri(question.song.externalUrl) }
-                    },
-                )
+            if (song.externalUrl.isNotBlank()) {
+                val label = when {
+                    song.externalUrl.contains("music.apple.com") || song.externalUrl.contains("itunes") -> "在 Apple Music 听完整版 ↗"
+                    song.externalUrl.contains("music.163.com") -> "在网易云音乐听完整版 ↗"
+                    else -> "打开完整版 ↗"
+                }
+                TextButton(text = label, onClick = { runCatching { uriHandler.openUri(song.externalUrl) } })
             }
         }
-        Spacer(Modifier.height(6.dp))
-        Text(
-            text = "高潮回放 · ${formatMs(audioState.positionMs)} / ${formatMs((question.chorusSeconds * 1000).toLong())}",
-            style = MiuixTheme.textStyles.footnote1,
-            color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-        )
-        Spacer(Modifier.height(6.dp))
-        val chorusProgress = if (vm.playMode == PlayMode.CHORUS) audioState.progress else 0f
+
+        // 得分拆解 chips
+        Spacer(Modifier.height(2.dp))
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            if (review) {
+                BreakdownChip("复习局 · 不计分", Stage.GoldHi, Stage.GoldSoft)
+                if (outcome.movedOut > 0) BreakdownChip("移出错题本 +1", Stage.Green, Stage.GreenSoft)
+            } else {
+                if (correct) {
+                    BreakdownChip("基础分 +${bd.base}", Stage.Green, Stage.GreenSoft)
+                    BreakdownChip("时间奖励 +${bd.timeBonus}", Stage.Green, Stage.GreenSoft)
+                    if (bd.streakBonus > 0) BreakdownChip("连对加分 +${bd.streakBonus}", Stage.Green, Stage.GreenSoft)
+                    if (bd.replayPenalty > 0) BreakdownChip("重听 -${bd.replayPenalty}", Stage.Red, Stage.RedSoft)
+                    if (bd.itemPenalty > 0) BreakdownChip("道具 -${bd.itemPenalty}", Stage.Red, Stage.RedSoft)
+                    BreakdownChip("本题 +${outcome.scoreDelta}", Stage.GoldHi, Stage.GoldSoft)
+                } else {
+                    if (bd.itemPenalty > 0) BreakdownChip("道具 -${bd.itemPenalty}", Stage.Red, Stage.RedSoft)
+                    BreakdownChip("本题 +0", Stage.GoldHi, Stage.GoldSoft)
+                }
+            }
+        }
+
+        // 高潮回放
+        Spacer(Modifier.height(8.dp))
+        Box(modifier = Modifier.fillMaxWidth().height(1.dp).background(Color.White.copy(alpha = 0.08f)))
+        Spacer(Modifier.height(8.dp))
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text("高潮回放", color = Stage.Text2, fontSize = 12.sp, modifier = Modifier.weight(1f))
+            Text("${formatClock(chorusPos)} / ${formatClock(chorusRange)}", color = Stage.Text, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+        }
         Slider(
             value = chorusProgress,
             onValueChange = { vm.seekChorus(it) },
             modifier = Modifier.fillMaxWidth(),
             valueRange = 0f..1f,
         )
-        Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            TextButton(text = "-5s", onClick = { vm.nudgeChorus(-5) })
-            Spacer(Modifier.weight(1f))
-            Button(
-                onClick = { vm.toggleChorus() },
-                colors = ButtonDefaults.buttonColorsPrimary(),
-                minHeight = 44.dp,
-            ) {
-                Icon(
-                    painter = rememberSymbolPainter(
-                        if (audioState.phase == AudioController.Phase.PLAYING && vm.playMode == PlayMode.CHORUS) MiuixIcons.Symbol.Pause else MiuixIcons.Symbol.Play,
-                    ),
-                    contentDescription = null,
-                    modifier = Modifier.size(18.dp),
-                    tint = MiuixTheme.colorScheme.onPrimary,
-                )
-                Spacer(Modifier.width(6.dp))
-                Text(
-                    text = if (audioState.phase == AudioController.Phase.PLAYING && vm.playMode == PlayMode.CHORUS) "暂停高潮" else "播放高潮",
-                    style = MiuixTheme.textStyles.button,
-                    color = MiuixTheme.colorScheme.onPrimary,
-                )
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center, modifier = Modifier.fillMaxWidth()) {
+            GhostButton(text = "↺ 5 秒", onClick = { vm.nudgeChorus(-5000L) }, height = 40)
+            Spacer(Modifier.width(10.dp))
+            when {
+                vm.playMode != PlayMode.CHORUS || audioState.phase == AudioController.Phase.PREPARING -> {
+                    GhostButton(text = "…", onClick = {}, enabled = false, height = 40)
+                }
+                else -> {
+                    val label = if (chorusPlaying) "暂停" else if (audioState.phase == AudioController.Phase.ENDED) "重播" else "播放"
+                    GoldButton(text = label, onClick = { vm.toggleChorus() }, height = 40, modifier = Modifier.widthIn(min = 96.dp))
+                }
             }
-            Spacer(Modifier.weight(1f))
-            TextButton(text = "+5s", onClick = { vm.nudgeChorus(5) })
+            Spacer(Modifier.width(10.dp))
+            GhostButton(text = "5 秒 ↻", onClick = { vm.nudgeChorus(5000L) }, height = 40)
         }
         if (audioState.phase == AudioController.Phase.PREPARING && vm.playMode == PlayMode.CHORUS) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                InfiniteProgressIndicator(modifier = Modifier.size(16.dp))
-                Spacer(Modifier.width(8.dp))
-                Text("正在缓冲高潮片段…", style = MiuixTheme.textStyles.footnote2, color = MiuixTheme.colorScheme.onSurfaceVariantSummary)
+            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 4.dp)) {
+                InfiniteProgressIndicator(modifier = Modifier.size(14.dp))
+                Spacer(Modifier.width(6.dp))
+                Text("正在缓冲高潮片段…", color = Stage.Text2, fontSize = 12.sp)
             }
         }
-        val error = vm.playbackError
-        if (error != null) {
-            Spacer(Modifier.height(4.dp))
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(
-                    text = "音源不可用：$error",
-                    style = MiuixTheme.textStyles.footnote2,
-                    color = MiuixTheme.colorScheme.error,
-                    modifier = Modifier.weight(1f),
-                )
-                TextButton(text = "重试", onClick = { vm.retryPlayback() })
-            }
-        }
-    }
-    Spacer(Modifier.height(14.dp))
-    Button(
-        onClick = { vm.next() },
-        modifier = Modifier.fillMaxWidth(),
-        colors = ButtonDefaults.buttonColorsPrimary(),
-        minHeight = 52.dp,
-    ) {
-        Text(
-            text = if (run.isLast) "查看结算" else "下一题",
-            modifier = Modifier.weight(1f).padding(vertical = 6.dp),
-            textAlign = TextAlign.Center,
-            style = MiuixTheme.textStyles.title4,
-            color = MiuixTheme.colorScheme.onPrimary,
-        )
     }
 }
 
 @Composable
+private fun BreakdownChip(text: String, color: Color, bg: Color) {
+    Text(
+        text = text,
+        color = color,
+        fontSize = 11.sp,
+        fontWeight = FontWeight.SemiBold,
+        modifier = Modifier
+            .clip(RoundedCornerShape(50))
+            .background(bg)
+            .padding(horizontal = 9.dp, vertical = 4.dp),
+    )
+}
+
+// ============================================================
+// 结算页
+// ============================================================
+@Composable
 private fun SummaryContent(vm: GameViewModel, run: Run) {
-    val scrollState = rememberScrollState()
-    val songList = run.questions
-    Scaffold(
-        modifier = Modifier.fillMaxSize(),
-        containerColor = MiuixTheme.colorScheme.surface,
-        topBar = {
-            SmallTopAppBar(
-                title = "本局结算",
-                subtitle = "${run.label} · ${run.difficulty.label}",
-                navigationIcon = {
-                    IconButton(onClick = { vm.quitRun() }) {
-                        Icon(
-                            painter = rememberSymbolPainter(MiuixIcons.Symbol.Close1),
-                            contentDescription = "返回首页",
-                            tint = MiuixTheme.colorScheme.onSurface,
-                        )
+    val summary: RunSummary = vm.summary ?: return
+    val reduce = vm.reduceMotion || LocalReduceMotion.current
+    val uriHandler = LocalUriHandler.current
+    val state by vm.gameState.collectAsState()
+    val favorites = remember(state.favorites) { state.favorites.map { it.key }.toSet() }
+
+    BoxWithConstraints(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(Brush.verticalGradient(0f to Stage.BgCenter, 0.5f to Stage.Bg, 1f to Color(0xFF07070B))),
+    ) {
+        val wide = maxWidth >= 1024.dp && maxWidth > maxHeight
+        val grade = gradeOf(summary.correct, summary.total)
+
+        val left: @Composable () -> Unit = {
+            Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.fillMaxWidth()) {
+                if (summary.review) {
+                    StampSeal(letter = "复", word = "复习完成", color = Stage.Green)
+                    SummaryBadge("复习局 · 不计分", Stage.Orange, Stage.OrangeSoft)
+                    Spacer(Modifier.height(8.dp))
+                    Text("答对 ${summary.correct} / ${summary.total}", color = Stage.Text, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+                    Spacer(Modifier.height(6.dp))
+                    Row(verticalAlignment = Alignment.Bottom) {
+                        Text("移出错题本 ", color = Stage.Text2, fontSize = 15.sp)
+                        Text("${summary.movedOut}", color = Stage.Gold, fontSize = 40.sp, fontWeight = FontWeight.Black, modifier = Modifier.padding(horizontal = 4.dp))
+                        Text(" 首", color = Stage.Text2, fontSize = 15.sp)
                     }
-                },
-            )
-        },
-    ) { padding ->
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(padding)
-                .verticalScroll(scrollState)
-                .padding(horizontal = 16.dp)
-                .padding(bottom = 28.dp),
-        ) {
-            Card(insideMargin = AppCardPadding, modifier = Modifier.fillMaxWidth()) {
-                Row(verticalAlignment = Alignment.Bottom) {
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text("本局得分", style = MiuixTheme.textStyles.footnote2, color = MiuixTheme.colorScheme.onSurfaceVariantSummary)
-                        Text("${run.score}", style = MiuixTheme.textStyles.title1, color = MiuixTheme.colorScheme.primary)
+                    if (summary.movedOutSongs.isNotEmpty()) {
+                        Text("已移出：${summary.movedOutSongs.joinToString("、")}", color = Stage.Text2, fontSize = 12.sp, textAlign = TextAlign.Center, modifier = Modifier.padding(top = 4.dp, start = 12.dp, end = 12.dp))
+                    } else {
+                        Text("答对错题后会自动移出错题本；没答对的题继续留在本里。", color = Stage.Text2, fontSize = 12.sp, textAlign = TextAlign.Center, modifier = Modifier.padding(top = 4.dp, start = 12.dp, end = 12.dp))
                     }
-                    Column(horizontalAlignment = Alignment.End) {
-                        Text("答对 ${run.correct} / ${run.total}", style = MiuixTheme.textStyles.title4, color = MiuixTheme.colorScheme.onSurface)
+                } else {
+                    StampSeal(letter = grade.first, word = grade.second)
+                    SummaryBadge("${summary.label} · ${summary.difficulty.label}", Stage.GoldHi, Stage.GoldSoft)
+                    Spacer(Modifier.height(8.dp))
+                    Text("本局得分", color = Stage.Text2, fontSize = 11.sp, letterSpacing = 2.sp)
+                    CountUpScore(target = summary.score, color = Stage.Gold, fontSize = 72.sp)
+                    if (summary.isNewBest) {
+                        Spacer(Modifier.height(4.dp))
+                        val pulse = rememberInfiniteTransition(label = "newbest")
+                        val sc by pulse.animateFloat(1f, 1.05f, infiniteRepeatable(tween(700), RepeatMode.Reverse), label = "bestPulse")
                         Text(
-                            text = "正确率 ${Scoring.accuracy(run.correct, run.total)}%",
-                            style = MiuixTheme.textStyles.footnote2,
-                            color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                            "★ NEW BEST · 刷新最佳单局",
+                            color = Stage.GoldInk,
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.Black,
+                            modifier = Modifier
+                                .graphicsLayer { if (!reduce) { scaleX = sc; scaleY = sc } }
+                                .clip(RoundedCornerShape(50))
+                                .background(Brush.horizontalGradient(listOf(Stage.Gold, Stage.GoldHi)))
+                                .padding(horizontal = 12.dp, vertical = 4.dp),
                         )
                     }
-                }
-                Spacer(Modifier.height(12.dp))
-                Button(
-                    onClick = { vm.playAgain() },
-                    modifier = Modifier.fillMaxWidth(),
-                    colors = ButtonDefaults.buttonColorsPrimary(),
-                    minHeight = 48.dp,
-                ) {
-                    Text(
-                        text = "再来一局",
-                        modifier = Modifier.weight(1f).padding(vertical = 4.dp),
-                        textAlign = TextAlign.Center,
-                        style = MiuixTheme.textStyles.button,
-                        color = MiuixTheme.colorScheme.onPrimary,
-                    )
-                }
-                Spacer(Modifier.height(6.dp))
-                TextButton(
-                    text = "返回首页",
-                    onClick = { vm.quitRun() },
-                    modifier = Modifier.fillMaxWidth(),
-                )
-            }
-            Spacer(Modifier.height(6.dp))
-            SmallTitle("本局歌曲")
-            Card(insideMargin = AppCardPadding, modifier = Modifier.fillMaxWidth()) {
-                for ((index, question) in songList.withIndex()) {
-                    key("summary-$index") {
-                    if (index > 0) {
-                        HorizontalDivider(modifier = Modifier.padding(vertical = 8.dp))
-                    }
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        RemoteImage(
-                            url = question.song.coverUrl,
-                            modifier = Modifier.size(44.dp).clip(RoundedCornerShape(10.dp)),
-                            contentDescription = null,
-                        )
-                        Spacer(Modifier.width(10.dp))
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(
-                                text = "${index + 1}. ${question.song.title}",
-                                style = MiuixTheme.textStyles.body1,
-                                color = MiuixTheme.colorScheme.onSurface,
-                                maxLines = 2,
-                            )
-                            Text(
-                                text = question.song.artist + if (question.song.album.isNotBlank()) " · ${question.song.album}" else "",
-                                style = MiuixTheme.textStyles.footnote2,
-                                color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-                                maxLines = 2,
-                            )
-                        }
-                        Spacer(Modifier.width(8.dp))
-                        val (status, color) = when {
-                            question.timedOut -> "超时" to MiuixTheme.colorScheme.error
-                            question.correct -> "+${question.scoreDelta}" to MiuixTheme.colorScheme.primary
-                            else -> "答错" to MiuixTheme.colorScheme.error
-                        }
-                        Text(text = status, style = MiuixTheme.textStyles.footnote1, color = color)
-                    }
-                    }
+                    Spacer(Modifier.height(6.dp))
+                    Text("答对 ${summary.correct} / ${summary.total} · 正确率 ${if (summary.total > 0) summary.correct * 100 / summary.total else 0}%", color = Stage.Text2, fontSize = 14.sp)
                 }
             }
+        }
+
+        val songsList: @Composable () -> Unit = {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                songsListItems(vm, summary, favorites, uriHandler)
+            }
+        }
+
+        val actions: @Composable () -> Unit = {
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth().padding(vertical = 10.dp)) {
+                GhostButton(text = "回首页", onClick = { vm.quitRun() }, modifier = Modifier.weight(1f), height = 56)
+                GoldButton(text = "再来一局", onClick = { vm.playAgain() }, modifier = Modifier.weight(1f), height = 56)
+            }
+        }
+
+        if (wide) {
+            Column(modifier = Modifier.fillMaxSize().padding(horizontal = 32.dp, vertical = 18.dp)) {
+                Row(modifier = Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(28.dp)) {
+                    Box(modifier = Modifier.weight(0.36f).fillMaxHeight(), contentAlignment = Alignment.Center) { left() }
+                    Column(modifier = Modifier.weight(0.64f).fillMaxHeight()) {
+                        Text("本局歌曲", color = Stage.Text, fontSize = 20.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(bottom = 10.dp))
+                        Column(modifier = Modifier.weight(1f).verticalScroll(rememberScrollState())) { songsList() }
+                    }
+                }
+                actions()
+            }
+        } else {
+            Column(modifier = Modifier.fillMaxSize().padding(horizontal = 16.dp)) {
+                Column(modifier = Modifier.weight(1f).verticalScroll(rememberScrollState())) {
+                    Spacer(Modifier.height(14.dp))
+                    left()
+                    Spacer(Modifier.height(16.dp))
+                    Text("本局歌曲", color = Stage.Text, fontSize = 19.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(bottom = 8.dp))
+                    songsList()
+                    Spacer(Modifier.height(10.dp))
+                }
+                actions()
+            }
+        }
+        ToastHost(vm.toastMessage) { vm.consumeToast() }
+    }
+}
+
+@Composable
+private fun SummaryBadge(text: String, color: Color, bg: Color) {
+    Text(
+        text = text,
+        color = color,
+        fontSize = 12.sp,
+        fontWeight = FontWeight.ExtraBold,
+        modifier = Modifier
+            .clip(RoundedCornerShape(50))
+            .background(bg)
+            .padding(horizontal = 12.dp, vertical = 4.dp),
+    )
+}
+
+@Composable
+private fun songsListItems(vm: GameViewModel, summary: RunSummary, favorites: Set<String>, uriHandler: androidx.compose.ui.platform.UriHandler) {
+    summary.songs.forEach { item ->
+        key(item.song.songKey) {
+            SongRow(
+                song = item.song,
+                playing = vm.previewKey == item.song.songKey,
+                loading = vm.previewLoadingKey == item.song.songKey,
+                favorite = item.song.songKey in favorites,
+                verdict = item.correct,
+                onPreview = { vm.togglePreview(item.song, null) },
+                onFavorite = { vm.toggleFavorite(item.song) },
+                onOpen = item.song.externalUrl.takeIf { it.isNotBlank() }?.let { url -> { runCatching { uriHandler.openUri(url) } } },
+            )
         }
     }
 }
 
-private fun formatMs(ms: Long): String {
-    val totalSeconds = (ms.coerceAtLeast(0) / 1000)
-    val minutes = totalSeconds / 60
-    val seconds = totalSeconds % 60
-    return "%d:%02d".format(minutes, seconds)
+private fun gradeOf(correct: Int, total: Int): Pair<String, String> {
+    val ratio = if (total > 0) correct.toFloat() / total else 0f
+    return when {
+        ratio >= 0.9f -> "S" to "天籁之音"
+        ratio >= 0.7f -> "A" to "金曲达人"
+        ratio >= 0.5f -> "B" to "资深歌迷"
+        ratio >= 0.3f -> "C" to "入门听众"
+        else -> "D" to "再接再厉"
+    }
 }

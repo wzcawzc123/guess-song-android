@@ -40,6 +40,26 @@ class ScoringTest {
     }
 
     @Test
+    fun breakdownIncludesItemPenaltyAndKeepsFloor() {
+        val bd = Scoring.breakdown(true, Difficulty.EASY, 30_000, 1, 1, itemPenalty = 30)
+        assertEquals(100, bd.base)
+        assertEquals(60, bd.timeBonus)
+        assertEquals(0, bd.streakBonus)
+        assertEquals(15, bd.replayPenalty)
+        assertEquals(30, bd.itemPenalty)
+        assertEquals(115, bd.total)
+        assertEquals(bd.total, Scoring.scoreDelta(true, Difficulty.EASY, 30_000, 1, 1, 30))
+
+        val floor = Scoring.breakdown(true, Difficulty.EASY, 0, 1, 30, itemPenalty = 90)
+        assertEquals(10, floor.total)
+
+        val wrong = Scoring.breakdown(false, Difficulty.HARD, 30_000, 4, 2, itemPenalty = 40)
+        assertEquals(0, wrong.total)
+        assertEquals(40, wrong.itemPenalty)
+        assertEquals(0, wrong.base)
+    }
+
+    @Test
     fun clipLengthShrinksEveryThreeQuestions() {
         assertEquals(12, Scoring.clipLength(12, 0))
         assertEquals(12, Scoring.clipLength(12, 2))

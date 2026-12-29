@@ -8,9 +8,12 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 
 /**
- * 简单的音频播放控制：播放某个 URL 的 [startMs, startMs + lengthMs) 区间，
- * 负责加载、进度回调、播完停止与出错上报（失败切换音源由调用方处理）。
- * 所有方法须在主线程调用（MediaPlayer 回调也在主线程）。
+ * 舞台音频控制器：单 MediaPlayer 播放一个区间 [startMs, startMs + lengthMs)。
+ * - 猜题片段：播到区间末尾自动停止（phase = ENDED）
+ * - 高潮回放：可循环（loopSpanMs > 0，例如 30 秒试听循环补满 40 秒高潮）；
+ *   支持拖动 seek、±5 秒、暂停/继续、重播
+ * - 播放出错通过 onError 上报（失败切换音源由调用方处理）
+ * 所有方法须在主线程调用。
  */
 class AudioController {
     enum class Phase { IDLE, PREPARING, PLAYING, PAUSED, ENDED, ERROR }
@@ -18,12 +21,11 @@ class AudioController {
     data class State(
         val phase: Phase = Phase.IDLE,
         val positionMs: Long = 0L,
-        val rangeStartMs: Long = 0L,
         val rangeLengthMs: Long = 0L,
-        val error: String? = null,
+        val looping: Boolean = false,
     ) {
         val isPlaying: Boolean get() = phase == Phase.PLAYING
-        val hasClip: Boolean get() = phase != Phase.IDLE && phase != Phase.ERROR
+        val hasContent: Boolean get() = phase != Phase.IDLE && phase != Phase.ERROR
         val progress: Float
             get() = if (rangeLengthMs <= 0) 0f else (positionMs.toFloat() / rangeLengthMs).coerceIn(0f, 1f)
     }
@@ -33,28 +35,28 @@ class AudioController {
 
     private val handler = Handler(Looper.getMainLooper())
     private var player: MediaPlayer? = null
+    private var ticker: Runnable? = null
 
-    /** 音源出错回调（在状态更新为 ERROR 之后调用） */
+    private var rangeStartMs = 0L    // play() 的起点（非循环模式）
+    private var segStartMs = 0L      // 当前音频段起点（seek 目标）
+    private var logicalBaseMs = 0L   // 循环累计偏移
+    private var loopSpanMs = 0L      // >0 表示按 span 循环（试听源 30 秒）
+
+    /** 音源出错回调（状态已置为 ERROR 之后调用） */
     var onError: ((String) -> Unit)? = null
 
-    private val ticker = object : Runnable {
-        override fun run() {
-            val mp = player ?: return
-            val current = _state.value
-            if (current.phase != Phase.PLAYING) return
-            val position = (mp.currentPosition - current.rangeStartMs).coerceAtLeast(0L)
-            if (position >= current.rangeLengthMs) {
-                finishRange()
-                return
-            }
-            _state.value = current.copy(positionMs = position)
-            handler.postDelayed(this, 100)
-        }
-    }
-
-    fun play(url: String, startMs: Long, lengthMs: Long) {
+    fun play(url: String, startMs: Long, lengthMs: Long, loopSpanMs: Long = 0L) {
         releasePlayer()
-        _state.value = State(phase = Phase.PREPARING, rangeStartMs = startMs, rangeLengthMs = lengthMs)
+        this.rangeStartMs = startMs.coerceAtLeast(0L)
+        this.loopSpanMs = loopSpanMs.coerceAtLeast(0L)
+        this.logicalBaseMs = 0L
+        this.segStartMs = this.rangeStartMs
+        _state.value = State(
+            phase = Phase.PREPARING,
+            positionMs = 0L,
+            rangeLengthMs = lengthMs.coerceAtLeast(1000L),
+            looping = this.loopSpanMs > 0L,
+        )
         val mp = MediaPlayer()
         player = mp
         try {
@@ -67,19 +69,20 @@ class AudioController {
             mp.setDataSource(url)
             mp.setOnPreparedListener { prepared ->
                 if (player !== prepared) return@setOnPreparedListener
-                if (startMs > 0) {
+                val start = this.segStartMs
+                if (start > 0) {
                     prepared.setOnSeekCompleteListener {
                         if (player !== prepared) return@setOnSeekCompleteListener
                         prepared.setOnSeekCompleteListener(null)
-                        beginPlayback(prepared)
+                        beginPlayback(prepared, start)
                     }
-                    runCatching { prepared.seekTo(startMs.toInt()) }
+                    runCatching { prepared.seekTo(start.toInt()) }
                 } else {
-                    beginPlayback(prepared)
+                    beginPlayback(prepared, 0L)
                 }
             }
             mp.setOnCompletionListener { completed ->
-                if (player === completed) finishRange()
+                if (player === completed) handleCompletion(completed)
             }
             mp.setOnErrorListener { failed, what, extra ->
                 if (player === failed) fail("播放失败（$what/$extra）")
@@ -91,69 +94,130 @@ class AudioController {
         }
     }
 
-    private fun beginPlayback(mp: MediaPlayer) {
+    private fun beginPlayback(mp: MediaPlayer, segmentStartMs: Long) {
         if (player !== mp) return
+        segStartMs = segmentStartMs
         mp.start()
-        _state.value = _state.value.copy(phase = Phase.PLAYING, error = null)
+        _state.value = _state.value.copy(phase = Phase.PLAYING, positionMs = logicalPosition())
         startTicker()
     }
 
-    private fun startTicker() {
-        handler.removeCallbacks(ticker)
-        handler.post(ticker)
+    private fun logicalPosition(): Long {
+        val mp = player ?: return 0L
+        val cur = runCatching { mp.currentPosition.toLong() }.getOrDefault(segStartMs)
+        return (logicalBaseMs + (cur - segStartMs).coerceAtLeast(0L)).coerceAtLeast(0L)
     }
 
-    private fun finishRange() {
-        handler.removeCallbacks(ticker)
+    private fun startTicker() {
+        stopTicker()
+        val r = object : Runnable {
+            override fun run() {
+                val mp = player ?: return
+                val s = _state.value
+                if (s.phase != Phase.PLAYING) return
+                val pos = logicalPosition()
+                if (pos >= s.rangeLengthMs - 15L) {
+                    finishEnded()
+                    return
+                }
+                _state.value = s.copy(positionMs = pos)
+                handler.postDelayed(this, 100)
+            }
+        }
+        ticker = r
+        handler.post(r)
+    }
+
+    private fun stopTicker() {
+        ticker?.let { handler.removeCallbacks(it) }
+        ticker = null
+    }
+
+    private fun handleCompletion(mp: MediaPlayer) {
+        if (player !== mp) return
+        val s = _state.value
+        val reached = logicalBaseMs + loopSpanMs
+        if (loopSpanMs > 0L && reached < s.rangeLengthMs - 250L) {
+            // 试听源只有 30 秒：循环补满高潮时长
+            logicalBaseMs += loopSpanMs
+            segStartMs = 0L
+            runCatching { mp.seekTo(0) }
+            runCatching { mp.start() }
+            _state.value = s.copy(positionMs = logicalBaseMs)
+            return
+        }
+        finishEnded()
+    }
+
+    private fun finishEnded() {
+        stopTicker()
         runCatching { player?.pause() }
         _state.value = _state.value.copy(phase = Phase.ENDED, positionMs = _state.value.rangeLengthMs)
     }
 
     private fun fail(message: String) {
-        handler.removeCallbacks(ticker)
-        _state.value = _state.value.copy(phase = Phase.ERROR, error = message)
+        stopTicker()
+        _state.value = _state.value.copy(phase = Phase.ERROR)
         onError?.invoke(message)
     }
 
-    fun toggle() {
-        val mp = player ?: return
-        val current = _state.value
-        when (current.phase) {
-            Phase.PLAYING -> {
-                runCatching { mp.pause() }
-                handler.removeCallbacks(ticker)
-                _state.value = current.copy(phase = Phase.PAUSED)
-            }
-            Phase.PAUSED -> {
-                runCatching { mp.start() }
-                _state.value = current.copy(phase = Phase.PLAYING)
-                startTicker()
-            }
-            Phase.ENDED -> {
-                runCatching {
-                    mp.seekTo(current.rangeStartMs.toInt())
-                    mp.start()
-                }
-                _state.value = current.copy(phase = Phase.PLAYING, positionMs = 0L)
-                startTicker()
-            }
-            else -> Unit
-        }
+    /** 延长当前区间（道具「延长 4 秒」） */
+    fun extend(extraMs: Long) {
+        if (extraMs <= 0) return
+        val s = _state.value
+        if (s.phase == Phase.IDLE || s.phase == Phase.ERROR) return
+        _state.value = s.copy(rangeLengthMs = s.rangeLengthMs + extraMs)
     }
 
     /** 在当前区间内跳转（0 = 区间起点） */
     fun seekToOffset(offsetMs: Long) {
         val mp = player ?: return
-        val current = _state.value
-        if (current.phase != Phase.PLAYING && current.phase != Phase.PAUSED && current.phase != Phase.ENDED) return
-        val maxOffset = (current.rangeLengthMs - 200).coerceAtLeast(0)
-        val target = offsetMs.coerceIn(0, maxOffset)
-        runCatching { mp.seekTo((current.rangeStartMs + target).toInt()) }
-        _state.value = current.copy(positionMs = target, phase = if (current.phase == Phase.ENDED) Phase.PAUSED else current.phase)
+        val s = _state.value
+        if (s.phase != Phase.PLAYING && s.phase != Phase.PAUSED && s.phase != Phase.ENDED) return
+        val target = offsetMs.coerceIn(0L, (s.rangeLengthMs - 150L).coerceAtLeast(0L))
+        if (loopSpanMs > 0L) {
+            logicalBaseMs = (target / loopSpanMs) * loopSpanMs
+            segStartMs = 0L
+            runCatching { mp.seekTo((target - logicalBaseMs).toInt()) }
+        } else {
+            logicalBaseMs = 0L
+            segStartMs = rangeStartMs
+            runCatching { mp.seekTo((rangeStartMs + target).toInt()) }
+        }
+        _state.value = s.copy(positionMs = target, phase = if (s.phase == Phase.ENDED) Phase.PAUSED else s.phase)
+    }
+
+    fun toggle() {
+        val mp = player ?: return
+        val s = _state.value
+        when (s.phase) {
+            Phase.PLAYING -> {
+                val pos = logicalPosition()
+                runCatching { mp.pause() }
+                stopTicker()
+                _state.value = s.copy(phase = Phase.PAUSED, positionMs = pos)
+            }
+            Phase.PAUSED -> {
+                runCatching { mp.start() }
+                _state.value = s.copy(phase = Phase.PLAYING)
+                startTicker()
+            }
+            Phase.ENDED -> replay()
+            else -> Unit
+        }
+    }
+
+    /** 从区间起点重播（高潮「重播」/ 猜题重听） */
+    fun replay() {
+        val mp = player ?: return
+        seekToOffset(0L)
+        runCatching { mp.start() }
+        _state.value = _state.value.copy(phase = Phase.PLAYING, positionMs = 0L)
+        startTicker()
     }
 
     fun stop() {
-        handler.removeCallbacks(ticker)
+        stopTicker()
         releasePlayer()
         _state.value = State()
     }

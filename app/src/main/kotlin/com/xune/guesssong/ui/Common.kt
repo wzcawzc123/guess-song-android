@@ -5,35 +5,54 @@ import android.graphics.BitmapFactory
 import android.util.LruCache
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.produceState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.TextRange
-import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import okhttp3.OkHttpClient
 import okhttp3.Request
+import top.yukonga.miuix.kmp.basic.Button
+import top.yukonga.miuix.kmp.basic.ButtonDefaults
 import top.yukonga.miuix.kmp.basic.Card
+import top.yukonga.miuix.kmp.basic.CardDefaults
 import top.yukonga.miuix.kmp.basic.Text
-import top.yukonga.miuix.kmp.basic.TextButton
+import top.yukonga.miuix.kmp.basic.TextField
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import java.util.concurrent.TimeUnit
+import kotlin.math.abs
+import kotlin.math.sin
+
+/** 系统是否关闭了动画（由 MainActivity 提供） */
+val LocalReduceMotion = compositionLocalOf { false }
 
 /** 轻量封面图加载（OkHttp + LruCache），不引入额外图片库 */
 object CoverLoader {
@@ -68,9 +87,9 @@ object CoverLoader {
 }
 
 @Composable
-fun RemoteImage(url: String, modifier: Modifier = Modifier, contentDescription: String? = null, cornerRadius: Int = 0) {
+fun RemoteImage(url: String, modifier: Modifier = Modifier, contentDescription: String? = null) {
     val image by produceState<ImageBitmap?>(initialValue = CoverLoader.cached(url)?.asImageBitmap(), url) {
-        if (url.isBlank()) return@produceState
+        if (url.isBlank()) { value = null; return@produceState }
         value = withContext(Dispatchers.IO) {
             runCatching { CoverLoader.load(url)?.asImageBitmap() }.getOrNull()
         }
@@ -84,45 +103,206 @@ fun RemoteImage(url: String, modifier: Modifier = Modifier, contentDescription: 
             contentScale = ContentScale.Crop,
         )
     } else {
-        Box(modifier.background(MiuixTheme.colorScheme.surfaceContainerHigh))
+        Box(modifier.background(Brush.verticalGradient(listOf(Color(0xFF20202B), Color(0xFF14141C)))))
     }
 }
 
-/** 简约确认对话框（Compose Dialog + miuix 卡片） */
+/** 面板：miuix Card 做底，叠一层半透明渐变 + 1dp 描边 */
+@Composable
+fun StagePanel(
+    modifier: Modifier = Modifier,
+    radius: Int = 20,
+    padding: PaddingValues = AppCardPadding,
+    onClick: (() -> Unit)? = null,
+    content: @Composable ColumnScope.() -> Unit,
+) {
+    val shape = RoundedCornerShape(radius.dp)
+    val base = modifier
+        .clip(shape)
+        .background(Stage.panelBrush, shape)
+        .border(1.dp, Stage.Stroke, shape)
+    val inner: @Composable () -> Unit = {
+        Column(modifier = Modifier.fillMaxWidth().padding(padding), content = content)
+    }
+    if (onClick != null) {
+        Card(
+            modifier = base,
+            cornerRadius = radius.dp,
+            insideMargin = PaddingValues(0.dp),
+            colors = CardDefaults.defaultColors(color = Color.Transparent, contentColor = Stage.Text),
+            onClick = onClick,
+        ) { inner() }
+    } else {
+        Card(
+            modifier = base,
+            cornerRadius = radius.dp,
+            insideMargin = PaddingValues(0.dp),
+            colors = CardDefaults.defaultColors(color = Color.Transparent, contentColor = Stage.Text),
+        ) { inner() }
+    }
+}
+
+/** 金色主按钮 */
+@Composable
+fun GoldButton(
+    text: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+    height: Int = 56,
+    trailing: (@Composable () -> Unit)? = null,
+) {
+    Button(
+        onClick = onClick,
+        modifier = modifier,
+        enabled = enabled,
+        colors = ButtonDefaults.buttonColorsPrimary(),
+        minHeight = height.dp,
+        cornerRadius = 28.dp,
+        insideMargin = PaddingValues(horizontal = 22.dp, vertical = 10.dp),
+    ) {
+        Text(text = text, style = MiuixTheme.textStyles.title4, color = if (enabled) Stage.GoldInk else Stage.GoldInk.copy(alpha = 0.55f), maxLines = 1, softWrap = false)
+        if (trailing != null) { Spacer(Modifier.width(8.dp)); trailing() }
+    }
+}
+
+/** 半透明幽灵按钮（miuix 次级按钮配色） */
+@Composable
+fun GhostButton(
+    text: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+    height: Int = 48,
+    active: Boolean = false,
+) {
+    Button(
+        onClick = onClick,
+        modifier = modifier,
+        enabled = enabled,
+        colors = ButtonDefaults.buttonColors(
+            color = if (active) Stage.GoldSoft else Color.White.copy(alpha = 0.06f),
+            contentColor = if (active) Stage.GoldHi else Stage.Text,
+            disabledColor = Color.White.copy(alpha = 0.03f),
+            disabledContentColor = Stage.Text3,
+        ),
+        minHeight = height.dp,
+        cornerRadius = 24.dp,
+        insideMargin = PaddingValues(horizontal = 18.dp, vertical = 8.dp),
+    ) {
+        Text(text = text, style = MiuixTheme.textStyles.button, color = if (enabled) (if (active) Stage.GoldHi else Stage.Text) else Stage.Text3, maxLines = 1, softWrap = false)
+    }
+}
+
+/** 弹窗面板：实心底色（Dialog 窗口透明，半透明面板会透出下层画面） */
+@Composable
+private fun DialogSurface(modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) {
+    val shape = RoundedCornerShape(28.dp)
+    Column(
+        modifier = modifier
+            .clip(shape)
+            .background(Color(0xFF171720))
+            .border(1.dp, Stage.Stroke, shape)
+            .padding(22.dp),
+        content = content,
+    )
+}
+
+/** 二次确认弹窗（危险操作 ok 按钮红色） */
 @Composable
 fun ConfirmDialog(
     title: String,
     message: String,
     confirmText: String = "确定",
     dismissText: String = "取消",
+    danger: Boolean = false,
     onConfirm: () -> Unit,
     onDismiss: () -> Unit,
 ) {
     Dialog(onDismissRequest = onDismiss) {
-        Card(insideMargin = AppCardPadding, modifier = Modifier.fillMaxWidth()) {
-            Text(
-                text = title,
-                style = MiuixTheme.textStyles.title4,
-                color = MiuixTheme.colorScheme.onSurface,
-            )
+        DialogSurface(modifier = Modifier.fillMaxWidth()) {
+            Text(text = title, style = MiuixTheme.textStyles.title4, color = Stage.Text)
             Spacer(Modifier.height(8.dp))
-            Text(
-                text = message,
-                style = MiuixTheme.textStyles.body2,
-                color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-            )
-            Spacer(Modifier.height(12.dp))
+            Text(text = message, style = MiuixTheme.textStyles.body2, color = Stage.Text2)
+            Spacer(Modifier.height(16.dp))
             Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                TextButton(text = dismissText, onClick = onDismiss, modifier = Modifier.weight(1f))
+                GhostButton(text = dismissText, onClick = onDismiss, modifier = Modifier.weight(1f), height = 48)
                 Spacer(Modifier.width(12.dp))
-                TextButton(
-                    text = confirmText,
+                Button(
                     onClick = onConfirm,
                     modifier = Modifier.weight(1f),
-                    colors = top.yukonga.miuix.kmp.basic.ButtonDefaults.textButtonColorsPrimary(),
+                    colors = ButtonDefaults.buttonColorsPrimary(
+                        color = if (danger) Stage.Red else Stage.Gold,
+                        contentColor = if (danger) Color.White else Stage.GoldInk,
+                    ),
+                    minHeight = 48.dp,
+                    cornerRadius = 24.dp,
+                    insideMargin = PaddingValues(0.dp),
+                ) {
+                    Box(Modifier.fillMaxWidth().padding(vertical = 8.dp), contentAlignment = Alignment.Center) {
+                        Text(text = confirmText, style = MiuixTheme.textStyles.button, color = if (danger) Color.White else Stage.GoldInk, maxLines = 1, softWrap = false)
+                    }
+                }
+            }
+        }
+    }
+}
+
+/** 带输入框的小弹窗（组合重命名） */
+@Composable
+fun PromptDialog(
+    title: String,
+    initial: String,
+    placeholder: String,
+    confirmText: String = "保存",
+    onConfirm: (String) -> Unit,
+    onDismiss: () -> Unit,
+) {
+    val state = androidx.compose.foundation.text.input.rememberTextFieldState(initial)
+    Dialog(onDismissRequest = onDismiss) {
+        DialogSurface(modifier = Modifier.fillMaxWidth()) {
+            Text(text = title, style = MiuixTheme.textStyles.title4, color = Stage.Text)
+            Spacer(Modifier.height(12.dp))
+            TextField(
+                state = state,
+                modifier = Modifier.fillMaxWidth(),
+                label = placeholder,
+                useLabelAsPlaceholder = true,
+                lineLimits = androidx.compose.foundation.text.input.TextFieldLineLimits.SingleLine,
+            )
+            Spacer(Modifier.height(16.dp))
+            Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                GhostButton(text = "取消", onClick = onDismiss, modifier = Modifier.weight(1f), height = 48)
+                Spacer(Modifier.width(12.dp))
+                GoldButton(
+                    text = confirmText,
+                    onClick = { onConfirm(state.text.toString()) },
+                    modifier = Modifier.weight(1f),
+                    height = 48,
                 )
             }
         }
+    }
+}
+
+/** 顶部浮出的轻量 Toast（位于页面底部上方） */
+@Composable
+fun BoxScope.ToastHost(message: String?, onConsumed: () -> Unit) {
+    if (message == null) return
+    LaunchedEffect(message) {
+        kotlinx.coroutines.delay(2400)
+        onConsumed()
+    }
+    Box(
+        modifier = Modifier
+            .align(Alignment.BottomCenter)
+            .padding(bottom = 96.dp, start = 24.dp, end = 24.dp)
+            .clip(RoundedCornerShape(24.dp))
+            .background(Color(0xF21C1C26))
+            .border(1.dp, Stage.Stroke, RoundedCornerShape(24.dp))
+            .padding(horizontal = 18.dp, vertical = 10.dp),
+    ) {
+        Text(text = message, style = MiuixTheme.textStyles.body2, color = Stage.Text)
     }
 }
 
@@ -136,3 +316,14 @@ fun TextFieldState.replaceAllText(text: String) {
 
 /** miuix Card 默认内边距为 0，这里统一给卡片加内边距 */
 val AppCardPadding = PaddingValues(horizontal = 16.dp, vertical = 14.dp)
+
+/** 分区标题：左侧标题 + 右侧说明 */
+@Composable
+fun SectionHeader(text: String, note: String = "", modifier: Modifier = Modifier) {
+    Row(modifier = modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        Text(text = text, style = MiuixTheme.textStyles.title4, color = Stage.Text, modifier = Modifier.weight(1f))
+        if (note.isNotEmpty()) {
+            Text(text = note, style = MiuixTheme.textStyles.footnote2, color = Stage.Text2, maxLines = 1)
+        }
+    }
+}

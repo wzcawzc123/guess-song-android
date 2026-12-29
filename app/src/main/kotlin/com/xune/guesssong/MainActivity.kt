@@ -1,19 +1,23 @@
 package com.xune.guesssong
 
 import android.content.pm.PackageManager
+import android.graphics.Color
 import android.os.Build
 import android.os.Bundle
+import android.view.WindowManager
 import androidx.activity.ComponentActivity
+import androidx.activity.SystemBarStyle
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -22,18 +26,27 @@ import com.xune.guesssong.ui.GameScreen
 import com.xune.guesssong.ui.GuessSongTheme
 import com.xune.guesssong.ui.HistoryScreen
 import com.xune.guesssong.ui.HomeScreen
+import com.xune.guesssong.ui.ListsScreen
+import com.xune.guesssong.ui.LocalReduceMotion
 import com.xune.guesssong.ui.SettingsScreen
-import top.yukonga.miuix.kmp.theme.MiuixTheme
+import com.xune.guesssong.ui.Stage
 
 class MainActivity : ComponentActivity() {
     private val vm: GameViewModel by viewModels()
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        enableEdgeToEdge()
+        // 舞台式答题/试听期间保持屏幕常亮
+        window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        enableEdgeToEdge(
+            statusBarStyle = SystemBarStyle.dark(Color.TRANSPARENT),
+            navigationBarStyle = SystemBarStyle.dark(Color.TRANSPARENT),
+        )
         setContent {
             GuessSongTheme {
-                GuessSongApp(vm)
+                CompositionLocalProvider(LocalReduceMotion provides vm.reduceMotion) {
+                    GuessSongApp(vm)
+                }
             }
         }
     }
@@ -55,14 +68,15 @@ private fun GuessSongApp(vm: GameViewModel) {
 
     BackHandler(enabled = vm.screen != Screen.Home) {
         when (vm.screen) {
-            Screen.Game -> vm.quitRun()
+            Screen.Game -> vm.askQuit()
             else -> vm.navigate(Screen.Home)
         }
     }
 
-    Box(modifier = Modifier.fillMaxSize().background(MiuixTheme.colorScheme.surface)) {
+    Box(modifier = Modifier.fillMaxSize().background(Stage.Bg)) {
         when (vm.screen) {
             Screen.Home -> HomeScreen(vm)
+            Screen.Lists -> ListsScreen(vm)
             Screen.Game -> GameScreen(vm)
             Screen.Settings -> SettingsScreen(vm)
             Screen.History -> HistoryScreen(vm)

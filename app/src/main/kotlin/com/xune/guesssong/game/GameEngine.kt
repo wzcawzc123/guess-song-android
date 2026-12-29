@@ -283,38 +283,138 @@ class GameEngine(
         )
     }
 
+    /** 试听/列表里播放某首歌：解析可用音源（优先完整曲，否则试听） */
+    suspend fun previewSources(song: Song): List<AudioSource> = resolveSources(song)?.sources.orEmpty()
+
+    // ---------- 复习局 ----------
+
+    /**
+     * 复习局：从错题本 / 收藏 / 混合里随机抽题（最多 10 题），不计分、不写战绩、不标记已出。
+     * 答对错题本里的歌会把它移出错题本。
+     */
+    suspend fun buildReviewRun(mode: ReviewMode, status: ((String) -> Unit)? = null): Run {
+        val game = store.state.value
+        val sourceList = when (mode) {
+            ReviewMode.WRONG -> game.wrongBook
+            ReviewMode.FAVORITES -> game.favorites
+            ReviewMode.MIX -> (game.wrongBook + game.favorites).distinctBy { it.key }
+        }
+        val songs = sourceList.shuffled(random).take(QUESTIONS_PER_RUN)
+        if (songs.isEmpty()) throw GameException(
+            when (mode) {
+                ReviewMode.WRONG -> "错题本还是空的，先去答错几题再来"
+                ReviewMode.FAVORITES -> "还没有收藏，在揭晓或结算页点 ♥ 收藏几首吧"
+                ReviewMode.MIX -> "错题本和收藏都还是空的"
+            },
+        )
+        val pools = cache().values.flatMap { it.songs }.ifEmpty { songs.map { it.song } }
+        status?.invoke("正在准备复习题…")
+        val questions = mutableListOf<Question>()
+        for (item in songs) {
+            val q = prepareQuestion(item.song, pools, Difficulty.EASY, questions.size) ?: continue
+            if (q.options.size >= 2) questions += q
+        }
+        if (questions.isEmpty()) throw GameException("这些歌曲暂时没有可用音源，稍后再试")
+        return Run(
+            id = UUID.randomUUID().toString(),
+            label = mode.label,
+            categoryKey = mode.key,
+            difficulty = Difficulty.EASY,
+            questions = questions,
+            review = true,
+            reviewMode = mode,
+        )
+    }
+
     // ---------- 计分 ----------
 
-    fun submitAnswer(run: Run, optionIndex: Int, remainingMs: Long, replays: Int): AnswerOutcome {
+    fun submitAnswer(
+        run: Run,
+        optionIndex: Int,
+        remainingMs: Long,
+        replays: Int,
+        items: List<Item> = emptyList(),
+    ): AnswerOutcome {
         val question = run.questions.getOrNull(run.index) ?: throw GameException("题目不存在")
         if (question.answered) throw GameException("这题已经答过了")
         val timedOut = optionIndex < 0
         val correct = !timedOut && optionIndex == question.correctIndex
+        val itemPenalty = items.sumOf { it.cost }
         val streakAfter = if (correct) run.streak + 1 else 0
-        val delta = Scoring.scoreDelta(correct, run.difficulty, remainingMs, streakAfter, replays)
+        val bd = Scoring.breakdown(correct, run.difficulty, remainingMs, streakAfter, replays, itemPenalty)
+        var movedOut = 0
+        var movedOutTitle: String? = null
+        val key = question.song.songKey
+
+        val delta: Int
+        if (run.review) {
+            delta = 0
+            if (correct) {
+                if (store.removeWrong(key)) {
+                    movedOut = 1
+                    movedOutTitle = question.song.title
+                }
+            } else {
+                store.addWrong(question.song)
+            }
+        } else if (correct) {
+            delta = bd.total
+        } else {
+            delta = 0
+            // 答错 / 超时自动入错题本
+            store.addWrong(question.song)
+        }
+
         val updatedQuestion = question.copy(chosenIndex = if (timedOut) -1 else optionIndex, scoreDelta = delta)
-        val score = run.score + delta
+        val score = if (run.review) run.score else run.score + delta
         val correctCount = run.correct + if (correct) 1 else 0
+        val movedOutTotal = run.movedOut + movedOut
+        val movedOutTitles = if (movedOutTitle != null) run.movedOutTitles + movedOutTitle else run.movedOutTitles
         val updatedRun = run.copy(
             questions = run.questions.toMutableList().also { it[run.index] = updatedQuestion },
             score = score,
             streak = streakAfter,
             correct = correctCount,
+            movedOut = movedOutTotal,
+            movedOutTitles = movedOutTitles,
         )
-        if (!run.isLast) return AnswerOutcome(updatedQuestion, updatedRun, correct, timedOut, delta, null)
+        if (!run.isLast) {
+            return AnswerOutcome(updatedQuestion, updatedRun, correct, timedOut, delta, bd, movedOut, run.review, null)
+        }
 
         val finished = updatedRun.copy(finished = true)
-        store.recordRun(run.label, run.difficulty.label, score, correctCount, run.total)
-        val summary = RunSummary(
-            runId = run.id,
-            label = run.label,
-            difficulty = run.difficulty,
-            score = score,
-            correct = correctCount,
-            total = run.total,
-            songs = finished.questions.map { it.song },
-        )
-        return AnswerOutcome(updatedQuestion, finished, correct, timedOut, delta, summary)
+        val songs = finished.questions.map { q ->
+            SummarySong(song = q.song, correct = q.chosenIndex == q.correctIndex, chosenIndex = q.chosenIndex)
+        }
+        val summary: RunSummary
+        if (run.review) {
+            summary = RunSummary(
+                runId = run.id,
+                label = run.label,
+                difficulty = run.difficulty,
+                score = 0,
+                correct = correctCount,
+                total = run.total,
+                songs = songs,
+                review = true,
+                movedOut = movedOutTotal,
+                movedOutSongs = movedOutTitles,
+            )
+        } else {
+            val isNewBest = score > store.state.value.stats.bestRun
+            store.recordRun(run.label, run.difficulty.label, score, correctCount, run.total)
+            summary = RunSummary(
+                runId = run.id,
+                label = run.label,
+                difficulty = run.difficulty,
+                score = score,
+                correct = correctCount,
+                total = run.total,
+                songs = songs,
+                isNewBest = isNewBest,
+            )
+        }
+        return AnswerOutcome(updatedQuestion, finished, correct, timedOut, delta, bd, movedOut, run.review, summary)
     }
 
     fun advance(run: Run): Run = if (run.isLast) run else run.copy(index = run.index + 1)

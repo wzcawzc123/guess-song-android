@@ -30,6 +30,7 @@ class PreviewClient(private val http: OkHttpClient = Http.defaultClient()) {
         val previewUrl: String? = null,
         val trackViewUrl: String? = null,
         val trackTimeMillis: Long? = null,
+        val releaseDate: String? = null,
     )
 
     @Serializable
@@ -104,6 +105,7 @@ class PreviewClient(private val http: OkHttpClient = Http.defaultClient()) {
                 durationMs = track.trackTimeMillis,
                 provider = Song.PROVIDER_ITUNES,
                 previewUrl = preview,
+                releaseYear = track.releaseDate?.take(4)?.toIntOrNull(),
             )
             byKey.putIfAbsent(song.songKey, song)
         }

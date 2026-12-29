@@ -36,6 +36,15 @@ data class Combo(
     val lastUsedAt: Long,
 )
 
+/** 错题本 / 收藏里的歌曲快照（含有完整播放所需的全部字段，可独立重建题目） */
+@Serializable
+data class SavedSong(
+    val key: String,
+    val song: Song,
+    val missCount: Int = 1,
+    val addedAt: Long = 0L,
+)
+
 @Serializable
 data class PersistedGame(
     /** 已出过的歌（title|artist 归一化 key），直到重置不再重复 */
@@ -43,6 +52,10 @@ data class PersistedGame(
     val stats: GameStats = GameStats(),
     val history: List<HistoryEntry> = emptyList(),
     val combos: List<Combo> = emptyList(),
+    /** 错题本：答错 / 超时自动入本 */
+    val wrongBook: List<SavedSong> = emptyList(),
+    /** 收藏 */
+    val favorites: List<SavedSong> = emptyList(),
 )
 
 @Serializable
@@ -51,7 +64,7 @@ data class CachedPool(
     val songs: List<Song>,
 )
 
-/** 本地战绩 / 出歌记录 / 组合 / 曲库缓存 */
+/** 本地战绩 / 出歌记录 / 组合 / 错题本 / 收藏 / 曲库缓存 */
 class GameStore(context: Context) {
     private val appContext = context.applicationContext
     private val prefs = appContext.getSharedPreferences("game_state", Context.MODE_PRIVATE)
@@ -96,6 +109,73 @@ class GameStore(context: Context) {
             history = (listOf(entry) + current.history).take(HISTORY_MAX),
         )
     }
+
+    // ---------- 错题本 / 收藏 ----------
+
+    private fun snapshot(song: Song): SavedSong = SavedSong(
+        key = SongText.songKey(song.title, song.artist),
+        song = song,
+        addedAt = System.currentTimeMillis(),
+    )
+
+    /** 答错或超时自动入错题本；已在错题本则累计错误次数 */
+    fun addWrong(song: Song) = update { current ->
+        val key = SongText.songKey(song.title, song.artist)
+        val existing = current.wrongBook.firstOrNull { it.key == key }
+        if (existing != null) {
+            current.copy(wrongBook = current.wrongBook.map {
+                if (it.key == key) it.copy(missCount = it.missCount + 1, song = song) else it
+            })
+        } else {
+            current.copy(wrongBook = (listOf(snapshot(song)) + current.wrongBook).take(MAX_LIST))
+        }
+    }
+
+    fun removeWrong(key: String): Boolean {
+        var removed = false
+        update { current ->
+            removed = current.wrongBook.any { it.key == key }
+            if (!removed) current else current.copy(wrongBook = current.wrongBook.filterNot { it.key == key })
+        }
+        return removed
+    }
+
+    /** 收藏 / 取消收藏；返回 true 表示已收藏 */
+    fun toggleFavorite(song: Song): Boolean {
+        val key = SongText.songKey(song.title, song.artist)
+        var on = false
+        update { current ->
+            val exists = current.favorites.any { it.key == key }
+            on = !exists
+            if (existing(current, key) && !exists) current
+            else if (exists) current.copy(favorites = current.favorites.filterNot { it.key == key })
+            else current.copy(favorites = (listOf(snapshot(song)) + current.favorites).take(MAX_LIST))
+        }
+        return on
+    }
+
+    private fun existing(current: PersistedGame, key: String): Boolean = current.favorites.any { it.key == key }
+
+    fun setFavorite(song: Song, on: Boolean) = update { current ->
+        val key = SongText.songKey(song.title, song.artist)
+        val exists = current.favorites.any { it.key == key }
+        when {
+            on && !exists -> current.copy(favorites = (listOf(snapshot(song)) + current.favorites).take(MAX_LIST))
+            !on && exists -> current.copy(favorites = current.favorites.filterNot { it.key == key })
+            else -> current
+        }
+    }
+
+    fun removeFavorite(key: String): Boolean {
+        var removed = false
+        update { current ->
+            removed = current.favorites.any { it.key == key }
+            if (!removed) current else current.copy(favorites = current.favorites.filterNot { it.key == key })
+        }
+        return removed
+    }
+
+    // ---------- 自选歌手组合 ----------
 
     /** 自选歌手组合自动存档：同歌手集合更新名字与最近使用时间，最多保留 10 个 */
     fun saveCombo(artists: List<String>, name: String?, defaultName: String): PersistedGame = update { current ->
@@ -165,6 +245,7 @@ class GameStore(context: Context) {
         private const val KEY_STATE = "state_json"
         const val HISTORY_MAX = 50
         const val MAX_COMBOS = 10
+        const val MAX_LIST = 200
         const val POOL_TTL_MS = 7L * 24 * 3600 * 1000
 
         fun comboKey(artists: Collection<String>): String = artists.map { SongText.normalize(it) }.sorted().joinToString("|")

@@ -38,7 +38,8 @@ class QuestionPlannerTest {
         val easy = QuestionPlanner.timing(Difficulty.EASY, false, 277_040L, 46_008L, 106_443L)
         assertEquals(16.0, easy.guessStartSec, 0.0001)
         assertEquals(0.0, easy.chorusStartSec, 0.0001)
-        assertEquals(30.0, easy.chorusSeconds, 0.0001)
+        // 试听源只有 30 秒：高潮目标 40 秒，由播放器循环补满
+        assertEquals(40.0, easy.chorusSeconds, 0.0001)
 
         val hard = QuestionPlanner.timing(Difficulty.HARD, false, null, null, null)
         assertEquals(24.0, hard.guessStartSec, 0.0001)

@@ -47,11 +47,34 @@ object Scoring {
         remainingMs: Long,
         streakAfterCorrect: Int,
         replays: Int,
-    ): Int {
-        if (!correct) return 0
+        itemPenalty: Int = 0,
+    ): Int = breakdown(correct, difficulty, remainingMs, streakAfterCorrect, replays, itemPenalty).total
+
+    /** 逐项得分明细（揭晓面板展示：基础分 / 时间奖励 / 连对加分 / 重听扣分 / 道具扣分） */
+    fun breakdown(
+        correct: Boolean,
+        difficulty: Difficulty,
+        remainingMs: Long,
+        streakAfterCorrect: Int,
+        replays: Int,
+        itemPenalty: Int = 0,
+    ): ScoreBreakdown {
+        if (!correct) {
+            return ScoreBreakdown(base = 0, timeBonus = 0, streakBonus = 0, replayPenalty = 0, itemPenalty = itemPenalty, total = 0)
+        }
+        val bonus = timeBonus(remainingMs)
         val streakBonus = (streakAfterCorrect - 1).coerceAtLeast(0) * STREAK_BONUS_STEP
-        val raw = difficulty.baseScore + timeBonus(remainingMs) + streakBonus - replays * REPLAY_PENALTY
-        return maxOf(MIN_DELTA, raw)
+        val replayPenalty = replays * REPLAY_PENALTY
+        val raw = difficulty.baseScore + bonus + streakBonus - replayPenalty - itemPenalty
+        val total = maxOf(MIN_DELTA, raw)
+        return ScoreBreakdown(
+            base = difficulty.baseScore,
+            timeBonus = bonus,
+            streakBonus = streakBonus,
+            replayPenalty = replayPenalty,
+            itemPenalty = itemPenalty,
+            total = total,
+        )
     }
 
     fun accuracy(correct: Int, answered: Int): Int =
@@ -68,3 +91,13 @@ object Scoring {
         return ((totalScore - current.first).toFloat() / span).coerceIn(0f, 1f)
     }
 }
+
+/** 单题得分拆解（total 为保底后的最终得分） */
+data class ScoreBreakdown(
+    val base: Int,
+    val timeBonus: Int,
+    val streakBonus: Int,
+    val replayPenalty: Int,
+    val itemPenalty: Int,
+    val total: Int,
+)
