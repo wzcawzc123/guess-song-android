@@ -41,6 +41,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
@@ -57,6 +58,8 @@ import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInParent
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
@@ -439,8 +442,18 @@ private fun AnswerColumn(
     wide: Boolean,
     modifier: Modifier = Modifier,
 ) {
+    // 揭晓卡位置：揭晓后自动把卡片顶部滚到视野顶端，防止卡顶被滚动区上沿裁掉
+    val scrollState = rememberScrollState()
+    var revealTopPx by remember { mutableFloatStateOf(0f) }
+    LaunchedEffect(vm.answered) {
+        if (vm.answered) {
+            kotlinx.coroutines.delay(150) // 等面板完成布局
+            val target = (revealTopPx - 8f).coerceAtLeast(0f)
+            if (vm.reduceMotion) scrollState.scrollTo(target.toInt()) else scrollState.animateScrollTo(target.toInt())
+        }
+    }
     Column(modifier = modifier) {
-        Column(modifier = Modifier.weight(1f).overScrollVertical().scrollEndHaptic().verticalScroll(rememberScrollState()).padding(bottom = 8.dp)) {
+        Column(modifier = Modifier.weight(1f).overScrollVertical().scrollEndHaptic().verticalScroll(scrollState).padding(bottom = 8.dp)) {
             HudRow(vm, run)
             Spacer(Modifier.height(if (wide) 8.dp else 10.dp))
             OptionsSection(vm, question)
@@ -448,7 +461,13 @@ private fun AnswerColumn(
             ItemsRow(vm, question)
             if (vm.answered && vm.outcome != null) {
                 Spacer(Modifier.height(10.dp))
-                RevealPanel(vm, question, vm.outcome!!, audioState)
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .onGloballyPositioned { revealTopPx = it.positionInParent().y }
+                ) {
+                    RevealPanel(vm, question, vm.outcome!!, audioState)
+                }
             }
         }
         if (vm.answered) {
@@ -806,7 +825,26 @@ private fun RevealPanel(vm: GameViewModel, question: Question, outcome: AnswerOu
             Column(modifier = Modifier.weight(1f)) {
                 Text(resultText, color = resultColor, fontSize = 19.sp, fontWeight = FontWeight.Black)
                 Spacer(Modifier.height(2.dp))
-                Text(song.title, color = Stage.Text, fontSize = 19.sp, fontWeight = FontWeight.Black, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                // 歌名即正确答案：答错时用「正确答案 ·」小标点明，不再单独占一行（避免卡片过高被裁顶）
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    if (!correct) {
+                        Text(
+                            "正确答案 · ",
+                            color = Stage.Text3,
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.SemiBold,
+                        )
+                    }
+                    Text(
+                        song.title,
+                        color = Stage.Text,
+                        fontSize = 19.sp,
+                        fontWeight = FontWeight.Black,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f),
+                    )
+                }
                 Text(
                     listOfNotNull(song.artist, song.album.takeIf { it.isNotBlank() }, song.releaseYear?.let { "$it" }).joinToString(" · "),
                     color = Stage.Text2,
@@ -815,9 +853,6 @@ private fun RevealPanel(vm: GameViewModel, question: Question, outcome: AnswerOu
                     overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.padding(top = 2.dp),
                 )
-                if (!correct) {
-                    Text("正确答案：${song.title}", color = Stage.Text, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = 4.dp))
-                }
             }
             val hasNetease = song.externalUrl.isNotBlank()
             val hasQq = song.qqMusicUrl.isNotBlank()
