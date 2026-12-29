@@ -13,6 +13,88 @@ object SongText {
 
     fun songKey(title: String?, artist: String?): String = normalize(title) + "|" + normalize(artist)
 
+    /** 版本修饰词：结尾括号组或末尾词里出现这些，视为同一首歌的变体（Live/伴奏/Remix/Demo/翻唱…） */
+    private val VARIANT_WORD = Regex(
+        "live|现场|演唱会|concert|伴奏|纯音乐|instrumental|remix|混音|demo|样板|翻唱|cover|钢琴|吉他|弦乐|acoustic|不插电|unplugged|karaoke|卡拉ok|铃声|片段|remaster|重制|修复|feat|tv版|ver\\.?|version|版",
+        RegexOption.IGNORE_CASE,
+    )
+
+    /** 结尾的括号/方括号组，如「(Live)」「（现场版）」「[Remix]」 */
+    private val PAREN_GROUP = Regex("""[（(\[【]([^()（）\[\]【】]*)[)）\]】]\s*$""")
+
+    /** 结尾的 feat/ft 修饰：「feat. XXX」「ft.XXX」 */
+    private val FEAT_TAIL = Regex("""[(（]?\s*(?:feat\s|ft\.)[^)）]*[)）]?\s*$""", RegexOption.IGNORE_CASE)
+
+    /** 结尾「分隔符+一个词」，用于判断末尾词是否含版本修饰 */
+    private val SEP_TAIL = Regex("""[\s\-–—·.．_]+([^\s\-–—·.．_]+)\s*$""")
+
+    /** CJK 歌名后直接粘英文版本词（无分隔符），如「平凡之路live」；要求前一字符是 CJK，避免误伤 Alive/Left 等 */
+    private val CJK_TAIL = Regex("""(?<=[\u3400-\u9FFF])(?:live|现场版|伴奏版|remix|remaster)$""", RegexOption.IGNORE_CASE)
+
+    /**
+     * 剥掉版本修饰得到「母歌名」：「后来 (Live)」「海阔天空-现场版」「平凡之路live」→ 原歌名；
+     * 剥完为空则回退原名（防止「Alive」「Demon」这类恰好含关键词的歌名被剥空）。
+     */
+    fun canonicalTitle(value: String?): String {
+        var t = (value ?: "").trim()
+        if (t.isEmpty()) return ""
+        val original = t
+        while (true) {
+            val m = FEAT_TAIL.find(t) ?: break
+            val cut = t.substring(0, m.range.first).trim()
+            if (cut.isEmpty()) break
+            t = cut
+        }
+        while (true) {
+            val m = PAREN_GROUP.find(t) ?: break
+            if (!VARIANT_WORD.containsMatchIn(m.groupValues[1])) break
+            val cut = t.substring(0, m.range.first).trim()
+            if (cut.isEmpty()) break
+            t = cut
+        }
+        while (true) {
+            val m = SEP_TAIL.find(t) ?: break
+            if (!VARIANT_WORD.containsMatchIn(m.groupValues[1])) break
+            val cut = t.substring(0, m.range.first).trim()
+            if (cut.isEmpty()) break
+            t = cut
+        }
+        CJK_TAIL.find(t)?.let { m ->
+            val cut = t.substring(0, m.range.first).trim()
+            if (cut.isNotEmpty()) t = cut
+        }
+        return t.ifBlank { original }
+    }
+
+    /** 同曲键：母歌名+歌手（剥掉全部括号组与版本尾词）。曲池去重与「已猜过」用它，
+     *  同一首歌的 Live/伴奏/电影署名等不同版本不再被当成新歌 */
+    fun canonicalKey(title: String?, artist: String?): String {
+        var t = (title ?: "").trim()
+        while (true) {
+            var changed = false
+            PAREN_GROUP.find(t)?.let { m ->
+                val cut = t.substring(0, m.range.first).trim()
+                if (cut.isNotEmpty()) { t = cut; changed = true }
+            }
+            SEP_TAIL.find(t)?.let { m ->
+                if (VARIANT_WORD.containsMatchIn(m.groupValues[1])) {
+                    val cut = t.substring(0, m.range.first).trim()
+                    if (cut.isNotEmpty()) { t = cut; changed = true }
+                }
+            }
+            FEAT_TAIL.find(t)?.let { m ->
+                val cut = t.substring(0, m.range.first).trim()
+                if (cut.isNotEmpty()) { t = cut; changed = true }
+            }
+            CJK_TAIL.find(t)?.let { m ->
+                val cut = t.substring(0, m.range.first).trim()
+                if (cut.isNotEmpty()) { t = cut; changed = true }
+            }
+            if (!changed) break
+        }
+        return normalize(t) + "|" + normalize(artist)
+    }
+
     fun simScore(a: String?, b: String?): Double {
         val left = normalize(a).toSet()
         val right = normalize(b).toSet()
@@ -27,6 +109,9 @@ object SongText {
         val y = normalize(b)
         if (x.isEmpty() || y.isEmpty()) return false
         if (x == y) return true
+        val ca = normalize(canonicalTitle(a))
+        val cb = normalize(canonicalTitle(b))
+        if (ca.isNotEmpty() && ca == cb) return true
         val lo = if (x.length <= y.length) x else y
         val hi = if (x.length <= y.length) y else x
         if (lo.length >= 3 && hi.contains(lo)) return true

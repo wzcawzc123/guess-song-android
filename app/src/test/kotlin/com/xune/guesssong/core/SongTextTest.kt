@@ -1,5 +1,6 @@
 package com.xune.guesssong.core
 
+import com.xune.guesssong.data.Song
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -45,5 +46,48 @@ class SongTextTest {
     fun hasCjkDetectsChinese() {
         assertTrue(SongText.hasCJK("葡萄成熟时"))
         assertFalse(SongText.hasCJK("Taylor Swift"))
+    }
+
+    @Test
+    fun canonicalTitleStripsVariantSuffixes() {
+        assertEquals("后来", SongText.canonicalTitle("后来 (Live)"))
+        assertEquals("海阔天空", SongText.canonicalTitle("海阔天空-现场版"))
+        assertEquals("平凡之路", SongText.canonicalTitle("平凡之路live"))
+        assertEquals("暧昧", SongText.canonicalTitle("暧昧 (钢琴版)"))
+        assertEquals("朋友", SongText.canonicalTitle("朋友 (Live版)"))
+        assertEquals("约定", SongText.canonicalTitle("约定 (粤语版)"))
+    }
+
+    @Test
+    fun canonicalTitleKeepsRealTitles() {
+        // 恰好含关键词的英文歌名不能被剥空
+        assertEquals("Alive", SongText.canonicalTitle("Alive"))
+        assertEquals("Demon", SongText.canonicalTitle("Demon"))
+        // 无版本修饰的原名原样保留
+        assertEquals("红豆", SongText.canonicalTitle("红豆"))
+        // 年份后缀不是版本修饰
+        assertEquals("光辉岁月2013", SongText.canonicalTitle("光辉岁月2013"))
+        // 括号里没有版本词时不剥
+        assertEquals("孤勇者 (英雄联盟动画)", SongText.canonicalTitle("孤勇者 (英雄联盟动画)"))
+    }
+
+    @Test
+    fun canonicalKeyMergesVariants() {
+        assertEquals(
+            SongText.canonicalKey("后来 (Live)", "陈奕迅"),
+            SongText.canonicalKey("后来", "陈奕迅"),
+        )
+        assertEquals(
+            SongText.canonicalKey("海阔天空-现场版", "Beyond"),
+            SongText.canonicalKey("海阔天空", "Beyond"),
+        )
+    }
+
+    @Test
+    fun songKeyPropertyUsesCanonicalKey() {
+        // Song.songKey 已切换到同曲键：变体与原版归并成同一个 key
+        val a = Song(id = "t1", title = "后来 (Live)", artist = "陈奕迅")
+        val b = Song(id = "t2", title = "后来", artist = "陈奕迅")
+        assertEquals(a.songKey, b.songKey)
     }
 }
