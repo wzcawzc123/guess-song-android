@@ -242,15 +242,24 @@ class GameEngine(
 
     // ---------- 出题与音源 ----------
 
-    private data class ResolvedSources(val sources: List<AudioSource>, val fullLength: Boolean)
+    private data class ResolvedSources(
+        val sources: List<AudioSource>,
+        val fullLength: Boolean,
+        /** 网关顺带返回的 QQ 音乐歌曲页（揭晓卡右上角 QQ 图标用） */
+        val qqMusicUrl: String = "",
+    )
 
     private suspend fun resolveSources(song: Song): ResolvedSources? {
+        var qqUrl = song.qqMusicUrl
         if (song.provider == Song.PROVIDER_GATEWAY) {
-            val full = runCatching { gateway.sources(song.id) }.getOrNull().orEmpty()
-            if (full.isNotEmpty()) return ResolvedSources(full, true)
+            val full = runCatching { gateway.sources(song.id) }.getOrNull()
+            if (full != null) {
+                if (full.qqMusicUrl.isNotBlank()) qqUrl = full.qqMusicUrl
+                if (full.sources.isNotEmpty()) return ResolvedSources(full.sources, true, qqUrl)
+            }
         }
         val preview = runCatching { previews.previewSources(song) }.getOrNull().orEmpty()
-        if (preview.isNotEmpty()) return ResolvedSources(preview, false)
+        if (preview.isNotEmpty()) return ResolvedSources(preview, false, qqUrl)
         return null
     }
 
@@ -270,8 +279,11 @@ class GameEngine(
             chorusStartMs = song.chorusStartMs,
             chorusEndMs = song.chorusEndMs,
         )
+        val showSong = if (resolved.qqMusicUrl.isNotBlank() && song.qqMusicUrl.isBlank()) {
+            song.copy(qqMusicUrl = resolved.qqMusicUrl)
+        } else song
         return Question(
-            song = song,
+            song = showSong,
             sources = resolved.sources,
             options = options,
             correctIndex = correctIndex,

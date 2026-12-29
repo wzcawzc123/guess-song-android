@@ -12,6 +12,8 @@ data class Song(
     val album: String = "",
     val coverUrl: String = "",
     val externalUrl: String = "",
+    /** QQ 音乐歌曲页外链（网关匹配到 QQ 曲库时才有） */
+    val qqMusicUrl: String = "",
     val durationMs: Long? = null,
     val chorusStartMs: Long? = null,
     val chorusEndMs: Long? = null,
@@ -51,6 +53,7 @@ data class HealthDto(
     val status: String = "",
     val version: String = "",
     @SerialName("cookie_configured") val cookieConfigured: Boolean = false,
+    @SerialName("qq_configured") val qqConfigured: Boolean = false,
     @SerialName("ephemeral_key") val ephemeralKey: Boolean = false,
 ) {
     val ok: Boolean get() = status == "ok"
@@ -82,6 +85,7 @@ data class GatewayTrack(
     @SerialName("chorus_start_ms") val chorusStartMs: Long? = null,
     @SerialName("chorus_end_ms") val chorusEndMs: Long? = null,
     @SerialName("external_url") val externalUrl: String = "",
+    @SerialName("qq_music_url") val qqMusicUrl: String = "",
     val fee: Int = 0,
 )
 
@@ -100,12 +104,15 @@ data class GatewaySource(
     @SerialName("bitrate_kbps") val bitrateKbps: Int? = null,
     @SerialName("is_full") val isFull: Boolean = true,
     val priority: Int = 99,
+    /** 音频源提供方：netease / qqmusic */
+    val provider: String = "netease",
     @SerialName("expires_at") val expiresAt: String? = null,
 )
 
 @Serializable
 data class SourcesDto(
     val sources: List<GatewaySource> = emptyList(),
+    @SerialName("qq_music_url") val qqMusicUrl: String = "",
 )
 
 @Serializable
@@ -141,6 +148,7 @@ fun GatewayTrack.toSong(fallbackCategory: String? = null): Song = Song(
     album = album,
     coverUrl = coverUrl,
     externalUrl = externalUrl,
+    qqMusicUrl = qqMusicUrl,
     durationMs = durationMs,
     chorusStartMs = chorusStartMs,
     chorusEndMs = chorusEndMs,

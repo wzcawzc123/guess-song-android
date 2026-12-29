@@ -23,6 +23,7 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
@@ -57,6 +58,7 @@ import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.platform.LocalUriHandler
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDecoration
@@ -812,13 +814,26 @@ private fun RevealPanel(vm: GameViewModel, question: Question, outcome: AnswerOu
                     Text("正确答案：${song.title}", color = Stage.Text, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = 4.dp))
                 }
             }
-            if (song.externalUrl.isNotBlank()) {
-                Spacer(Modifier.width(8.dp))
-                FullVersionButton(
-                    url = song.externalUrl,
-                    haptics = haptics,
-                    onClick = { runCatching { uriHandler.openUri(song.externalUrl) } },
-                )
+            val hasNetease = song.externalUrl.isNotBlank()
+            val hasQq = song.qqMusicUrl.isNotBlank()
+            if (hasNetease || hasQq) {
+                Spacer(Modifier.width(6.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.Top) {
+                    if (hasNetease) {
+                        FullVersionButton(
+                            provider = FullVersionButtonProvider.NETEASE,
+                            haptics = haptics,
+                            onClick = { runCatching { uriHandler.openUri(song.externalUrl) } },
+                        )
+                    }
+                    if (hasQq) {
+                        FullVersionButton(
+                            provider = FullVersionButtonProvider.QQMUSIC,
+                            haptics = haptics,
+                            onClick = { runCatching { uriHandler.openUri(song.qqMusicUrl) } },
+                        )
+                    }
+                }
             }
         }
 
@@ -932,40 +947,62 @@ private fun RevealPanel(vm: GameViewModel, question: Question, outcome: AnswerOu
     }
 }
 
-/** 揭晓卡右上角：网易云音乐完整版入口（品牌图标）／其他平台退回通用入口 */
+/** 揭晓卡右上角的完整版外链入口：网易云 / QQ 音乐各自独立的品牌图标按钮 */
+private enum class FullVersionButtonProvider(val label: String) {
+    NETEASE("网易云"),
+    QQMUSIC("QQ音乐"),
+}
+
 @Composable
-private fun FullVersionButton(url: String, haptics: StageHaptics, onClick: () -> Unit) {
-    val netease = url.contains("music.163.com")
-    val brand = Color(0xFFFF5B4E)
+private fun FullVersionButton(provider: FullVersionButtonProvider, haptics: StageHaptics, onClick: () -> Unit) {
+    val label = provider.label
     Column(
         horizontalAlignment = Alignment.CenterHorizontally,
         modifier = Modifier
-            .stageClickable(scaleTo = 0.9f) { haptics.select(); onClick() }
             .clip(RoundedCornerShape(14.dp))
-            .padding(horizontal = 2.dp, vertical = 2.dp),
+            .stageClickable(scaleTo = 0.9f) { haptics.select(); onClick() }
+            .padding(horizontal = 4.dp, vertical = 3.dp),
     ) {
         Box(
             modifier = Modifier
                 .size(40.dp)
                 .clip(CircleShape)
-                .background(if (netease) Color(0xFFE8382F).copy(alpha = 0.16f) else Color.White.copy(alpha = 0.06f))
-                .border(1.dp, if (netease) Color(0xFFE8382F).copy(alpha = 0.5f) else Stage.Stroke, CircleShape),
+                .background(
+                    when (provider) {
+                        FullVersionButtonProvider.NETEASE -> Color(0xFFE8382F).copy(alpha = 0.16f)
+                        FullVersionButtonProvider.QQMUSIC -> Color(0xFFFFD400)
+                    },
+                )
+                .border(
+                    1.dp,
+                    when (provider) {
+                        FullVersionButtonProvider.NETEASE -> Color(0xFFE8382F).copy(alpha = 0.5f)
+                        FullVersionButtonProvider.QQMUSIC -> Color(0xFFFFD400)
+                    },
+                    CircleShape,
+                ),
             contentAlignment = Alignment.Center,
         ) {
-            if (netease) {
-                Icon(
+            when (provider) {
+                FullVersionButtonProvider.NETEASE -> Icon(
                     painter = painterResource(id = R.drawable.ic_netease_cloud_music),
                     contentDescription = "在网易云音乐听完整版",
-                    tint = brand,
+                    tint = Color(0xFFFF5B4E),
                     modifier = Modifier.size(24.dp),
                 )
-            } else {
-                Text("↗", color = Stage.Text, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+                FullVersionButtonProvider.QQMUSIC -> Text(
+                    text = "♪",
+                    color = Color(0xFF00A866),
+                    fontSize = 24.sp,
+                    fontWeight = FontWeight.Black,
+                    style = TextStyle(fontWeight = FontWeight.Black),
+                    modifier = Modifier.offset(y = (-1).dp),
+                )
             }
         }
         Spacer(Modifier.height(3.dp))
         Text(
-            text = if (netease) "网易云" else "完整版",
+            text = label,
             color = Stage.Text3,
             fontSize = 9.sp,
             lineHeight = 11.sp,

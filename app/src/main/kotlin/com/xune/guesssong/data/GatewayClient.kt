@@ -12,6 +12,12 @@ import java.io.IOException
 import java.util.concurrent.TimeUnit
 import kotlin.random.Random
 
+/** /tracks/{id}/sources 的返回：可播音频源列表 + QQ 音乐歌曲页链接（可能为空） */
+data class GateSources(
+    val sources: List<AudioSource>,
+    val qqMusicUrl: String = "",
+)
+
 class ApiException(
     val code: String,
     message: String,
@@ -66,12 +72,13 @@ class GatewayClient(
         return request("/tracks", params = params)
     }
 
-    suspend fun sources(trackId: String): List<AudioSource> {
+    suspend fun sources(trackId: String): GateSources {
         val dto: SourcesDto = request("/tracks/$trackId/sources")
-        return dto.sources
+        val list = dto.sources
             .filter { it.url.isNotBlank() && it.isFull }
             .sortedBy { it.priority }
             .map { AudioSource(url = it.url, label = sourceLabel(it)) }
+        return GateSources(sources = list, qqMusicUrl = dto.qqMusicUrl)
     }
 
     suspend fun artists(search: String): List<ArtistDto> {
@@ -144,7 +151,12 @@ class GatewayClient(
     private fun sourceLabel(source: GatewaySource): String {
         val format = source.format.uppercase()
         val rate = source.bitrateKbps?.let { " ${it}k" }.orEmpty()
-        return "网易云 $format$rate".trim()
+        val provider = when (source.provider) {
+            "qqmusic" -> "QQ音乐"
+            "netease" -> "网易云"
+            else -> source.provider.ifBlank { "网易云" }
+        }
+        return "$provider $format$rate".trim()
     }
 
     companion object {

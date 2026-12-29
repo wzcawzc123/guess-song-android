@@ -625,7 +625,12 @@ private fun HomeExtra(vm: GameViewModel, state: PersistedGame, endpoint: Endpoin
             val status = vm.gatewayStatus
             val statusText = when {
                 status == null -> "正在检测网关…"
-                status.reachable -> "网关在线 · v${status.version} · " + (if (status.cookieConfigured) "VIP 已登录" else "VIP 未登录，使用 30 秒试听")
+                status.reachable -> "网关在线 · v${status.version} · " + when {
+                    status.cookieConfigured && status.qqConfigured -> "网易云 + QQ 音乐已就绪"
+                    status.cookieConfigured -> "网易云 VIP 已登录"
+                    status.qqConfigured -> "QQ 音乐已登录"
+                    else -> "VIP 未登录，使用 30 秒试听"
+                }
                 else -> "网关未连接：${status.message}"
             }
             Row(

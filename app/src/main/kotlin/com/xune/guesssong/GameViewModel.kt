@@ -62,6 +62,7 @@ data class GatewayStatus(
     val reachable: Boolean,
     val version: String = "",
     val cookieConfigured: Boolean = false,
+    val qqConfigured: Boolean = false,
     val message: String = "",
 )
 
@@ -194,6 +195,7 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
             reachable = health.ok,
             version = health.version,
             cookieConfigured = health.cookieConfigured,
+            qqConfigured = health.qqConfigured,
             message = if (health.ok) "在线" else "网关返回异常状态",
         )
     } catch (e: Exception) {
@@ -237,7 +239,12 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
                         val api = error as? ApiException
                         CheckResult(false, "已连通，但鉴权或分类接口失败", api?.let { "${it.message}（${it.code}）" } ?: (error.message ?: "未知错误"))
                     } else {
-                        val cookie = if (health.cookieConfigured) "VIP 已登录，可播放完整曲" else "VIP 未登录，将使用 30 秒试听兜底"
+                        val cookie = when {
+                            health.cookieConfigured && health.qqConfigured -> "网易云 + QQ 音乐 VIP 均就绪，可播放完整曲"
+                            health.cookieConfigured -> "网易云 VIP 已登录，可播放完整曲"
+                            health.qqConfigured -> "QQ 音乐已登录，可播放完整曲"
+                            else -> "VIP 未登录，将使用 30 秒试听兜底"
+                        }
                         CheckResult(true, "连接成功 · 网关 v${health.version}", "$cookie · ${cats.getOrDefault(emptyList()).size} 个分类")
                     }
                 }
