@@ -50,6 +50,7 @@ class GameEngine(
         val cache = cache()
         val cached = cache[categoryKey]
         if (!force && cached != null && cached.songs.isNotEmpty() &&
+            cached.chorusVersion == GameStore.CHORUS_VERSION &&
             System.currentTimeMillis() - cached.builtAt < GameStore.POOL_TTL_MS
         ) {
             poolMem[categoryKey] = cached.songs
@@ -58,7 +59,7 @@ class GameEngine(
         status?.invoke("正在载入曲库…")
         val songs = fetchGatewayPool(categoryKey)
         if (songs.isNotEmpty()) {
-            cache[categoryKey] = CachedPool(System.currentTimeMillis(), songs)
+            cache[categoryKey] = CachedPool(GameStore.CHORUS_VERSION, System.currentTimeMillis(), songs)
             store.writePoolCache(cache)
             poolMem[categoryKey] = songs
         }

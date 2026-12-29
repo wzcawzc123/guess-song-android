@@ -60,6 +60,8 @@ data class PersistedGame(
 
 @Serializable
 data class CachedPool(
+    /** 副歌定位算法版本：网关 chorus 算法升级后递增，让旧缓存自动失效 */
+    val chorusVersion: Int = 0,
     val builtAt: Long,
     val songs: List<Song>,
 )
@@ -247,6 +249,8 @@ class GameStore(context: Context) {
         const val MAX_COMBOS = 10
         const val MAX_LIST = 200
         const val POOL_TTL_MS = 7L * 24 * 3600 * 1000
+        /** 与网关 chorus.js 的算法版本对齐；不一致的缓存直接作废重建 */
+        const val CHORUS_VERSION = 3
 
         fun comboKey(artists: Collection<String>): String = artists.map { SongText.normalize(it) }.sorted().joinToString("|")
     }
