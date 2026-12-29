@@ -3,6 +3,7 @@ package com.xune.guesssong.ui
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
@@ -27,6 +28,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -724,8 +726,19 @@ private fun formatHistoryTime(at: Long): String {
 /** 开局备题遮罩：慢转唱片 + 提示文案 */
 @Composable
 fun PrepOverlay(text: String) {
+    // 淡入：出现时 220ms 过渡到不透明，读起来是「进入备题画面」而非瞬间糊一层
+    val enter = remember { Animatable(0f) }
+    LaunchedEffect(Unit) { enter.animateTo(1f, tween(220)) }
     Box(
-        modifier = Modifier.fillMaxSize().background(Color(0xD10B0B10)),
+        modifier = Modifier
+            .fillMaxSize()
+            .graphicsLayer { alpha = enter.value }
+            .background(
+                Brush.radialGradient(
+                    colors = listOf(Color(0xF514141C), Color(0xFB07070B)),
+                    radius = 1500f,
+                )
+            ),
         contentAlignment = Alignment.Center,
     ) {
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
