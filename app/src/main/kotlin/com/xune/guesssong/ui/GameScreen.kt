@@ -18,14 +18,18 @@ import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.ui.res.painterResource
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -78,7 +82,6 @@ import com.xune.guesssong.game.SummarySong
 import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.IconButton
 import top.yukonga.miuix.kmp.basic.InfiniteProgressIndicator
-import top.yukonga.miuix.kmp.basic.Slider
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.basic.TextButton
 import top.yukonga.miuix.kmp.icon.MiuixIcons
@@ -88,6 +91,9 @@ import top.yukonga.miuix.kmp.icon.symbol.FavoritesFill
 import top.yukonga.miuix.kmp.icon.symbol.Refresh
 import top.yukonga.miuix.kmp.symbol.rememberSymbolPainter
 import top.yukonga.miuix.kmp.theme.MiuixTheme
+import top.yukonga.miuix.kmp.utils.overScrollVertical
+import top.yukonga.miuix.kmp.utils.scrollEndHaptic
+import com.xune.guesssong.R
 import kotlin.math.abs
 import kotlin.math.min
 
@@ -145,7 +151,10 @@ private fun GameContent(vm: GameViewModel, run: Run) {
         val wide = maxWidth >= 1024.dp && maxWidth > maxHeight
         if (wide) {
             Row(
-                modifier = Modifier.fillMaxSize().padding(horizontal = 24.dp, vertical = 14.dp),
+                modifier = Modifier
+                    .fillMaxSize()
+                    .windowInsetsPadding(WindowInsets.safeDrawing)
+                    .padding(horizontal = 24.dp, vertical = 12.dp),
                 horizontalArrangement = Arrangement.spacedBy(24.dp),
             ) {
                 StageColumn(
@@ -166,7 +175,7 @@ private fun GameContent(vm: GameViewModel, run: Run) {
                 )
             }
         } else {
-            Column(modifier = Modifier.fillMaxSize()) {
+            Column(modifier = Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing)) {
                 StageColumn(
                     vm = vm,
                     run = run,
@@ -251,24 +260,8 @@ private fun StageColumn(
     }
     val ringProgress = if (vm.started) (vm.countdownMs.toFloat() / Scoring.QUESTION_TIME_MS).coerceIn(0f, 1f) else 1f
 
-    // 唱片旋转：开启时匀速转，暂停/结束时平滑减速
-    val angle = remember { mutableFloatStateOf(12f) }
-    val playingState = rememberUpdatedState(playing)
-    LaunchedEffect(reduce) {
-        if (reduce) return@LaunchedEffect
-        var last = withFrameNanos { it }
-        var speed = 0f
-        while (true) {
-            val now = withFrameNanos { it }
-            val dt = ((now - last) / 1_000_000_000f).coerceIn(0f, 0.1f)
-            last = now
-            val target = if (playingState.value) 360f / 7f else 0f
-            speed += (target - speed) * min(1f, dt * 3.2f)
-            if (abs(speed) > 0.02f) {
-                angle.floatValue = (angle.floatValue + speed * dt) % 360f
-            }
-        }
-    }
+    // 唱片旋转：播放匀速转，暂停/结束时平滑减速
+    val angle = rememberVinylAngle(spinning = playing)
 
     // 紧急倒计时脉冲
     val pulse = rememberInfiniteTransition(label = "pulse")
@@ -334,7 +327,7 @@ private fun StageColumn(
                     modifier = Modifier
                         .size(vinylSize * 0.84f)
                         .clip(CircleShape),
-                    front = { VinylDisc(angleDeg = angle.floatValue, modifier = Modifier.fillMaxSize()) },
+                    front = { VinylDisc(angleDeg = angle, modifier = Modifier.fillMaxSize()) },
                     back = {
                         val cover = vm.outcome?.question?.song?.coverUrl ?: vm.currentQuestion?.song?.coverUrl ?: ""
                         Box(
@@ -441,7 +434,7 @@ private fun AnswerColumn(
     modifier: Modifier = Modifier,
 ) {
     Column(modifier = modifier) {
-        Column(modifier = Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(bottom = 8.dp)) {
+        Column(modifier = Modifier.weight(1f).overScrollVertical().scrollEndHaptic().verticalScroll(rememberScrollState()).padding(bottom = 8.dp)) {
             HudRow(vm, run)
             Spacer(Modifier.height(if (wide) 8.dp else 10.dp))
             OptionsSection(vm, question)
@@ -590,6 +583,7 @@ private fun OptionsSection(vm: GameViewModel, question: Question) {
 
 @Composable
 private fun OptionCard(index: Int, text: String, vm: GameViewModel, question: Question, modifier: Modifier = Modifier) {
+    val haptics = rememberStageHaptics()
     val phase = vm.phase
     val answered = phase == GamePhase.ANSWERED
     val revealed = phase == GamePhase.REVEALED || answered
@@ -642,7 +636,14 @@ private fun OptionCard(index: Int, text: String, vm: GameViewModel, question: Qu
             .clip(shape)
             .background(bgColor, shape)
             .border(1.dp, borderColor, shape)
-            .then(if (clickable) Modifier.clickable { vm.chooseOption(index) } else Modifier)
+            .then(
+                if (clickable) {
+                    Modifier.stageClickable(scaleTo = 0.975f) {
+                        if (index == question.correctIndex) haptics.confirm() else haptics.reject()
+                        vm.chooseOption(index)
+                    }
+                } else Modifier
+            )
             .padding(horizontal = 12.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(10.dp),
@@ -725,6 +726,7 @@ private fun itemEnabled(vm: GameViewModel, item: Item): Boolean {
 
 @Composable
 private fun ItemsRow(vm: GameViewModel, question: Question) {
+    val haptics = rememberStageHaptics()
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
         Item.entries.forEach { item ->
             val enabled = itemEnabled(vm, item)
@@ -736,7 +738,7 @@ private fun ItemsRow(vm: GameViewModel, question: Question) {
                     .clip(shape)
                     .background(if (enabled) Color.White.copy(alpha = 0.05f) else Color.White.copy(alpha = 0.02f), shape)
                     .border(1.dp, if (enabled) Stage.Stroke else Stage.StrokeHi, shape)
-                    .then(if (enabled) Modifier.clickable { vm.useItem(item) } else Modifier)
+                    .then(if (enabled) Modifier.stageClickable(scaleTo = 0.95f) { haptics.select(); vm.useItem(item) } else Modifier)
                     .padding(horizontal = 10.dp, vertical = 8.dp)
                     .graphicsLayer { alpha = if (enabled) 1f else 0.45f },
                 verticalAlignment = Alignment.CenterVertically,
@@ -761,6 +763,7 @@ private fun ItemsRow(vm: GameViewModel, question: Question) {
 @Composable
 private fun RevealPanel(vm: GameViewModel, question: Question, outcome: AnswerOutcome, audioState: AudioController.State) {
     val uriHandler = LocalUriHandler.current
+    val haptics = rememberStageHaptics()
     val song = outcome.question.song
     val review = outcome.review
     val correct = outcome.correct
@@ -778,99 +781,196 @@ private fun RevealPanel(vm: GameViewModel, question: Question, outcome: AnswerOu
     val chorusRange = if (vm.playMode == PlayMode.CHORUS && audioState.rangeLengthMs > 0) audioState.rangeLengthMs else chorusLen
     val chorusProgress = (chorusPos.toFloat() / chorusRange).coerceIn(0f, 1f)
     val chorusPlaying = vm.playMode == PlayMode.CHORUS && audioState.phase == AudioController.Phase.PLAYING
+    // 与顶部舞台同款的小唱片：高潮回放时转动
+    val miniAngle = rememberVinylAngle(spinning = chorusPlaying, degPerSec = 360f / 4.2f)
 
     StagePanel(modifier = Modifier.fillMaxWidth(), padding = androidx.compose.foundation.layout.PaddingValues(14.dp)) {
-        Text(resultText, color = resultColor, fontSize = 20.sp, fontWeight = FontWeight.Black)
-        Spacer(Modifier.height(4.dp))
-        Text(song.title, color = Stage.Text, fontSize = 20.sp, fontWeight = FontWeight.Black, maxLines = 2, overflow = TextOverflow.Ellipsis)
-        Text(
-            listOfNotNull(song.artist, song.album.takeIf { it.isNotBlank() }, song.releaseYear?.let { "$it" }).joinToString(" · "),
-            color = Stage.Text2,
-            fontSize = 12.sp,
-            maxLines = 2,
-            overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.padding(top = 2.dp),
-        )
-        if (!correct) {
-            Text("正确答案：${song.title}", color = Stage.Text, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = 4.dp))
+        Row(verticalAlignment = Alignment.Top, modifier = Modifier.fillMaxWidth()) {
+            Box(modifier = Modifier.size(64.dp), contentAlignment = Alignment.Center) {
+                Box(
+                    modifier = Modifier.size(70.dp).background(
+                        Brush.radialGradient(listOf(Stage.Gold.copy(alpha = 0.18f), Color.Transparent)),
+                        CircleShape,
+                    ),
+                )
+                MiniVinyl(coverUrl = song.coverUrl, angleDeg = miniAngle, size = 62.dp)
+            }
+            Spacer(Modifier.width(12.dp))
+            Column(modifier = Modifier.weight(1f)) {
+                Text(resultText, color = resultColor, fontSize = 19.sp, fontWeight = FontWeight.Black)
+                Spacer(Modifier.height(2.dp))
+                Text(song.title, color = Stage.Text, fontSize = 19.sp, fontWeight = FontWeight.Black, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                Text(
+                    listOfNotNull(song.artist, song.album.takeIf { it.isNotBlank() }, song.releaseYear?.let { "$it" }).joinToString(" · "),
+                    color = Stage.Text2,
+                    fontSize = 12.sp,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.padding(top = 2.dp),
+                )
+                if (!correct) {
+                    Text("正确答案：${song.title}", color = Stage.Text, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = 4.dp))
+                }
+            }
+            if (song.externalUrl.isNotBlank()) {
+                Spacer(Modifier.width(8.dp))
+                FullVersionButton(
+                    url = song.externalUrl,
+                    haptics = haptics,
+                    onClick = { runCatching { uriHandler.openUri(song.externalUrl) } },
+                )
+            }
         }
-        Spacer(Modifier.height(6.dp))
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            IconButton(onClick = { vm.toggleFavorite(song) }, modifier = Modifier.size(38.dp)) {
+
+        Spacer(Modifier.height(8.dp))
+        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
+            IconButton(onClick = { haptics.select(); vm.toggleFavorite(song) }, modifier = Modifier.size(36.dp)) {
                 Icon(
                     painter = rememberSymbolPainter(if (favorite) MiuixIcons.Symbol.FavoritesFill else MiuixIcons.Symbol.Favorites),
                     contentDescription = if (favorite) "取消收藏" else "收藏",
                     tint = if (favorite) Stage.Red else Stage.Text2,
-                    modifier = Modifier.size(20.dp),
+                    modifier = Modifier.size(19.dp),
                 )
             }
-            if (song.externalUrl.isNotBlank()) {
-                val label = when {
-                    song.externalUrl.contains("music.apple.com") || song.externalUrl.contains("itunes") -> "在 Apple Music 听完整版 ↗"
-                    song.externalUrl.contains("music.163.com") -> "在网易云音乐听完整版 ↗"
-                    else -> "打开完整版 ↗"
-                }
-                TextButton(text = label, onClick = { runCatching { uriHandler.openUri(song.externalUrl) } })
-            }
-        }
-
-        // 得分拆解 chips
-        Spacer(Modifier.height(2.dp))
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            if (review) {
-                BreakdownChip("复习局 · 不计分", Stage.GoldHi, Stage.GoldSoft)
-                if (outcome.movedOut > 0) BreakdownChip("移出错题本 +1", Stage.Green, Stage.GreenSoft)
-            } else {
-                if (correct) {
-                    BreakdownChip("基础分 +${bd.base}", Stage.Green, Stage.GreenSoft)
-                    BreakdownChip("时间奖励 +${bd.timeBonus}", Stage.Green, Stage.GreenSoft)
-                    if (bd.streakBonus > 0) BreakdownChip("连对加分 +${bd.streakBonus}", Stage.Green, Stage.GreenSoft)
-                    if (bd.replayPenalty > 0) BreakdownChip("重听 -${bd.replayPenalty}", Stage.Red, Stage.RedSoft)
-                    if (bd.itemPenalty > 0) BreakdownChip("道具 -${bd.itemPenalty}", Stage.Red, Stage.RedSoft)
-                    BreakdownChip("本题 +${outcome.scoreDelta}", Stage.GoldHi, Stage.GoldSoft)
+            Spacer(Modifier.width(6.dp))
+            FlowRow(
+                modifier = Modifier.weight(1f),
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                verticalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                if (review) {
+                    BreakdownChip("复习局 · 不计分", Stage.GoldHi, Stage.GoldSoft)
+                    if (outcome.movedOut > 0) BreakdownChip("移出错题本 +1", Stage.Green, Stage.GreenSoft)
                 } else {
-                    if (bd.itemPenalty > 0) BreakdownChip("道具 -${bd.itemPenalty}", Stage.Red, Stage.RedSoft)
-                    BreakdownChip("本题 +0", Stage.GoldHi, Stage.GoldSoft)
+                    if (correct) {
+                        BreakdownChip("基础分 +${bd.base}", Stage.Green, Stage.GreenSoft)
+                        BreakdownChip("时间奖励 +${bd.timeBonus}", Stage.Green, Stage.GreenSoft)
+                        if (bd.streakBonus > 0) BreakdownChip("连对加分 +${bd.streakBonus}", Stage.Green, Stage.GreenSoft)
+                        if (bd.replayPenalty > 0) BreakdownChip("重听 -${bd.replayPenalty}", Stage.Red, Stage.RedSoft)
+                        if (bd.itemPenalty > 0) BreakdownChip("道具 -${bd.itemPenalty}", Stage.Red, Stage.RedSoft)
+                        BreakdownChip("本题 +${outcome.scoreDelta}", Stage.GoldHi, Stage.GoldSoft)
+                    } else {
+                        if (bd.itemPenalty > 0) BreakdownChip("道具 -${bd.itemPenalty}", Stage.Red, Stage.RedSoft)
+                        BreakdownChip("本题 +0", Stage.GoldHi, Stage.GoldSoft)
+                    }
                 }
             }
         }
 
         // 高潮回放
-        Spacer(Modifier.height(8.dp))
+        Spacer(Modifier.height(10.dp))
         Box(modifier = Modifier.fillMaxWidth().height(1.dp).background(Color.White.copy(alpha = 0.08f)))
         Spacer(Modifier.height(8.dp))
-        Row(verticalAlignment = Alignment.CenterVertically) {
+        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
             Text("高潮回放", color = Stage.Text2, fontSize = 12.sp, modifier = Modifier.weight(1f))
             Text("${formatClock(chorusPos)} / ${formatClock(chorusRange)}", color = Stage.Text, fontSize = 12.sp, fontWeight = FontWeight.Bold)
         }
-        Slider(
-            value = chorusProgress,
-            onValueChange = { vm.seekChorus(it) },
-            modifier = Modifier.fillMaxWidth(),
-            valueRange = 0f..1f,
+        Spacer(Modifier.height(2.dp))
+        StageSeekBar(
+            progress = chorusProgress,
+            onSeek = { vm.seekChorus(it) },
+            enabled = vm.playMode == PlayMode.CHORUS,
         )
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center, modifier = Modifier.fillMaxWidth()) {
-            GhostButton(text = "↺ 5 秒", onClick = { vm.nudgeChorus(-5000L) }, height = 40)
-            Spacer(Modifier.width(10.dp))
+        Spacer(Modifier.height(4.dp))
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            modifier = Modifier.fillMaxWidth(),
+        ) {
+            GhostButton(
+                text = "↺ 5 秒",
+                onClick = { vm.nudgeChorus(-5000L) },
+                height = 44,
+                insideH = 8,
+                insideV = 6,
+                cornerRadius = 22,
+                modifier = Modifier.weight(1f),
+            )
             when {
                 vm.playMode != PlayMode.CHORUS || audioState.phase == AudioController.Phase.PREPARING -> {
-                    GhostButton(text = "…", onClick = {}, enabled = false, height = 40)
+                    GoldButton(
+                        text = "…",
+                        onClick = {},
+                        enabled = false,
+                        height = 44,
+                        insideH = 8,
+                        insideV = 6,
+                        cornerRadius = 22,
+                        modifier = Modifier.weight(1.15f),
+                    )
                 }
                 else -> {
                     val label = if (chorusPlaying) "暂停" else if (audioState.phase == AudioController.Phase.ENDED) "重播" else "播放"
-                    GoldButton(text = label, onClick = { vm.toggleChorus() }, height = 40, modifier = Modifier.widthIn(min = 96.dp))
+                    GoldButton(
+                        text = label,
+                        onClick = { vm.toggleChorus() },
+                        height = 44,
+                        insideH = 8,
+                        insideV = 6,
+                        cornerRadius = 22,
+                        modifier = Modifier.weight(1.15f),
+                    )
                 }
             }
-            Spacer(Modifier.width(10.dp))
-            GhostButton(text = "5 秒 ↻", onClick = { vm.nudgeChorus(5000L) }, height = 40)
+            GhostButton(
+                text = "5 秒 ↻",
+                onClick = { vm.nudgeChorus(5000L) },
+                height = 44,
+                insideH = 8,
+                insideV = 6,
+                cornerRadius = 22,
+                modifier = Modifier.weight(1f),
+            )
         }
         if (audioState.phase == AudioController.Phase.PREPARING && vm.playMode == PlayMode.CHORUS) {
-            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 4.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 6.dp)) {
                 InfiniteProgressIndicator(modifier = Modifier.size(14.dp))
                 Spacer(Modifier.width(6.dp))
                 Text("正在缓冲高潮片段…", color = Stage.Text2, fontSize = 12.sp)
             }
         }
+    }
+}
+
+/** 揭晓卡右上角：网易云音乐完整版入口（品牌图标）／其他平台退回通用入口 */
+@Composable
+private fun FullVersionButton(url: String, haptics: StageHaptics, onClick: () -> Unit) {
+    val netease = url.contains("music.163.com")
+    val brand = Color(0xFFFF5B4E)
+    Column(
+        horizontalAlignment = Alignment.CenterHorizontally,
+        modifier = Modifier
+            .stageClickable(scaleTo = 0.9f) { haptics.select(); onClick() }
+            .clip(RoundedCornerShape(14.dp))
+            .padding(horizontal = 2.dp, vertical = 2.dp),
+    ) {
+        Box(
+            modifier = Modifier
+                .size(40.dp)
+                .clip(CircleShape)
+                .background(if (netease) Color(0xFFE8382F).copy(alpha = 0.16f) else Color.White.copy(alpha = 0.06f))
+                .border(1.dp, if (netease) Color(0xFFE8382F).copy(alpha = 0.5f) else Stage.Stroke, CircleShape),
+            contentAlignment = Alignment.Center,
+        ) {
+            if (netease) {
+                Icon(
+                    painter = painterResource(id = R.drawable.ic_netease_cloud_music),
+                    contentDescription = "在网易云音乐听完整版",
+                    tint = brand,
+                    modifier = Modifier.size(24.dp),
+                )
+            } else {
+                Text("↗", color = Stage.Text, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+            }
+        }
+        Spacer(Modifier.height(3.dp))
+        Text(
+            text = if (netease) "网易云" else "完整版",
+            color = Stage.Text3,
+            fontSize = 9.sp,
+            lineHeight = 11.sp,
+            maxLines = 1,
+        )
     }
 }
 

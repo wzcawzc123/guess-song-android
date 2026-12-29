@@ -3,9 +3,16 @@ package com.xune.guesssong.ui
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.util.LruCache
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
@@ -25,9 +32,15 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.produceState
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.composed
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.hapticfeedback.HapticFeedback
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
@@ -47,6 +60,7 @@ import top.yukonga.miuix.kmp.basic.CardDefaults
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.basic.TextField
 import top.yukonga.miuix.kmp.theme.MiuixTheme
+import top.yukonga.miuix.kmp.utils.PressFeedbackType
 import java.util.concurrent.TimeUnit
 import kotlin.math.abs
 import kotlin.math.sin
@@ -130,6 +144,8 @@ fun StagePanel(
             cornerRadius = radius.dp,
             insideMargin = PaddingValues(0.dp),
             colors = CardDefaults.defaultColors(color = Color.Transparent, contentColor = Stage.Text),
+            pressFeedbackType = PressFeedbackType.Sink,
+            showIndication = true,
             onClick = onClick,
         ) { inner() }
     } else {
@@ -150,16 +166,20 @@ fun GoldButton(
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
     height: Int = 56,
+    insideH: Int = 22,
+    insideV: Int = 10,
+    cornerRadius: Int = 28,
     trailing: (@Composable () -> Unit)? = null,
 ) {
+    val haptics = rememberStageHaptics()
     Button(
-        onClick = onClick,
+        onClick = { haptics.tick(); onClick() },
         modifier = modifier,
         enabled = enabled,
         colors = ButtonDefaults.buttonColorsPrimary(),
         minHeight = height.dp,
-        cornerRadius = 28.dp,
-        insideMargin = PaddingValues(horizontal = 22.dp, vertical = 10.dp),
+        cornerRadius = cornerRadius.dp,
+        insideMargin = PaddingValues(horizontal = insideH.dp, vertical = insideV.dp),
     ) {
         Text(text = text, style = MiuixTheme.textStyles.title4, color = if (enabled) Stage.GoldInk else Stage.GoldInk.copy(alpha = 0.55f), maxLines = 1, softWrap = false)
         if (trailing != null) { Spacer(Modifier.width(8.dp)); trailing() }
@@ -175,9 +195,13 @@ fun GhostButton(
     enabled: Boolean = true,
     height: Int = 48,
     active: Boolean = false,
+    insideH: Int = 18,
+    insideV: Int = 8,
+    cornerRadius: Int = 24,
 ) {
+    val haptics = rememberStageHaptics()
     Button(
-        onClick = onClick,
+        onClick = { haptics.tick(); onClick() },
         modifier = modifier,
         enabled = enabled,
         colors = ButtonDefaults.buttonColors(
@@ -187,8 +211,8 @@ fun GhostButton(
             disabledContentColor = Stage.Text3,
         ),
         minHeight = height.dp,
-        cornerRadius = 24.dp,
-        insideMargin = PaddingValues(horizontal = 18.dp, vertical = 8.dp),
+        cornerRadius = cornerRadius.dp,
+        insideMargin = PaddingValues(horizontal = insideH.dp, vertical = insideV.dp),
     ) {
         Text(text = text, style = MiuixTheme.textStyles.button, color = if (enabled) (if (active) Stage.GoldHi else Stage.Text) else Stage.Text3, maxLines = 1, softWrap = false)
     }
@@ -296,6 +320,7 @@ fun BoxScope.ToastHost(message: String?, onConsumed: () -> Unit) {
     Box(
         modifier = Modifier
             .align(Alignment.BottomCenter)
+            .navigationBarsPadding()
             .padding(bottom = 96.dp, start = 24.dp, end = 24.dp)
             .clip(RoundedCornerShape(24.dp))
             .background(Color(0xF21C1C26))
@@ -326,4 +351,55 @@ fun SectionHeader(text: String, note: String = "", modifier: Modifier = Modifier
             Text(text = note, style = MiuixTheme.textStyles.footnote2, color = Stage.Text2, maxLines = 1)
         }
     }
+}
+
+/** miuix / 系统触感反馈的口径封装：同一种交互在全 App 里保持同一种震感 */
+class StageHaptics(private val feedback: HapticFeedback) {
+    /** 拖动滑条、翻到边界等轻刻度 */
+    fun tick() { feedback.performHapticFeedback(HapticFeedbackType.SegmentTick) }
+
+    /** 选中卡片、切换开关 */
+    fun select() { feedback.performHapticFeedback(HapticFeedbackType.ContextClick) }
+
+    /** 答对、提交成功 */
+    fun confirm() { feedback.performHapticFeedback(HapticFeedbackType.Confirm) }
+
+    /** 答错、失败 */
+    fun reject() { feedback.performHapticFeedback(HapticFeedbackType.Reject) }
+
+    /** 到达阈值（倒计时紧迫、里程碑） */
+    fun threshold() { feedback.performHapticFeedback(HapticFeedbackType.GestureThresholdActivate) }
+}
+
+@Composable
+fun rememberStageHaptics(): StageHaptics {
+    val feedback = LocalHapticFeedback.current
+    return remember(feedback) { StageHaptics(feedback) }
+}
+
+/** 按下轻微回弹 + miuix 水波纹的点击修饰符（替代裸 clickable） */
+fun Modifier.stageClickable(
+    enabled: Boolean = true,
+    scaleTo: Float = 0.965f,
+    onClick: () -> Unit,
+): Modifier = composed {
+    val reduce = LocalReduceMotion.current
+    val interactionSource = remember { MutableInteractionSource() }
+    val pressed by interactionSource.collectIsPressedAsState()
+    val scale by animateFloatAsState(
+        targetValue = if (pressed && enabled && !reduce) scaleTo else 1f,
+        animationSpec = spring(dampingRatio = 0.6f, stiffness = 900f),
+        label = "stagePressScale",
+    )
+    this
+        .graphicsLayer {
+            scaleX = scale
+            scaleY = scale
+        }
+        .clickable(
+            interactionSource = interactionSource,
+            indication = LocalIndication.current,
+            enabled = enabled,
+            onClick = onClick,
+        )
 }

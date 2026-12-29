@@ -12,18 +12,25 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.isImeVisible
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsFocusedAsState
 import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
@@ -37,6 +44,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -74,6 +83,8 @@ import top.yukonga.miuix.kmp.icon.symbol.Stopwatch
 import top.yukonga.miuix.kmp.symbol.VariableSymbol
 import top.yukonga.miuix.kmp.symbol.rememberSymbolPainter
 import top.yukonga.miuix.kmp.theme.MiuixTheme
+import top.yukonga.miuix.kmp.utils.overScrollVertical
+import top.yukonga.miuix.kmp.utils.scrollEndHaptic
 
 private data class ModeTile(val key: String, val label: String, val icon: VariableSymbol)
 
@@ -93,7 +104,7 @@ fun HomeScreen(vm: GameViewModel) {
         val wide = boxW >= 1024.dp && boxW > boxH
         if (wide) {
             Row(
-                modifier = Modifier.fillMaxSize().padding(horizontal = 32.dp, vertical = 24.dp),
+                modifier = Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing).padding(horizontal = 32.dp, vertical = 24.dp),
                 horizontalArrangement = Arrangement.spacedBy(32.dp),
             ) {
                 BrandStage(
@@ -105,7 +116,7 @@ fun HomeScreen(vm: GameViewModel) {
                     modifier = Modifier.weight(0.46f).fillMaxHeight(),
                 )
                 Column(modifier = Modifier.weight(0.54f).fillMaxHeight()) {
-                    Column(modifier = Modifier.weight(1f).verticalScroll(rememberScrollState())) {
+                    Column(modifier = Modifier.weight(1f).scrollEndHaptic().verticalScroll(rememberScrollState())) {
                         HomeSetup(vm)
                         Spacer(Modifier.height(4.dp))
                         HomeExtra(vm, state, endpoint)
@@ -120,9 +131,12 @@ fun HomeScreen(vm: GameViewModel) {
             Column(
                 modifier = Modifier
                     .fillMaxSize()
+                    .windowInsetsPadding(WindowInsets.safeDrawing)
+                    .overScrollVertical()
+                    .scrollEndHaptic()
                     .verticalScroll(rememberScrollState())
                     .padding(horizontal = pad)
-                    .padding(top = 14.dp, bottom = 28.dp),
+                    .padding(top = 10.dp, bottom = 28.dp),
             ) {
                 BrandStage(
                     vm = vm,
@@ -155,6 +169,7 @@ private fun BrandStage(
     wide: Boolean,
     modifier: Modifier = Modifier,
 ) {
+    val spin = rememberVinylAngle(spinning = true, degPerSec = 360f / 30f)
     Column(modifier = modifier, verticalArrangement = Arrangement.Center) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Column(modifier = Modifier.weight(1f)) {
@@ -194,7 +209,7 @@ private fun BrandStage(
                         ),
                     contentAlignment = Alignment.Center,
                 ) {
-                    VinylDisc(angleDeg = 12f, modifier = Modifier.size(if (wide) 210.dp else 160.dp))
+                    VinylDisc(angleDeg = spin, modifier = Modifier.size(if (wide) 210.dp else 160.dp))
                 }
             }
         }
@@ -301,6 +316,7 @@ private fun HomeSetup(vm: GameViewModel) {
 
 @Composable
 private fun ModeCard(tile: ModeTile, selected: Boolean, modifier: Modifier, onClick: () -> Unit) {
+    val haptics = rememberStageHaptics()
     val shape = RoundedCornerShape(20.dp)
     val bg = if (selected) Brush.verticalGradient(listOf(Stage.Gold.copy(alpha = 0.22f), Stage.Gold.copy(alpha = 0.06f)))
     else Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.06f), Color.White.copy(alpha = 0.03f)))
@@ -309,7 +325,7 @@ private fun ModeCard(tile: ModeTile, selected: Boolean, modifier: Modifier, onCl
             .clip(shape)
             .background(bg, shape)
             .border(1.dp, if (selected) Stage.Gold.copy(alpha = 0.85f) else Stage.Stroke, shape)
-            .clickable(onClick = onClick)
+            .stageClickable(scaleTo = 0.97f) { haptics.select(); onClick() }
             .padding(horizontal = 14.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -344,6 +360,7 @@ private fun ModeCard(tile: ModeTile, selected: Boolean, modifier: Modifier, onCl
 
 @Composable
 private fun DifficultyRow(vm: GameViewModel) {
+    val haptics = rememberStageHaptics()
     Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
         Difficulty.entries.forEach { d ->
             val selected = vm.difficulty == d
@@ -358,7 +375,7 @@ private fun DifficultyRow(vm: GameViewModel) {
                         shape,
                     )
                     .border(1.dp, if (selected) Stage.GoldHi else Stage.Stroke, shape)
-                    .clickable { vm.selectDifficulty(d) }
+                    .stageClickable(scaleTo = 0.95f) { haptics.select(); vm.selectDifficulty(d) }
                     .padding(horizontal = 6.dp, vertical = 10.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
@@ -379,6 +396,7 @@ private fun DifficultyRow(vm: GameViewModel) {
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun CustomSection(vm: GameViewModel) {
     val inputState = rememberTextFieldState()
@@ -386,6 +404,27 @@ private fun CustomSection(vm: GameViewModel) {
     var renaming by remember { mutableStateOf<Combo?>(null) }
     var deleting by remember { mutableStateOf<Combo?>(null) }
     val state by vm.gameState.collectAsState()
+    val haptics = rememberStageHaptics()
+    val imeVisible = WindowInsets.isImeVisible
+    val artistSource = remember { MutableInteractionSource() }
+    val comboSource = remember { MutableInteractionSource() }
+    val artistFocused by artistSource.collectIsFocusedAsState()
+    val comboFocused by comboSource.collectIsFocusedAsState()
+    val artistRequester = remember { BringIntoViewRequester() }
+    val comboRequester = remember { BringIntoViewRequester() }
+    // 键盘弹出后，把正在编辑的那一行滚到键盘上沿：输入框底部贴近键盘，而不是被盖住
+    LaunchedEffect(artistFocused, imeVisible) {
+        if (artistFocused && imeVisible) {
+            kotlinx.coroutines.delay(140)
+            try { artistRequester.bringIntoView() } catch (_: Exception) { }
+        }
+    }
+    LaunchedEffect(comboFocused, imeVisible) {
+        if (comboFocused && imeVisible) {
+            kotlinx.coroutines.delay(140)
+            try { comboRequester.bringIntoView() } catch (_: Exception) { }
+        }
+    }
 
     StagePanel(modifier = Modifier.fillMaxWidth()) {
         SectionHeader("自选歌手", "回车添加 · 粘贴多个自动拆分")
@@ -418,30 +457,39 @@ private fun CustomSection(vm: GameViewModel) {
             }
         }
         Spacer(Modifier.height(8.dp))
-        Row(verticalAlignment = Alignment.CenterVertically) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            modifier = Modifier.fillMaxWidth().bringIntoViewRequester(artistRequester),
+        ) {
             TextField(
                 state = inputState,
                 modifier = Modifier.weight(1f),
                 label = "歌手名（多个用顿号或逗号分隔）",
                 useLabelAsPlaceholder = true,
                 lineLimits = androidx.compose.foundation.text.input.TextFieldLineLimits.SingleLine,
+                interactionSource = artistSource,
             )
             Spacer(Modifier.width(8.dp))
             TextButton(
                 text = "添加",
                 onClick = {
+                    haptics.confirm()
                     if (vm.addCustomArtists(inputState.text.toString()) >= 0) inputState.replaceAllText("")
                 },
             )
         }
         Spacer(Modifier.height(8.dp))
-        Row(verticalAlignment = Alignment.CenterVertically) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            modifier = Modifier.fillMaxWidth().bringIntoViewRequester(comboRequester),
+        ) {
             TextField(
                 state = nameState,
                 modifier = Modifier.weight(1f),
                 label = "组合名（可选）",
                 useLabelAsPlaceholder = true,
                 lineLimits = androidx.compose.foundation.text.input.TextFieldLineLimits.SingleLine,
+                interactionSource = comboSource,
             )
             Spacer(Modifier.width(8.dp))
             TextButton(
@@ -453,6 +501,7 @@ private fun CustomSection(vm: GameViewModel) {
                 enabled = vm.customArtists.isNotEmpty(),
             )
         }
+        Spacer(Modifier.height(10.dp))
         if (state.combos.isEmpty()) {
             Spacer(Modifier.height(6.dp))
             Text("暂无已存组合。开始一局自选歌手后会自动存档，也可以点「保存组合」手动保存。", color = Stage.Text3, fontSize = 12.sp)

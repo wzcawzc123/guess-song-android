@@ -13,6 +13,13 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
@@ -74,12 +81,26 @@ private fun GuessSongApp(vm: GameViewModel) {
     }
 
     Box(modifier = Modifier.fillMaxSize().background(Stage.Bg)) {
-        when (vm.screen) {
-            Screen.Home -> HomeScreen(vm)
-            Screen.Lists -> ListsScreen(vm)
-            Screen.Game -> GameScreen(vm)
-            Screen.Settings -> SettingsScreen(vm)
-            Screen.History -> HistoryScreen(vm)
+        val reduce = vm.reduceMotion || LocalReduceMotion.current
+        AnimatedContent(
+            targetState = vm.screen,
+            transitionSpec = {
+                if (reduce) {
+                    fadeIn(tween(0)) togetherWith fadeOut(tween(0))
+                } else {
+                    (fadeIn(tween(220)) + slideInHorizontally(tween(240)) { it / 14 }) togetherWith
+                        (fadeOut(tween(160)) + slideOutHorizontally(tween(200)) { -it / 22 })
+                }
+            },
+            label = "stageScreen",
+        ) { screen ->
+            when (screen) {
+                Screen.Home -> HomeScreen(vm)
+                Screen.Lists -> ListsScreen(vm)
+                Screen.Game -> GameScreen(vm)
+                Screen.Settings -> SettingsScreen(vm)
+                Screen.History -> HistoryScreen(vm)
+            }
         }
     }
 }

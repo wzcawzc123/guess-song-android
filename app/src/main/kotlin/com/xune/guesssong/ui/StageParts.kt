@@ -11,20 +11,35 @@ import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.drag
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -44,6 +59,7 @@ import androidx.compose.ui.unit.sp
 import top.yukonga.miuix.kmp.basic.Text
 import kotlin.math.abs
 import kotlin.math.cos
+import kotlin.math.min
 import kotlin.math.roundToInt
 import kotlin.math.sin
 import kotlin.random.Random
@@ -79,17 +95,18 @@ fun VinylDisc(angleDeg: Float, modifier: Modifier = Modifier) {
         }
         // 外缘
         drawCircle(color = Color.White.copy(alpha = 0.16f), radius = r, center = c, style = Stroke(width = 1.4.dp.toPx()))
-        // 标贴
+        // 标贴：金底 + 压边 + 一圈内环，中心只留 ♪，不再叠中心孔圆点
         drawCircle(
             brush = Brush.radialGradient(
                 listOf(Stage.GoldHi, Stage.Gold, Color(0xFFB78528)),
                 center = Offset(c.x - r * 0.08f, c.y - r * 0.1f),
-                radius = r * 0.42f,
+                radius = r * 0.44f,
             ),
-            radius = r * 0.33f,
+            radius = r * 0.34f,
             center = c,
         )
-        drawCircle(color = Color.Black.copy(alpha = 0.25f), radius = r * 0.33f, center = c, style = Stroke(width = r * 0.045f))
+        drawCircle(color = Color(0xFF8A6218).copy(alpha = 0.55f), radius = r * 0.34f, center = c, style = Stroke(width = r * 0.016f))
+        drawCircle(color = Stage.GoldInk.copy(alpha = 0.16f), radius = r * 0.265f, center = c, style = Stroke(width = r * 0.008f))
         // 旋转高光点
         val a = Math.toRadians(angleDeg.toDouble())
         drawCircle(
@@ -97,15 +114,13 @@ fun VinylDisc(angleDeg: Float, modifier: Modifier = Modifier) {
             radius = r * 0.022f,
             center = Offset(c.x + cos(a).toFloat() * r * 0.62f, c.y + sin(a).toFloat() * r * 0.62f),
         )
-        // 中心孔
-        drawCircle(color = Stage.GoldInk.copy(alpha = 0.85f), radius = r * 0.035f, center = c)
-        // ♪ 标贴字
+        // ♪ 标贴字：占满内环，视觉居中
         drawIntoCanvas { canvas ->
             val paint = Paint().apply {
                 color = Stage.GoldInk.toArgb()
                 textAlign = Paint.Align.CENTER
                 typeface = Typeface.DEFAULT_BOLD
-                textSize = r * 0.42f
+                textSize = r * 0.28f
             }
             val ty = c.y - (paint.descent() + paint.ascent()) / 2f
             canvas.nativeCanvas.drawText("♪", c.x, ty, paint)
@@ -303,5 +318,128 @@ fun Modifier.stageWash(coverColor: Color?): Modifier {
                 radius = maxOf(size.width, size.height) * 0.72f,
             ),
         )
+    }
+}
+
+/** 唱片匀速旋转的角度：起步/停下都用缓动，静止时停在初始角 */
+@Composable
+fun rememberVinylAngle(spinning: Boolean, degPerSec: Float = 360f / 7f, idleAngle: Float = 12f): Float {
+    val reduce = LocalReduceMotion.current
+    val angle = remember { mutableFloatStateOf(idleAngle) }
+    val targetState = rememberUpdatedState(if (spinning) degPerSec else 0f)
+    LaunchedEffect(reduce) {
+        if (reduce) return@LaunchedEffect
+        var last = withFrameNanos { it }
+        var speed = 0f
+        while (true) {
+            val now = withFrameNanos { it }
+            val dt = ((now - last) / 1_000_000_000f).coerceIn(0f, 0.1f)
+            last = now
+            speed += (targetState.value - speed) * min(1f, dt * 3.2f)
+            if (abs(speed) > 0.02f) {
+                angle.floatValue = (angle.floatValue + speed * dt) % 360f
+            }
+        }
+    }
+    return angle.floatValue
+}
+
+/** 小号旋转唱片：黑胶盘 + 封面当标贴，用于揭晓卡等场景（与舞台唱片同款） */
+@Composable
+fun MiniVinyl(coverUrl: String, angleDeg: Float, modifier: Modifier = Modifier, size: Dp = 64.dp) {
+    Box(
+        modifier = modifier.size(size).graphicsLayer { rotationZ = angleDeg },
+        contentAlignment = Alignment.Center,
+    ) {
+        VinylDisc(angleDeg = 0f, modifier = Modifier.fillMaxSize())
+        Box(
+            modifier = Modifier
+                .size(size * 0.46f)
+                .clip(CircleShape)
+                .background(Color(0xFF17171F))
+                .border(1.dp, Stage.GoldLine, CircleShape),
+            contentAlignment = Alignment.Center,
+        ) {
+            if (coverUrl.isNotBlank()) {
+                RemoteImage(url = coverUrl, modifier = Modifier.fillMaxSize(), contentDescription = "歌曲封面")
+            } else {
+                Text("♪", color = Stage.Gold, fontSize = 14.sp)
+            }
+        }
+    }
+}
+
+/** 紧凑进度条（替换 miuix 大号 Slider）：可点可拖，刻度触感，垂直方向只占 32dp，不会压到下方按钮 */
+@Composable
+fun StageSeekBar(
+    progress: Float,
+    onSeek: (Float) -> Unit,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+    color: Color = Stage.Gold,
+) {
+    val haptics = rememberStageHaptics()
+    val onSeekState = rememberUpdatedState(onSeek)
+    var widthPx by remember { mutableIntStateOf(1) }
+    val fraction = progress.coerceIn(0f, 1f)
+
+    Box(
+        modifier = modifier
+            .fillMaxWidth()
+            .height(32.dp)
+            .onSizeChanged { widthPx = it.width.coerceAtLeast(1) }
+            .then(
+                if (enabled) {
+                    Modifier.pointerInput(Unit) {
+                        awaitEachGesture {
+                            val down = awaitFirstDown()
+                            var lastTick = -1
+                            fun emit(x: Float) {
+                                val f = (x / widthPx).coerceIn(0f, 1f)
+                                onSeekState.value(f)
+                                val tick = (f * 12f).toInt()
+                                if (tick != lastTick) {
+                                    lastTick = tick
+                                    haptics.tick()
+                                }
+                            }
+                            emit(down.position.x)
+                            down.consume()
+                            drag(down.id) { change ->
+                                emit(change.position.x)
+                                change.consume()
+                            }
+                        }
+                    }
+                } else Modifier
+            ),
+    ) {
+        Canvas(Modifier.fillMaxSize()) {
+            val cy = size.height / 2f
+            val trackH = 6.dp.toPx()
+            val thumbR = 9.dp.toPx()
+            val left = thumbR
+            val right = size.width - thumbR
+            val span = (right - left).coerceAtLeast(1f)
+            val x = left + span * fraction
+            drawRoundRect(
+                color = Color.White.copy(alpha = 0.12f),
+                topLeft = Offset(left, cy - trackH / 2f),
+                size = Size(span, trackH),
+                cornerRadius = CornerRadius(trackH / 2f),
+            )
+            if (x > left) {
+                drawLine(
+                    color = if (enabled) color else color.copy(alpha = 0.4f),
+                    start = Offset(left, cy),
+                    end = Offset(x, cy),
+                    strokeWidth = trackH,
+                    cap = StrokeCap.Round,
+                )
+            }
+            drawCircle(color = Color.Black.copy(alpha = 0.35f), radius = thumbR + 1.5.dp.toPx(), center = Offset(x, cy + 1.dp.toPx()))
+            drawCircle(color = if (enabled) Stage.GoldHi else Stage.Text3, radius = thumbR, center = Offset(x, cy))
+            drawCircle(color = Stage.GoldInk.copy(alpha = 0.82f), radius = thumbR * 0.38f, center = Offset(x, cy))
+        }
     }
 }
