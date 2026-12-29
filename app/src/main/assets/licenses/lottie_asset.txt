@@ -1,0 +1,5 @@
+素材：glow_loading.json
+来源：airbnb/lottie-android 官方快照测试素材集（snapshot-tests/src/main/assets/lottiefiles）
+      原文件出自 LottieFiles 社区，经 Lottie 官方 Android 测试集验证可解析
+许可：随 airbnb/lottie-android 仓库分发（Apache-2.0），动画内容为 LottieFiles 免费素材
+修改：仅将填充/描边颜色替换为 XunE 暗夜金配色（金色渐变族），未改动任何缩放/位置关键帧

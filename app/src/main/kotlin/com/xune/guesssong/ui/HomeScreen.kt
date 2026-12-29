@@ -59,6 +59,11 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.layout.ContentScale
+import com.airbnb.lottie.compose.LottieAnimation
+import com.airbnb.lottie.compose.LottieCompositionSpec
+import com.airbnb.lottie.compose.LottieConstants
+import com.airbnb.lottie.compose.rememberLottieComposition
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.xune.guesssong.GameViewModel
@@ -762,6 +767,15 @@ fun PrepOverlay(text: String) {
     ) {
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
             Box(contentAlignment = Alignment.Center) {
+                // 金色波形动效（素材来自 airbnb/lottie-android 官方测试集，已过 Android 解析验证）
+                val wave by rememberLottieComposition(LottieCompositionSpec.Asset("prep_wave.json"))
+                LottieAnimation(
+                    composition = wave,
+                    iterations = LottieConstants.IterateForever,
+                    modifier = Modifier.size(340.dp),
+                    contentScale = ContentScale.Fit,
+                )
+                // 声波弧叠在 Lottie 之上、唱片之下
                 PrepWaveArc(phase = beatT, modifier = Modifier.size(320.dp))
                 Box(
                     modifier = Modifier
