@@ -730,13 +730,11 @@ private fun formatHistoryTime(at: Long): String {
     return fmt.format(d)
 }
 
-/** 开局备题遮罩：慢转唱片 + 提示文案 */
+/** 开局备题遮罩：声波弧 + 旋转唱片 + AB?D 卡片节奏（纯 Compose 矢量，无外部依赖） */
 @Composable
 fun PrepOverlay(text: String) {
-    // 淡入：出现时 220ms 过渡到不透明，读起来是「进入备题画面」而非瞬间糊一层
     val enter = remember { Animatable(0f) }
     LaunchedEffect(Unit) { enter.animateTo(1f, tween(220)) }
-    // 全局节奏：驱动声波弧与选项卡的相位
     val beat = rememberInfiniteTransition(label = "prepBeat")
     val beatT by beat.animateFloat(
         initialValue = 0f,
@@ -763,20 +761,21 @@ fun PrepOverlay(text: String) {
         contentAlignment = Alignment.Center,
     ) {
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            // 声波弧 + 黑胶（同心：弧圆心 = 唱片圆心，弧条贴着唱片外缘跳动）
             Box(contentAlignment = Alignment.Center) {
                 PrepWaveArc(phase = beatT, modifier = Modifier.size(320.dp))
                 Box(
                     modifier = Modifier
                         .size(132.dp)
-                        .background(Brush.radialGradient(listOf(Stage.Gold.copy(alpha = 0.20f), Color.Transparent)), CircleShape),
+                        .background(
+                            Brush.radialGradient(listOf(Stage.Gold.copy(alpha = 0.20f), Color.Transparent)),
+                            CircleShape,
+                        ),
                     contentAlignment = Alignment.Center,
                 ) {
                     VinylDisc(angleDeg = vinylAngle, modifier = Modifier.size(112.dp))
                 }
             }
             Spacer(Modifier.height(30.dp))
-            // A B ? D 四张卡片，有节奏地波浪跳动
             PrepOptionCards(phase = beatT)
             Spacer(Modifier.height(26.dp))
             Text(text.ifEmpty { "正在备题…" }, color = Stage.Text, fontSize = 20.sp, fontWeight = FontWeight.Bold)
