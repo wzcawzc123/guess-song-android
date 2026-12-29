@@ -28,6 +28,13 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.Canvas
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
+import kotlin.math.cos
+import kotlin.math.sin
+import kotlin.math.abs
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -729,41 +736,145 @@ fun PrepOverlay(text: String) {
     // 淡入：出现时 220ms 过渡到不透明，读起来是「进入备题画面」而非瞬间糊一层
     val enter = remember { Animatable(0f) }
     LaunchedEffect(Unit) { enter.animateTo(1f, tween(220)) }
+    // 全局节奏：驱动声波弧与选项卡的相位
+    val beat = rememberInfiniteTransition(label = "prepBeat")
+    val beatT by beat.animateFloat(
+        initialValue = 0f,
+        targetValue = 1f,
+        animationSpec = infiniteRepeatable(tween(1600, easing = LinearEasing)),
+        label = "beatT",
+    )
+    val vinylAngle by rememberInfiniteTransition(label = "prepVinyl").animateFloat(
+        initialValue = 0f,
+        targetValue = 360f,
+        animationSpec = infiniteRepeatable(tween(3600, easing = LinearEasing)),
+        label = "vinylAngle",
+    )
     Box(
         modifier = Modifier
             .fillMaxSize()
             .graphicsLayer { alpha = enter.value }
             .background(
                 Brush.radialGradient(
-                    colors = listOf(Color(0xF514141C), Color(0xFB07070B)),
-                    radius = 1500f,
+                    colors = listOf(Color(0xFF17171F), Color(0xFF0B0B10)),
+                    radius = 1600f,
                 )
             ),
         contentAlignment = Alignment.Center,
     ) {
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            Box(
-                modifier = Modifier
-                    .size(132.dp)
-                    .background(Brush.radialGradient(listOf(Stage.Gold.copy(alpha = 0.22f), Color.Transparent)), CircleShape),
-                contentAlignment = Alignment.Center,
-            ) {
-                val transition = rememberInfiniteTransition(label = "prep")
-                val angle by transition.animateFloat(
-                    initialValue = 0f,
-                    targetValue = 360f,
-                    animationSpec = infiniteRepeatable(tween(3600, easing = LinearEasing)),
-                    label = "prepAngle",
-                )
-                VinylDisc(angleDeg = angle, modifier = Modifier.size(112.dp))
+            // 声波弧 + 黑胶（同心：弧圆心 = 唱片圆心，弧条贴着唱片外缘跳动）
+            Box(contentAlignment = Alignment.Center) {
+                PrepWaveArc(phase = beatT, modifier = Modifier.size(320.dp))
+                Box(
+                    modifier = Modifier
+                        .size(132.dp)
+                        .background(Brush.radialGradient(listOf(Stage.Gold.copy(alpha = 0.20f), Color.Transparent)), CircleShape),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    VinylDisc(angleDeg = vinylAngle, modifier = Modifier.size(112.dp))
+                }
             }
-            Spacer(Modifier.height(18.dp))
+            Spacer(Modifier.height(30.dp))
+            // A B ? D 四张卡片，有节奏地波浪跳动
+            PrepOptionCards(phase = beatT)
+            Spacer(Modifier.height(26.dp))
             Text(text.ifEmpty { "正在备题…" }, color = Stage.Text, fontSize = 20.sp, fontWeight = FontWeight.Bold)
             Spacer(Modifier.height(6.dp))
             Row(verticalAlignment = Alignment.CenterVertically) {
                 InfiniteProgressIndicator(modifier = Modifier.size(16.dp))
                 Spacer(Modifier.width(8.dp))
                 Text("查曲库、核实音源，马上开始", color = Stage.Text2, fontSize = 13.sp)
+            }
+        }
+    }
+}
+
+/** 备题画面 · 弧形声波条：围绕唱片上沿，按相位逐根跳动 */
+@Composable
+private fun PrepWaveArc(phase: Float, modifier: Modifier = Modifier) {
+    Canvas(modifier = modifier) {
+        val c = center
+        // 内端贴住唱片外缘：唱片 112dp/画布 320dp → 半径比 0.175，留 0.03 间隙
+        val r0 = size.minDimension * 0.215f
+        val bars = 26
+        val span = 196f                          // 覆盖 ~196° 弧（上开口）
+        val startDeg = 270f - span / 2f          // 以正上方为中心
+        for (i in 0 until bars) {
+            val t = i / (bars - 1).toFloat()
+            val deg = Math.toRadians((startDeg + span * t).toDouble())
+            // 律动：中央最强、两翼渐弱；高度随相位波动（相邻条相位错开形成波浪）
+            val envelope = 0.35f + 0.65f * (1f - abs(t - 0.5f) * 2f)
+            val wave = (sin((phase * 2f * Math.PI + t * 6.0)).toFloat() + 1f) / 2f
+            val len = size.minDimension * (0.045f + 0.115f * envelope * (0.35f + 0.65f * wave))
+            val p0 = Offset(c.x + cos(deg).toFloat() * r0, c.y + sin(deg).toFloat() * r0)
+            val p1 = Offset(c.x + cos(deg).toFloat() * (r0 + len), c.y + sin(deg).toFloat() * (r0 + len))
+            // 中央与随机感的几根用亮金，其余用暗金
+            val hot = (i * 7 + 3) % 9 == 0
+            drawLine(
+                brush = Brush.linearGradient(
+                    listOf(Stage.Gold.copy(alpha = 0.35f), if (hot) Stage.GoldHi else Stage.Gold.copy(alpha = 0.9f)),
+                    start = p0, end = p1,
+                ),
+                start = p0, end = p1,
+                strokeWidth = size.minDimension * 0.014f,
+                cap = StrokeCap.Round,
+            )
+        }
+        // 点缀星尘（静态散布，随相位微闪）
+        val stars = listOf(
+            0.16f to 0.18f, 0.84f to 0.22f, 0.10f to 0.55f, 0.90f to 0.60f,
+            0.22f to 0.86f, 0.78f to 0.84f, 0.50f to 0.06f,
+        )
+        stars.forEachIndexed { idx, (fx, fy) ->
+            val tw = ((sin(phase * 2f * Math.PI + idx * 1.7).toFloat() + 1f) / 2f)
+            drawCircle(
+                color = if (idx % 3 == 0) Stage.Orange.copy(alpha = 0.5f + 0.4f * tw) else Stage.Gold.copy(alpha = 0.25f + 0.45f * tw),
+                radius = size.minDimension * (if (idx % 3 == 0) 0.008f else 0.005f) * (0.8f + 0.5f * tw),
+                center = Offset(size.width * fx, size.height * fy),
+            )
+        }
+    }
+}
+
+/** 备题画面 · A B ? D 四张卡片，按相位波浪跳动（? 卡金色高亮） */
+@Composable
+private fun PrepOptionCards(phase: Float) {
+    val labels = listOf("A", "B", "?", "D")
+    Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+        labels.forEachIndexed { idx, label ->
+            val highlight = label == "?"
+            // 波浪相位：每张卡错开 90°；? 卡(金卡)跳得更高
+            val w = (sin((phase * 2f * Math.PI - idx * (Math.PI / 2))).toFloat() + 1f) / 2f
+            val lift = (if (highlight) 10f else 6f) * w
+            val shape = RoundedCornerShape(18.dp)
+            Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.width(64.dp)) {
+                Box(
+                    modifier = Modifier
+                        .graphicsLayer { translationY = -lift }
+                        .size(56.dp)
+                        .clip(shape)
+                        .background(if (highlight) Stage.Gold else Color(0xFF20202C))
+                        .border(1.dp, if (highlight) Stage.GoldHi else Stage.Stroke, shape),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text(
+                        label,
+                        color = if (highlight) Stage.GoldInk else Stage.Text2,
+                        fontSize = 22.sp,
+                        fontWeight = FontWeight.Bold,
+                    )
+                }
+                // 卡片脚下的小星光：固定槽位，接近最高点时渐显，不引起布局跳动
+                Spacer(Modifier.height(4.dp))
+                Box(modifier = Modifier.height(14.dp), contentAlignment = Alignment.Center) {
+                    Text(
+                        "✦",
+                        color = if (highlight) Stage.GoldHi else Stage.Text3,
+                        fontSize = 12.sp,
+                        modifier = Modifier.graphicsLayer { alpha = ((w - 0.72f) / 0.28f).coerceIn(0f, 1f) },
+                    )
+                }
             }
         }
     }
