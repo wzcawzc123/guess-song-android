@@ -1,0 +1,70 @@
+package com.xune.guesssong.core
+
+import kotlin.math.floor
+import kotlin.math.roundToInt
+
+enum class Difficulty(val key: String, val label: String, val clipSeconds: Int, val baseScore: Int, val description: String) {
+    EASY("easy", "简单", 12, 100, "听 12 秒 · 每题 100 分"),
+    NORMAL("normal", "普通", 8, 150, "听 8 秒 · 每题 150 分"),
+    HARD("hard", "困难", 4, 250, "听 4 秒 · 每题 250 分");
+
+    companion object {
+        fun from(key: String?): Difficulty = entries.firstOrNull { it.key == key } ?: EASY
+    }
+}
+
+/** 计分规则（与 Web 版 server.js submitAnswer 一致） */
+object Scoring {
+    const val QUESTION_TIME_MS = 30_000L
+    const val OPTIONS_REVEAL_MS = 8_000L
+    const val REPLAY_PENALTY = 15
+    const val STREAK_BONUS_STEP = 10
+    const val MIN_DELTA = 10
+
+    private val LEVELS = listOf(
+        0 to "新手听众",
+        1000 to "入门歌迷",
+        3000 to "资深歌迷",
+        6000 to "金曲达人",
+        10000 to "听歌高手",
+        20000 to "歌名大师",
+    )
+
+    fun levelOf(totalScore: Int): String = LEVELS.lastOrNull { totalScore >= it.first }?.second ?: LEVELS.first().second
+
+    /** 下一等级：返回 (所需总分, 名称)，已满级返回 null */
+    fun nextLevel(totalScore: Int): Pair<Int, String>? = LEVELS.firstOrNull { it.first > totalScore }
+
+    fun timeBonus(remainingMs: Long): Int {
+        val clamped = remainingMs.coerceIn(0L, QUESTION_TIME_MS)
+        val seconds = floor((clamped + 500) / 1000.0).toInt()
+        return seconds * 2
+    }
+
+    fun scoreDelta(
+        correct: Boolean,
+        difficulty: Difficulty,
+        remainingMs: Long,
+        streakAfterCorrect: Int,
+        replays: Int,
+    ): Int {
+        if (!correct) return 0
+        val streakBonus = (streakAfterCorrect - 1).coerceAtLeast(0) * STREAK_BONUS_STEP
+        val raw = difficulty.baseScore + timeBonus(remainingMs) + streakBonus - replays * REPLAY_PENALTY
+        return maxOf(MIN_DELTA, raw)
+    }
+
+    fun accuracy(correct: Int, answered: Int): Int =
+        if (answered <= 0) 0 else (correct * 100.0 / answered).roundToInt()
+
+    /** 越往后的题目片段越短：max(2, base - floor(index / 3)) */
+    fun clipLength(baseSeconds: Int, questionIndex: Int): Int = maxOf(2, baseSeconds - questionIndex / 3)
+
+    /** 等级进度：当前等级区间内已完成比例 0..1 */
+    fun levelProgress(totalScore: Int): Float {
+        val current = LEVELS.lastOrNull { totalScore >= it.first } ?: LEVELS.first()
+        val next = LEVELS.firstOrNull { it.first > totalScore } ?: return 1f
+        val span = (next.first - current.first).coerceAtLeast(1)
+        return ((totalScore - current.first).toFloat() / span).coerceIn(0f, 1f)
+    }
+}

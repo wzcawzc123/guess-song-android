@@ -1,0 +1,147 @@
+package com.xune.guesssong.data
+
+import kotlinx.serialization.SerialName
+import kotlinx.serialization.Serializable
+
+/** 歌曲（App 内部统一模型，网关曲目与 iTunes 试听曲目都归到这里） */
+@Serializable
+data class Song(
+    val id: String,
+    val title: String,
+    val artist: String,
+    val album: String = "",
+    val coverUrl: String = "",
+    val externalUrl: String = "",
+    val durationMs: Long? = null,
+    val chorusStartMs: Long? = null,
+    val chorusEndMs: Long? = null,
+    /** "gateway"（网易云元数据 + 完整音源）或 "itunes"（公开试听） */
+    val provider: String = PROVIDER_GATEWAY,
+    val previewUrl: String? = null,
+    val category: String? = null,
+) {
+    val songKey: String get() = com.xune.guesssong.core.SongText.songKey(title, artist)
+    val isPreviewOnly: Boolean get() = provider == PROVIDER_ITUNES
+
+    companion object {
+        const val PROVIDER_GATEWAY = "gateway"
+        const val PROVIDER_ITUNES = "itunes"
+    }
+}
+
+/** 一个可播音频源 */
+@Serializable
+data class AudioSource(
+    val url: String,
+    val label: String,
+)
+
+@Serializable
+data class Endpoint(
+    val baseUrl: String = "",
+    val apiKey: String = "",
+)
+
+// ---------- 网关 DTO ----------
+
+@Serializable
+data class HealthDto(
+    val status: String = "",
+    val version: String = "",
+    @SerialName("cookie_configured") val cookieConfigured: Boolean = false,
+    @SerialName("ephemeral_key") val ephemeralKey: Boolean = false,
+) {
+    val ok: Boolean get() = status == "ok"
+}
+
+@Serializable
+data class CategoryDto(
+    val key: String,
+    val label: String,
+    val language: String = "",
+    val artists: List<String> = emptyList(),
+)
+
+@Serializable
+data class CategoriesDto(
+    val categories: List<CategoryDto> = emptyList(),
+)
+
+@Serializable
+data class GatewayTrack(
+    val id: String,
+    val title: String,
+    val artist: String,
+    val album: String = "",
+    @SerialName("duration_ms") val durationMs: Long? = null,
+    val language: String = "",
+    val category: String = "",
+    @SerialName("cover_url") val coverUrl: String = "",
+    @SerialName("chorus_start_ms") val chorusStartMs: Long? = null,
+    @SerialName("chorus_end_ms") val chorusEndMs: Long? = null,
+    @SerialName("external_url") val externalUrl: String = "",
+    val fee: Int = 0,
+)
+
+@Serializable
+data class TracksPageDto(
+    val total: Int = 0,
+    val offset: Int = 0,
+    @SerialName("has_more") val hasMore: Boolean = false,
+    val tracks: List<GatewayTrack> = emptyList(),
+)
+
+@Serializable
+data class GatewaySource(
+    val url: String,
+    val format: String = "",
+    @SerialName("bitrate_kbps") val bitrateKbps: Int? = null,
+    @SerialName("is_full") val isFull: Boolean = true,
+    val priority: Int = 99,
+    @SerialName("expires_at") val expiresAt: String? = null,
+)
+
+@Serializable
+data class SourcesDto(
+    val sources: List<GatewaySource> = emptyList(),
+)
+
+@Serializable
+data class ArtistDto(
+    val id: String = "",
+    val name: String = "",
+    val aliases: List<String> = emptyList(),
+    val categories: List<String> = emptyList(),
+)
+
+@Serializable
+data class ArtistsDto(
+    val total: Int = 0,
+    val artists: List<ArtistDto> = emptyList(),
+)
+
+@Serializable
+data class ErrorBody(
+    val code: String = "UNKNOWN",
+    val message: String = "",
+    val retryable: Boolean = false,
+)
+
+@Serializable
+data class ErrorEnvelope(
+    val error: ErrorBody = ErrorBody(),
+)
+
+fun GatewayTrack.toSong(fallbackCategory: String? = null): Song = Song(
+    id = id,
+    title = title,
+    artist = artist,
+    album = album,
+    coverUrl = coverUrl,
+    externalUrl = externalUrl,
+    durationMs = durationMs,
+    chorusStartMs = chorusStartMs,
+    chorusEndMs = chorusEndMs,
+    provider = Song.PROVIDER_GATEWAY,
+    category = category.ifEmpty { fallbackCategory.orEmpty() }.ifEmpty { null },
+)
