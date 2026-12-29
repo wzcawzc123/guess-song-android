@@ -306,7 +306,7 @@ private fun HomeSetup(vm: GameViewModel) {
         DifficultyRow(vm)
         Spacer(Modifier.height(8.dp))
         Text(
-            text = "每局 10 题；点播放开始 30 秒倒计时，剩 8 秒自动亮出选项；越往后片段越短。重听 -15 分/次，道具另计，答对最低保底 10 分。",
+            text = "每局 10 题；点播放开始 40 秒倒计时，剩 8 秒自动亮出选项；越往后片段越短。重听 -15 分/次，道具另计，答对最低保底 10 分。",
             color = Stage.Text2,
             fontSize = 12.sp,
             lineHeight = 17.sp,

@@ -590,7 +590,7 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
         audio.play(src.url, startMs.coerceAtLeast(0L), lengthMs.coerceAtLeast(1000L), loopSpanMs)
     }
 
-    /** 待播放状态点「播放片段」：开始 30 秒倒计时并播片段 */
+    /** 待播放状态点「播放片段」：开始 40 秒倒计时并播片段 */
     fun playClip() {
         val q = currentQuestion ?: return
         if (answered || started) return

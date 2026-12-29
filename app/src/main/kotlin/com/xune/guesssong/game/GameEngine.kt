@@ -248,6 +248,8 @@ class GameEngine(
         val fullLength: Boolean,
         /** 网关顺带返回的 QQ 音乐歌曲页（揭晓卡右上角 QQ 图标用） */
         val qqMusicUrl: String = "",
+        /** 全曲歌词行（卡拉OK滚动用） */
+        val lyrics: List<com.xune.guesssong.data.LyricLine> = emptyList(),
     )
 
     private suspend fun resolveSources(song: Song): ResolvedSources? {
@@ -256,7 +258,7 @@ class GameEngine(
             val full = runCatching { gateway.sources(song.id) }.getOrNull()
             if (full != null) {
                 if (full.qqMusicUrl.isNotBlank()) qqUrl = full.qqMusicUrl
-                if (full.sources.isNotEmpty()) return ResolvedSources(full.sources, true, qqUrl)
+                if (full.sources.isNotEmpty()) return ResolvedSources(full.sources, true, qqUrl, full.lyrics)
             }
         }
         val preview = runCatching { previews.previewSources(song) }.getOrNull().orEmpty()
@@ -286,6 +288,7 @@ class GameEngine(
         return Question(
             song = showSong,
             sources = resolved.sources,
+            lyrics = resolved.lyrics,
             options = options,
             correctIndex = correctIndex,
             guessStartSec = timing.guessStartSec,

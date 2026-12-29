@@ -90,6 +90,10 @@ import top.yukonga.miuix.kmp.icon.MiuixIcons
 import top.yukonga.miuix.kmp.icon.symbol.Close1
 import top.yukonga.miuix.kmp.icon.symbol.Favorites
 import top.yukonga.miuix.kmp.icon.symbol.FavoritesFill
+import top.yukonga.miuix.kmp.icon.symbol.ChevronBackward
+import top.yukonga.miuix.kmp.icon.symbol.ChevronForward
+import top.yukonga.miuix.kmp.icon.symbol.Pause
+import top.yukonga.miuix.kmp.icon.symbol.Play
 import top.yukonga.miuix.kmp.icon.symbol.Refresh
 import top.yukonga.miuix.kmp.symbol.rememberSymbolPainter
 import top.yukonga.miuix.kmp.theme.MiuixTheme
@@ -312,7 +316,7 @@ private fun StageColumn(
             modifier = Modifier.weight(1f, fill = wide).fillMaxWidth().padding(vertical = if (wide) 4.dp else 2.dp),
             contentAlignment = Alignment.Center,
         ) {
-            val base = if (wide) min(maxWidth.value * 0.78f, maxHeight.value * 0.92f) else min(maxWidth.value * 0.62f, 270f)
+            val base = if (wide) min(maxWidth.value * 0.78f, maxHeight.value * 0.92f) else min(maxWidth.value * 0.55f, 236f)
             val vinylSize = base.coerceAtLeast(120f).dp
             Box(modifier = Modifier.size(vinylSize * 1.0f).graphicsLayer {
                 scaleX = pulseScale
@@ -492,7 +496,7 @@ private fun HudRow(vm: GameViewModel, run: Run) {
             warn -> Stage.Orange
             else -> Stage.Gold
         }
-        val num = if (vm.started) ((vm.countdownMs + 999) / 1000).coerceAtLeast(0).toString() else "30"
+        val num = if (vm.started) ((vm.countdownMs + 999) / 1000).coerceAtLeast(0).toString() else (Scoring.QUESTION_TIME_MS / 1000).toString()
         Column(
             modifier = Modifier
                 .clip(RoundedCornerShape(16.dp))
@@ -646,7 +650,7 @@ private fun OptionCard(index: Int, text: String, vm: GameViewModel, question: Qu
                     }
                 } else Modifier
             )
-            .padding(horizontal = 12.dp, vertical = 10.dp),
+            .padding(horizontal = 12.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(10.dp),
     ) {
@@ -787,6 +791,7 @@ private fun RevealPanel(vm: GameViewModel, question: Question, outcome: AnswerOu
     val miniAngle = rememberVinylAngle(spinning = chorusPlaying, degPerSec = 360f / 4.2f)
 
     StagePanel(modifier = Modifier.fillMaxWidth(), padding = androidx.compose.foundation.layout.PaddingValues(14.dp)) {
+        // ── 头部：唱片 + 歌名信息 + 双平台入口（右上角） ──
         Row(verticalAlignment = Alignment.Top, modifier = Modifier.fillMaxWidth()) {
             Box(modifier = Modifier.size(64.dp), contentAlignment = Alignment.Center) {
                 Box(
@@ -817,7 +822,7 @@ private fun RevealPanel(vm: GameViewModel, question: Question, outcome: AnswerOu
             val hasNetease = song.externalUrl.isNotBlank()
             val hasQq = song.qqMusicUrl.isNotBlank()
             if (hasNetease || hasQq) {
-                Spacer(Modifier.width(6.dp))
+                Spacer(Modifier.width(8.dp))
                 Row(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.Top) {
                     if (hasNetease) {
                         FullVersionButton(
@@ -837,7 +842,8 @@ private fun RevealPanel(vm: GameViewModel, question: Question, outcome: AnswerOu
             }
         }
 
-        Spacer(Modifier.height(8.dp))
+        // ── 收藏 + 得分拆解（一行流式） ──
+        Spacer(Modifier.height(10.dp))
         Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
             IconButton(onClick = { haptics.select(); vm.toggleFavorite(song) }, modifier = Modifier.size(36.dp)) {
                 Icon(
@@ -872,33 +878,42 @@ private fun RevealPanel(vm: GameViewModel, question: Question, outcome: AnswerOu
             }
         }
 
-        // 高潮回放
+        // ── 高潮回放：歌词窗 + 进度条 + 控制按钮 ──
         Spacer(Modifier.height(10.dp))
         Box(modifier = Modifier.fillMaxWidth().height(1.dp).background(Color.White.copy(alpha = 0.08f)))
-        Spacer(Modifier.height(8.dp))
+        Spacer(Modifier.height(10.dp))
         Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
             Text("高潮回放", color = Stage.Text2, fontSize = 12.sp, modifier = Modifier.weight(1f))
             Text("${formatClock(chorusPos)} / ${formatClock(chorusRange)}", color = Stage.Text, fontSize = 12.sp, fontWeight = FontWeight.Bold)
         }
-        Spacer(Modifier.height(2.dp))
+        // 歌词窗：当前行居中高亮，随回放滚动（无歌词的试听源自动折叠）
+        if (question.lyrics.isNotEmpty()) {
+            Spacer(Modifier.height(8.dp))
+            LyricRoller(
+                lines = question.lyrics,
+                currentMs = (question.chorusStartSec * 1000).toLong() + chorusPos,
+            )
+        }
+        Spacer(Modifier.height(6.dp))
         StageSeekBar(
             progress = chorusProgress,
             onSeek = { vm.seekChorus(it) },
             enabled = vm.playMode == PlayMode.CHORUS,
         )
-        Spacer(Modifier.height(4.dp))
+        Spacer(Modifier.height(6.dp))
         Row(
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
             modifier = Modifier.fillMaxWidth(),
         ) {
             GhostButton(
-                text = "↺ 5 秒",
+                text = "5 秒",
                 onClick = { vm.nudgeChorus(-5000L) },
-                height = 44,
-                insideH = 8,
+                height = 46,
+                insideH = 12,
                 insideV = 6,
-                cornerRadius = 22,
+                cornerRadius = 23,
+                leadingIcon = MiuixIcons.Symbol.ChevronBackward,
                 modifier = Modifier.weight(1f),
             )
             when {
@@ -907,10 +922,10 @@ private fun RevealPanel(vm: GameViewModel, question: Question, outcome: AnswerOu
                         text = "…",
                         onClick = {},
                         enabled = false,
-                        height = 44,
-                        insideH = 8,
+                        height = 46,
+                        insideH = 12,
                         insideV = 6,
-                        cornerRadius = 22,
+                        cornerRadius = 23,
                         modifier = Modifier.weight(1.15f),
                     )
                 }
@@ -919,21 +934,22 @@ private fun RevealPanel(vm: GameViewModel, question: Question, outcome: AnswerOu
                     GoldButton(
                         text = label,
                         onClick = { vm.toggleChorus() },
-                        height = 44,
-                        insideH = 8,
+                        height = 46,
+                        insideH = 12,
                         insideV = 6,
-                        cornerRadius = 22,
+                        cornerRadius = 23,
                         modifier = Modifier.weight(1.15f),
                     )
                 }
             }
             GhostButton(
-                text = "5 秒 ↻",
+                text = "5 秒",
                 onClick = { vm.nudgeChorus(5000L) },
-                height = 44,
-                insideH = 8,
+                height = 46,
+                insideH = 12,
                 insideV = 6,
-                cornerRadius = 22,
+                cornerRadius = 23,
+                trailingIcon = MiuixIcons.Symbol.ChevronForward,
                 modifier = Modifier.weight(1f),
             )
         }

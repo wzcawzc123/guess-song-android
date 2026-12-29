@@ -15,7 +15,7 @@ enum class Difficulty(val key: String, val label: String, val clipSeconds: Int, 
 
 /** 计分规则（与 Web 版 server.js submitAnswer 一致） */
 object Scoring {
-    const val QUESTION_TIME_MS = 30_000L
+    const val QUESTION_TIME_MS = 40_000L
     const val OPTIONS_REVEAL_MS = 8_000L
     const val REPLAY_PENALTY = 15
     const val STREAK_BONUS_STEP = 10

@@ -23,7 +23,7 @@ class ScoringTest {
         assertEquals(60, Scoring.timeBonus(30_000))
         assertEquals(60, Scoring.timeBonus(29_500))
         assertEquals(50, Scoring.timeBonus(25_000))
-        assertEquals(60, Scoring.timeBonus(99_000))
+        assertEquals(80, Scoring.timeBonus(99_000)) // clamp 到 40 秒上限
         assertEquals(0, Scoring.timeBonus(-500))
     }
 

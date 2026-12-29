@@ -33,6 +33,13 @@ data class Song(
     }
 }
 
+/** 一行歌词（带绝对时间戳，揭晓卡卡拉OK滚动用） */
+@Serializable
+data class LyricLine(
+    val ms: Long = 0L,
+    val text: String = "",
+)
+
 /** 一个可播音频源 */
 @Serializable
 data class AudioSource(
@@ -113,6 +120,7 @@ data class GatewaySource(
 data class SourcesDto(
     val sources: List<GatewaySource> = emptyList(),
     @SerialName("qq_music_url") val qqMusicUrl: String = "",
+    @SerialName("lyric_lines") val lyricLines: List<LyricLine> = emptyList(),
 )
 
 @Serializable

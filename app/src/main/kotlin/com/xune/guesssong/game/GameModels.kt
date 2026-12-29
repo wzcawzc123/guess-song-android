@@ -30,6 +30,8 @@ enum class ReviewMode(val key: String, val label: String) {
 data class Question(
     val song: Song,
     val sources: List<AudioSource>,
+    /** 全曲歌词行（卡拉OK滚动用；试听源无歌词时为空） */
+    val lyrics: List<com.xune.guesssong.data.LyricLine> = emptyList(),
     val options: List<String>,
     val correctIndex: Int,
     val guessStartSec: Double,

@@ -1,6 +1,7 @@
 package com.xune.guesssong.ui
 
 import android.graphics.Paint
+import com.xune.guesssong.data.LyricLine
 import android.graphics.Typeface
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
@@ -22,8 +23,11 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -52,6 +56,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -440,6 +445,55 @@ fun StageSeekBar(
             drawCircle(color = Color.Black.copy(alpha = 0.35f), radius = thumbR + 1.5.dp.toPx(), center = Offset(x, cy + 1.dp.toPx()))
             drawCircle(color = if (enabled) Stage.GoldHi else Stage.Text3, radius = thumbR, center = Offset(x, cy))
             drawCircle(color = Stage.GoldInk.copy(alpha = 0.82f), radius = thumbR * 0.38f, center = Offset(x, cy))
+        }
+    }
+}
+
+/** 揭晓卡卡拉OK歌词窗：固定 3 行窗口（上一行/当前行/下一行），当前行居中高亮随回放更新 */
+@Composable
+fun LyricRoller(
+    lines: List<LyricLine>,
+    currentMs: Long,
+    modifier: Modifier = Modifier,
+    visibleRows: Int = 3,
+) {
+    if (lines.isEmpty()) return
+    val idx = lines.indexOfLast { it.ms <= currentMs }.coerceAtLeast(0)
+    val half = visibleRows / 2
+    val lineHeight = 26.dp
+    Box(
+        modifier = modifier
+            .fillMaxWidth()
+            .height(lineHeight * visibleRows)
+            .clip(RoundedCornerShape(14.dp))
+            .background(Color.White.copy(alpha = 0.045f))
+            .border(1.dp, Stage.StrokeHi, RoundedCornerShape(14.dp)),
+    ) {
+        Column(Modifier.fillMaxWidth()) {
+            for (row in 0 until visibleRows) {
+                val i = idx - half + row
+                val line = lines.getOrNull(i)
+                val current = i == idx
+                // 整行内容随行号淡入淡出，滚动感来自逐行切换
+                val alpha by animateFloatAsState(
+                    targetValue = if (current) 1f else 0.55f,
+                    tween(220),
+                    label = "lyricRowAlpha",
+                )
+                Box(Modifier.fillMaxWidth().height(lineHeight), contentAlignment = Alignment.Center) {
+                    if (line != null) {
+                        Text(
+                            text = line.text,
+                            color = (if (current) Stage.GoldHi else Stage.Text3).copy(alpha = alpha),
+                            fontSize = if (current) 15.sp else 12.sp,
+                            fontWeight = if (current) FontWeight.Bold else FontWeight.Normal,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.padding(horizontal = 16.dp),
+                        )
+                    }
+                }
+            }
         }
     }
 }

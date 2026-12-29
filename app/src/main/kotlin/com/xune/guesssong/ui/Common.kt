@@ -24,6 +24,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.input.TextFieldState
@@ -54,11 +55,15 @@ import kotlinx.coroutines.withContext
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import top.yukonga.miuix.kmp.basic.Button
+import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.ButtonDefaults
 import top.yukonga.miuix.kmp.basic.Card
 import top.yukonga.miuix.kmp.basic.CardDefaults
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.basic.TextField
+import top.yukonga.miuix.kmp.icon.MiuixIcons
+import top.yukonga.miuix.kmp.symbol.VariableSymbol
+import top.yukonga.miuix.kmp.symbol.rememberSymbolPainter
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import top.yukonga.miuix.kmp.utils.PressFeedbackType
 import java.util.concurrent.TimeUnit
@@ -186,7 +191,7 @@ fun GoldButton(
     }
 }
 
-/** 半透明幽灵按钮（miuix 次级按钮配色） */
+/** 半透明幽灵按钮（miuix 次级按钮配色），可带前后图标 */
 @Composable
 fun GhostButton(
     text: String,
@@ -198,8 +203,11 @@ fun GhostButton(
     insideH: Int = 18,
     insideV: Int = 8,
     cornerRadius: Int = 24,
+    leadingIcon: VariableSymbol? = null,
+    trailingIcon: VariableSymbol? = null,
 ) {
     val haptics = rememberStageHaptics()
+    val contentColor = if (enabled) (if (active) Stage.GoldHi else Stage.Text) else Stage.Text3
     Button(
         onClick = { haptics.tick(); onClick() },
         modifier = modifier,
@@ -214,7 +222,15 @@ fun GhostButton(
         cornerRadius = cornerRadius.dp,
         insideMargin = PaddingValues(horizontal = insideH.dp, vertical = insideV.dp),
     ) {
-        Text(text = text, style = MiuixTheme.textStyles.button, color = if (enabled) (if (active) Stage.GoldHi else Stage.Text) else Stage.Text3, maxLines = 1, softWrap = false)
+        if (leadingIcon != null) {
+            Icon(painter = rememberSymbolPainter(leadingIcon), contentDescription = null, tint = contentColor, modifier = Modifier.size(18.dp))
+            Spacer(Modifier.width(6.dp))
+        }
+        Text(text = text, style = MiuixTheme.textStyles.button, color = contentColor, maxLines = 1, softWrap = false)
+        if (trailingIcon != null) {
+            Spacer(Modifier.width(6.dp))
+            Icon(painter = rememberSymbolPainter(trailingIcon), contentDescription = null, tint = contentColor, modifier = Modifier.size(18.dp))
+        }
     }
 }
 
