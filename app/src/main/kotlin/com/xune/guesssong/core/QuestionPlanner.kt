@@ -13,6 +13,10 @@ data class QuestionTiming(
 /** 出题的纯逻辑：选项生成、片段/副歌定位、混搭配额。 */
 object QuestionPlanner {
     const val PREVIEW_SECONDS = 30.0
+    /** 高潮回放时长（秒）：60 秒覆盖完整副歌 */
+    const val CHORUS_SECONDS = 60.0
+    /** 高潮段特别长的歌允许再加长，但不超过 2 分钟 */
+    const val MAX_CHORUS_SECONDS = 120.0
 
     /**
      * 以正确歌名为题干，从干扰池里挑 3 个不重复（简繁/后缀变体也算同曲）的干扰项，打乱后返回。
@@ -34,8 +38,9 @@ object QuestionPlanner {
     }
 
     /**
-     * 完整曲：猜题片段取副歌之前的 verse（避免与高潮重叠），放不下就取副歌之后；
-     * 试听源（30 秒）：片段取试听后段，揭晓后整段试听即「高潮」。
+     * 完整曲：猜题片段固定从歌曲开头取（听前奏猜歌，经典玩法）；
+     * 试听源（30 秒）：片段取试听后段，揭晓后整段试听即「高潮」（试听只是一段，没有「开头」可用）。
+     * 高潮回放统一 60 秒，够覆盖完整副歌段（含一次重复），副歌起点太靠尾时收到歌曲结束。
      */
     fun timing(
         difficulty: Difficulty,
@@ -46,21 +51,22 @@ object QuestionPlanner {
     ): QuestionTiming {
         val clip = difficulty.clipSeconds.toDouble()
         if (!fullLength) {
-            // 试听源只有 30 秒：高潮目标 40 秒，由播放器循环补满
+            // 试听源只有 30 秒：高潮目标 60 秒，由播放器循环补满
             return QuestionTiming(
                 guessStartSec = maxOf(0.0, PREVIEW_SECONDS - clip - 2),
                 chorusStartSec = 0.0,
-                chorusSeconds = 40.0,
+                chorusSeconds = CHORUS_SECONDS,
             )
         }
         val duration = maxOf(30.0, (durationMs ?: 240_000L) / 1000.0)
         val cStart = chorusStartMs?.let { it / 1000.0 } ?: (duration * 0.42)
-        val cEnd = chorusEndMs?.let { it / 1000.0 } ?: (cStart + 20)
+        val cEnd = chorusEndMs?.let { it / 1000.0 }
         val chorusStart = maxOf(0.0, min(cStart, maxOf(0.0, duration - 15)))
-        val chorusSeconds = maxOf(10.0, min(40.0, duration - chorusStart))
-        val verse = chorusStart - clip - 3
-        val guessStart = if (verse >= 0) verse else min(maxOf(cEnd, 0.0), maxOf(0.0, duration - clip - 2))
-        return QuestionTiming(guessStart, chorusStart, chorusSeconds)
+        // 回放目标 60 秒；歌词估出的高潮段比 60 秒长时自动加长（封顶 120 秒），保证整段副歌覆盖到
+        val span = cEnd?.let { maxOf(0.0, it - chorusStart) } ?: 0.0
+        val target = min(MAX_CHORUS_SECONDS, maxOf(CHORUS_SECONDS, span))
+        val chorusSeconds = maxOf(10.0, min(target, duration - chorusStart))
+        return QuestionTiming(guessStartSec = 0.0, chorusStart, chorusSeconds)
     }
 
     /** 片段实际播放时长（秒）：基础值随题号递减 */

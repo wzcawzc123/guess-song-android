@@ -38,36 +38,46 @@ class QuestionPlannerTest {
         val easy = QuestionPlanner.timing(Difficulty.EASY, false, 277_040L, 46_008L, 106_443L)
         assertEquals(16.0, easy.guessStartSec, 0.0001)
         assertEquals(0.0, easy.chorusStartSec, 0.0001)
-        // 试听源只有 30 秒：高潮目标 40 秒，由播放器循环补满
-        assertEquals(40.0, easy.chorusSeconds, 0.0001)
+        // 试听源只有 30 秒：高潮目标 60 秒，由播放器循环补满
+        assertEquals(60.0, easy.chorusSeconds, 0.0001)
 
         val hard = QuestionPlanner.timing(Difficulty.HARD, false, null, null, null)
         assertEquals(24.0, hard.guessStartSec, 0.0001)
     }
 
     @Test
-    fun fullLengthTimingUsesVerseBeforeChorus() {
+    fun fullLengthTimingStartsFromSongBeginning() {
+        // 猜题片段从歌曲开头取（听前奏），高潮目标 60 秒；
+        // 歌词估出的高潮段 60.4s 略长于 60 → 自动加长到 60.435 保证整段覆盖
         val timing = QuestionPlanner.timing(Difficulty.EASY, true, 277_040L, 46_008L, 106_443L)
-        assertEquals(31.008, timing.guessStartSec, 0.0001)
+        assertEquals(0.0, timing.guessStartSec, 0.0001)
         assertEquals(46.008, timing.chorusStartSec, 0.0001)
-        assertEquals(40.0, timing.chorusSeconds, 0.0001)
+        assertEquals(60.435, timing.chorusSeconds, 0.0001)
     }
 
     @Test
-    fun fullLengthTimingFallsBackToAfterChorusWhenVerseTooShort() {
-        // 副歌 5 秒开始，前面放不下 12+3 秒的 verse → 取副歌结束（30s）之后
-        val timing = QuestionPlanner.timing(Difficulty.EASY, true, 240_000L, 5_000L, 30_000L)
-        assertEquals(5.0, timing.chorusStartSec, 0.0001)
-        assertEquals(30.0, timing.guessStartSec, 0.0001)
+    fun fullLengthChorusCapsAtTwoMinutes() {
+        // 高潮段异常长（估测 200 秒）也只回放 120 秒
+        val timing = QuestionPlanner.timing(Difficulty.EASY, true, 300_000L, 60_000L, 260_000L)
+        assertEquals(120.0, timing.chorusSeconds, 0.0001)
+    }
+
+    @Test
+    fun fullLengthChorusClampsToSongEnd() {
+        // 副歌起点太靠尾：回放收到歌曲结束，至少 10 秒
+        val timing = QuestionPlanner.timing(Difficulty.EASY, true, 60_000L, 55_000L, 59_000L)
+        assertEquals(0.0, timing.guessStartSec, 0.0001)
+        assertEquals(45.0, timing.chorusStartSec, 0.0001) // duration-15=45 的上限
+        assertEquals(15.0, timing.chorusSeconds, 0.0001) // 60s 播不满，收到 duration-chorusStart
     }
 
     @Test
     fun fullLengthTimingDefaultsWhenMetadataMissing() {
         val timing = QuestionPlanner.timing(Difficulty.NORMAL, true, null, null, null)
-        // dur=240, cStart=100.8, cEnd=130.8; verse = 100.8-8-3 = 89.8
-        assertEquals(89.8, timing.guessStartSec, 0.0001)
+        // dur=240, cStart=100.8
+        assertEquals(0.0, timing.guessStartSec, 0.0001)
         assertEquals(100.8, timing.chorusStartSec, 0.0001)
-        assertEquals(40.0, timing.chorusSeconds, 0.0001)
+        assertEquals(60.0, timing.chorusSeconds, 0.0001)
     }
 
     @Test

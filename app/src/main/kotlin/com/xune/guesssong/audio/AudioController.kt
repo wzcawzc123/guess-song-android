@@ -10,7 +10,7 @@ import kotlinx.coroutines.flow.StateFlow
 /**
  * 舞台音频控制器：单 MediaPlayer 播放一个区间 [startMs, startMs + lengthMs)。
  * - 猜题片段：播到区间末尾自动停止（phase = ENDED）
- * - 高潮回放：可循环（loopSpanMs > 0，例如 30 秒试听循环补满 40 秒高潮）；
+ * - 高潮回放：可循环（loopSpanMs > 0，例如 30 秒试听循环补满 60 秒高潮）；
  *   支持拖动 seek、±5 秒、暂停/继续、重播
  * - 播放出错通过 onError 上报（失败切换音源由调用方处理）
  * 所有方法须在主线程调用。
