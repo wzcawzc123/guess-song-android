@@ -28,7 +28,7 @@ object StageDark {
     val OptionBg = Color(0xE8F3FBFA)
     val OptionText = Color(0xFF0E3B3F)
     val OptionBorder = Color(0xFFBFE9E2)
-    val OptionIdle = Color(0xCCE9F8F6)
+    val OptionIdle = Color(0xFFEAF7F4)
     val background: Brush get() = Brush.verticalGradient(0f to BgTop, 0.52f to BgMid, 1f to BgBottom)
 }
 

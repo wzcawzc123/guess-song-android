@@ -162,7 +162,7 @@ fun HomeScreen(vm: GameViewModel) {
                                 drawRect(
                                     brush = Brush.verticalGradient(
                                         0f to Color.Black,
-                                        0.76f to Color.Black,
+                                        0.62f to Color.Black,
                                         1f to Color.Transparent,
                                     ),
                                     blendMode = BlendMode.DstIn,
@@ -483,7 +483,7 @@ fun SetupScreen(vm: GameViewModel) {
                     .verticalScroll(rememberScrollState())
                     .overScrollVertical()
                     .padding(horizontal = side, vertical = 6.dp),
-                verticalArrangement = Arrangement.spacedBy(14.dp),
+                verticalArrangement = Arrangement.spacedBy(16.dp),
             ) {
                 SetupBanner()
                 SectionHeader("选择玩法", ink = Color(0xFF174B46), noteColor = Color(0xFF78938D))
@@ -504,6 +504,7 @@ fun SetupScreen(vm: GameViewModel) {
                 }
                 SectionHeader("选择曲库", ink = Color(0xFF174B46), noteColor = Color(0xFF78938D))
                 CategoryPill(vm) { picker = true }
+                PlayTipCard(vm)
                 if (vm.selectedCategory == Categories.CUSTOM) {
                     CustomSection(vm)
                 }
@@ -654,6 +655,36 @@ private fun DifficultyChoiceCard(d: Difficulty, selected: Boolean, modifier: Mod
         Spacer(Modifier.height(2.dp))
         Text("听 ${d.clipSeconds} 秒", color = Color(0xFF78938D), fontSize = 10.sp)
         Text("每题 ${d.baseScore} 分", color = Color(0xFF78938D), fontSize = 10.sp)
+    }
+}
+
+@Composable
+private fun PlayTipCard(vm: GameViewModel) {
+    val tip = when (vm.gameMode) {
+        GameMode.TITLE -> "听 ${vm.difficulty.clipSeconds} 秒片段，选出正确歌名；答得越快、连对越多，加分越高。"
+        GameMode.ARTIST -> "听 ${vm.difficulty.clipSeconds} 秒片段，选出演唱歌手；答得越快、连对越多，加分越高。"
+        GameMode.ERA -> "听 ${vm.difficulty.clipSeconds} 秒片段，猜它所属的年代。"
+    }
+    val shape = RoundedCornerShape(18.dp)
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(shape)
+            .background(Color(0x99FFFFFF), shape)
+            .border(1.dp, Color(0x99D7EFE8), shape)
+            .padding(horizontal = 14.dp, vertical = 10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Image(
+            painter = painterResource(R.drawable.icon_16_question),
+            contentDescription = null,
+            modifier = Modifier.size(22.dp),
+        )
+        Spacer(Modifier.width(10.dp))
+        Column {
+            Text("小提示", color = Color(0xFF159E8A), fontSize = 11.sp, fontWeight = FontWeight.Bold)
+            Text(tip, color = Color(0xFF5E8A83), fontSize = 11.sp, lineHeight = 15.sp)
+        }
     }
 }
 

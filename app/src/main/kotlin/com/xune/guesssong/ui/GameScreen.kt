@@ -50,10 +50,16 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.CompositingStrategy
+import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
@@ -269,7 +275,18 @@ private fun QuizStage(
                 modifier = Modifier.fillMaxWidth().padding(top = 2.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                CircleGlyph(R.drawable.icon_11_back, "退出本局", bg = Color(0x1FFFFFFF), border = Color(0x33FFFFFF), tintAlpha = 1f, size = 42.dp) { vm.askQuit() }
+                Box(
+                    modifier = Modifier.size(42.dp).stageClickable(scaleTo = 0.9f) { vm.askQuit() },
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Canvas(Modifier.size(22.dp)) {
+                        val w = size.width
+                        val h = size.height
+                        val sw = 3.2.dp.toPx()
+                        drawLine(Color.White.copy(alpha = 0.92f), Offset(w * 0.64f, h * 0.08f), Offset(w * 0.26f, h * 0.5f), sw, cap = StrokeCap.Round)
+                        drawLine(Color.White.copy(alpha = 0.92f), Offset(w * 0.26f, h * 0.5f), Offset(w * 0.64f, h * 0.92f), sw, cap = StrokeCap.Round)
+                    }
+                }
                 Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.weight(1f)) {
                     Text(
                         if (run.endless) "第 ${run.index + 1} 题" else "第 ${run.index + 1} / ${run.total} 题",
@@ -283,8 +300,18 @@ private fun QuizStage(
                         Text(run.label, color = StageDark.Faint, fontSize = 10.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
                 }
-                CircleGlyph(R.drawable.icon_03_pause, "暂停游戏", bg = Color(0x1FFFFFFF), border = Color(0x33FFFFFF), tintAlpha = if (vm.started) 1f else 0.4f, size = 42.dp) {
-                    if (vm.started && !vm.answered) vm.pauseGame()
+                Box(
+                    modifier = Modifier
+                        .size(42.dp)
+                        .clip(RoundedCornerShape(14.dp))
+                        .background(if (vm.started) Color(0xFF6FE3CC) else Color(0x556FE3CC))
+                        .stageClickable(scaleTo = 0.92f) { if (vm.started && !vm.answered) vm.pauseGame() },
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                        Box(Modifier.width(4.5.dp).height(16.dp).clip(RoundedCornerShape(2.dp)).background(Color(0xFF0A4A52)))
+                        Box(Modifier.width(4.5.dp).height(16.dp).clip(RoundedCornerShape(2.dp)).background(Color(0xFF0A4A52)))
+                    }
                 }
             }
 
@@ -297,11 +324,19 @@ private fun QuizStage(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) {
-                    Image(
-                        painter = painterResource(R.drawable.badge_36_crown_small),
-                        contentDescription = null,
-                        modifier = Modifier.size(26.dp).graphicsLayer { alpha = if (run.streak > 0) 1f else 0.45f },
-                    )
+                    if (run.streak > 0) {
+                        RawLottie(
+                            asset = "lottie/lottie_03_streak_flame.json",
+                            modifier = Modifier.size(30.dp),
+                            iterations = LottieConstants.IterateForever,
+                        )
+                    } else {
+                        Image(
+                            painter = painterResource(R.drawable.badge_36_crown_small),
+                            contentDescription = null,
+                            modifier = Modifier.size(24.dp).graphicsLayer { alpha = 0.45f },
+                        )
+                    }
                     Spacer(Modifier.width(6.dp))
                     Column {
                         Text("连击", color = StageDark.Sub, fontSize = 10.sp)
@@ -348,6 +383,21 @@ private fun QuizStage(
                             ),
                         ),
                 )
+                // 唱片外圈光环：薄荷色扫掠渐变描边，像舞台灯打在唱片边缘
+                Canvas(Modifier.size(vinyl * 1.16f)) {
+                    drawCircle(
+                        brush = Brush.sweepGradient(
+                            listOf(
+                                StageDark.Mint.copy(alpha = 0.0f),
+                                StageDark.Mint.copy(alpha = 0.55f),
+                                StageDark.Mint.copy(alpha = 0.06f),
+                                StageDark.Mint.copy(alpha = 0.45f),
+                                StageDark.Mint.copy(alpha = 0.0f),
+                            ),
+                        ),
+                        style = Stroke(width = 2.2.dp.toPx()),
+                    )
+                }
                 Image(
                     painter = painterResource(R.drawable.element_05_vinyl_record_big),
                     contentDescription = null,
@@ -486,14 +536,17 @@ private fun CircleGlyph(
     border: Color = Color(0x33FFFFFF),
     tintAlpha: Float = 1f,
     size: Dp = 42.dp,
+    square: Boolean = false,
+    tint: Color? = null,
     onClick: () -> Unit,
 ) {
+    val shape = if (square) RoundedCornerShape(14.dp) else CircleShape
     Box(
         modifier = modifier
             .size(size)
-            .clip(CircleShape)
+            .clip(shape)
             .background(bg)
-            .border(1.dp, border, CircleShape)
+            .border(1.dp, border, shape)
             .stageClickable(scaleTo = 0.92f) { onClick() },
         contentAlignment = Alignment.Center,
     ) {
@@ -501,6 +554,7 @@ private fun CircleGlyph(
             painter = painterResource(iconRes),
             contentDescription = label,
             contentScale = ContentScale.Fit,
+            colorFilter = tint?.let { ColorFilter.tint(it) },
             modifier = Modifier.size(size * 0.52f).graphicsLayer { alpha = tintAlpha },
         )
     }
@@ -671,39 +725,41 @@ private fun ItemRowDark(vm: GameViewModel) {
                 Item.HINT -> R.drawable.prop_49_singer_year
                 Item.EXTEND -> R.drawable.prop_50_extend_time
             }
+            val shape = RoundedCornerShape(16.dp)
             Column(
                 modifier = Modifier
                     .weight(1f)
-                    .graphicsLayer { alpha = if (enabled) 1f else if (used) 0.45f else 0.6f },
+                    .graphicsLayer { alpha = if (enabled) 1f else if (used) 0.45f else 0.62f }
+                    .clip(shape)
+                    .background(if (enabled) Color(0x1CFFFFFF) else Color(0x0DFFFFFF), shape)
+                    .border(1.dp, if (enabled) StageDark.Mint.copy(alpha = 0.55f) else Color(0x22FFFFFF), shape)
+                    .then(
+                        if (enabled) Modifier.stageClickable(scaleTo = 0.95f) { haptics.select(); vm.useItem(item) } else Modifier,
+                    )
+                    .padding(vertical = 7.dp, horizontal = 4.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
-                Box(
-                    modifier = Modifier
-                        .size(44.dp)
-                        .clip(CircleShape)
-                        .background(Color(0x1FFFFFFF))
-                        .border(1.dp, if (enabled) StageDark.Mint.copy(alpha = 0.75f) else Color(0x33FFFFFF), CircleShape)
-                        .then(
-                            if (enabled) Modifier.stageClickable(scaleTo = 0.92f) { haptics.select(); vm.useItem(item) } else Modifier,
-                        ),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Image(painter = painterResource(iconRes), contentDescription = item.label, contentScale = ContentScale.Fit, modifier = Modifier.size(26.dp))
-                }
-                Spacer(Modifier.height(3.dp))
+                Image(
+                    painter = painterResource(iconRes),
+                    contentDescription = item.label,
+                    contentScale = ContentScale.Fit,
+                    modifier = Modifier.size(28.dp),
+                )
+                Spacer(Modifier.height(2.dp))
                 Text(
-                    if (used) "已用" else item.label,
-                    color = if (used) StageDark.Faint else StageDark.Sub,
-                    fontSize = 10.sp,
-                    fontWeight = FontWeight.SemiBold,
+                    item.label,
+                    color = if (used) StageDark.Faint else StageDark.Text,
+                    fontSize = 11.sp,
+                    fontWeight = FontWeight.Bold,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
                 Text(
-                    if (used) " " else "-${item.cost}",
-                    color = StageDark.Gold,
-                    fontSize = 10.sp,
-                    fontWeight = FontWeight.Bold,
+                    if (used) "已使用" else "剩余 1 次 · -${item.cost}",
+                    color = if (used) StageDark.Faint else StageDark.Gold,
+                    fontSize = 9.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    maxLines = 1,
                 )
             }
         }
@@ -988,10 +1044,10 @@ private fun CorrectPage(
                 Spacer(Modifier.height(8.dp))
 
                 // 收藏 + 完整版外链
-                Row(
+                FlowRow(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.Center,
-                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
                     SmallActionPill(
                         iconRes = if (favorite) R.drawable.icon_08_heart else R.drawable.icon_35_heart_pink,
@@ -1004,13 +1060,11 @@ private fun CorrectPage(
                         },
                     )
                     if (song.externalUrl.isNotBlank()) {
-                        Spacer(Modifier.width(8.dp))
                         SmallActionPill(iconRes = R.drawable.ic_netease_cloud_music, text = "网易云", active = false) {
                             runCatching { uriHandler.openUri(song.externalUrl) }
                         }
                     }
                     if (song.qqMusicUrl.isNotBlank()) {
-                        Spacer(Modifier.width(8.dp))
                         SmallActionPill(iconRes = R.drawable.icon_09_music_note, text = "QQ音乐", active = false) {
                             runCatching { uriHandler.openUri(song.qqMusicUrl) }
                         }
@@ -1160,6 +1214,7 @@ private fun PrimaryPillButton(text: String, onClick: () -> Unit, modifier: Modif
 // 答错了（粉红底 · 哭脸蛋 · 你选择 / 正确答案）
 // ============================================================
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun WrongPage(
     vm: GameViewModel,
@@ -1195,14 +1250,22 @@ private fun WrongPage(
                         brush = Brush.horizontalGradient(listOf(Color(0xFFF08BA0), Color(0xFFCE4F6C))),
                     )
                 }
+                Spacer(Modifier.height(4.dp))
+                Text(
+                    "别灰心，下一题继续加油！",
+                    color = PinkPage.Muted,
+                    fontSize = 12.sp,
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier.fillMaxWidth(),
+                )
                 Spacer(Modifier.height(2.dp))
                 Image(
                     painter = painterResource(R.drawable.character_16_state_chibi_confused_transparent),
                     contentDescription = null,
                     contentScale = ContentScale.Fit,
-                    modifier = Modifier.fillMaxWidth().height(168.dp),
+                    modifier = Modifier.fillMaxWidth().height(244.dp),
                 )
-                Spacer(Modifier.height(6.dp))
+                Spacer(Modifier.height(14.dp))
 
                 Column(
                     modifier = Modifier
@@ -1263,45 +1326,63 @@ private fun WrongPage(
 
                 Spacer(Modifier.height(12.dp))
 
-                // 歌曲小卡：封面 + 歌名 / 歌手
-                Row(
+                // 歌曲小卡：上排封面 + 歌名 / 歌手（可换行不截断），下排收藏 / 听完整版
+                Column(
                     modifier = Modifier
                         .fillMaxWidth()
                         .clip(RoundedCornerShape(20.dp))
                         .background(PinkPage.Card)
                         .border(1.dp, PinkPage.Stroke, RoundedCornerShape(20.dp))
-                        .padding(12.dp),
-                    verticalAlignment = Alignment.CenterVertically,
+                        .padding(horizontal = 14.dp, vertical = 12.dp),
                 ) {
-                    Box(
-                        modifier = Modifier.size(48.dp).clip(CircleShape).background(Color(0xFFCDEFE8)),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        val cover = song.coverUrl
-                        if (cover.isNotBlank()) {
-                            RemoteImage(url = cover, modifier = Modifier.fillMaxSize().clip(CircleShape), contentDescription = "歌曲封面")
-                        } else {
-                            Text("♪", color = PinkPage.Muted, fontSize = 20.sp)
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Box(
+                            modifier = Modifier.size(52.dp).clip(CircleShape).background(Color(0xFFCDEFE8)),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            val cover = song.coverUrl
+                            if (cover.isNotBlank()) {
+                                RemoteImage(url = cover, modifier = Modifier.fillMaxSize().clip(CircleShape), contentDescription = "歌曲封面")
+                            } else {
+                                Text("♪", color = PinkPage.Muted, fontSize = 20.sp)
+                            }
+                        }
+                        Spacer(Modifier.width(12.dp))
+                        Column(Modifier.weight(1f)) {
+                            Text(song.title, color = PinkPage.Ink, fontSize = 16.sp, fontWeight = FontWeight.Black, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                            Spacer(Modifier.height(1.dp))
+                            Text(
+                                listOfNotNull(song.artist, song.album.takeIf { it.isNotBlank() }).joinToString(" · "),
+                                color = PinkPage.Muted,
+                                fontSize = 11.sp,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
                         }
                     }
-                    Spacer(Modifier.width(12.dp))
-                    Column(Modifier.weight(1f)) {
-                        Text(song.title, color = PinkPage.Ink, fontSize = 15.sp, fontWeight = FontWeight.Black, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        Text(song.artist, color = PinkPage.Muted, fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    }
-                    SmallActionPill(
-                        iconRes = if (favorite) R.drawable.icon_08_heart else R.drawable.icon_35_heart_pink,
-                        text = if (favorite) "已收藏" else "收藏",
-                        active = favorite,
+                    Spacer(Modifier.height(10.dp))
+                    FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
-                        haptics.select()
-                        val on = vm.toggleFavorite(song)
-                        if (on) StageSound.play(context, R.raw.sound_08_favorite_sparkle)
-                    }
-                    if (song.externalUrl.isNotBlank()) {
-                        Spacer(Modifier.width(6.dp))
-                        SmallActionPill(iconRes = R.drawable.ic_netease_cloud_music, text = "听完整版", active = false) {
-                            runCatching { uriHandler.openUri(song.externalUrl) }
+                        SmallActionPill(
+                            iconRes = if (favorite) R.drawable.icon_08_heart else R.drawable.icon_35_heart_pink,
+                            text = if (favorite) "已收藏" else "收藏歌曲",
+                            active = favorite,
+                        ) {
+                            haptics.select()
+                            val on = vm.toggleFavorite(song)
+                            if (on) StageSound.play(context, R.raw.sound_08_favorite_sparkle)
+                        }
+                        if (song.externalUrl.isNotBlank()) {
+                            SmallActionPill(iconRes = R.drawable.ic_netease_cloud_music, text = "网易云 · 听完整版", active = false) {
+                                runCatching { uriHandler.openUri(song.externalUrl) }
+                            }
+                        }
+                        if (song.qqMusicUrl.isNotBlank()) {
+                            SmallActionPill(iconRes = R.drawable.icon_09_music_note, text = "QQ音乐", active = false) {
+                                runCatching { uriHandler.openUri(song.qqMusicUrl) }
+                            }
                         }
                     }
                 }
@@ -1355,18 +1436,22 @@ private fun SummaryPage(vm: GameViewModel, run: Run) {
                         painter = painterResource(R.drawable.character_14_state_chibi_cheer_transparent),
                         contentDescription = null,
                         contentScale = ContentScale.Fit,
-                        modifier = Modifier.align(Alignment.BottomCenter).height(230.dp),
-                    )
-                    Box(
-                        Modifier
+                        modifier = Modifier
                             .align(Alignment.BottomCenter)
-                            .fillMaxWidth()
-                            .height(56.dp)
-                            .background(
-                                Brush.verticalGradient(
-                                    listOf(Color(0x0007151F), Color(0xCC05141D), Color(0xFF04121A)),
-                                ),
-                            ),
+                            .height(230.dp)
+                            // 立绘下缘 alpha 渐隐（DstIn：源不透明处保留），融进星空背景
+                            .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
+                            .drawWithContent {
+                                drawContent()
+                                drawRect(
+                                    brush = Brush.verticalGradient(
+                                        0f to Color.Black,
+                                        0.78f to Color.Black,
+                                        1f to Color.Transparent,
+                                    ),
+                                    blendMode = BlendMode.DstIn,
+                                )
+                            },
                     )
                 }
                 Spacer(Modifier.height(4.dp))
@@ -1448,21 +1533,35 @@ private fun SummaryPage(vm: GameViewModel, run: Run) {
                 }
                 Spacer(Modifier.height(16.dp))
 
-                // 本局歌曲
-                Text(
-                    "本局歌曲",
-                    color = DarkSummary.Text,
-                    fontSize = 15.sp,
-                    fontWeight = FontWeight.Bold,
-                    modifier = Modifier.padding(bottom = 8.dp),
-                )
-                summary.songs.forEachIndexed { i, item ->
-                    key(i, item.song.songKey) {
-                        SummarySongRow(item)
-                        Spacer(Modifier.height(6.dp))
+                // 本局歌曲：默认收起，点开再展开列表（首屏保持清爽）
+                var songsOpen by remember { mutableStateOf(false) }
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(50))
+                        .background(DarkSummary.Card)
+                        .border(1.dp, DarkSummary.CardBorder, RoundedCornerShape(50))
+                        .stageClickable(scaleTo = 0.98f) { songsOpen = !songsOpen }
+                        .padding(horizontal = 16.dp, vertical = 10.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text("本局歌曲", color = DarkSummary.Text, fontSize = 14.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+                    Text(
+                        if (songsOpen) "收起 ▴" else "${summary.songs.size} 首 · 展开 ▾",
+                        color = DarkSummary.Sub,
+                        fontSize = 12.sp,
+                    )
+                }
+                if (songsOpen) {
+                    Spacer(Modifier.height(8.dp))
+                    summary.songs.forEachIndexed { i, item ->
+                        key(i, item.song.songKey) {
+                            SummarySongRow(item)
+                            Spacer(Modifier.height(6.dp))
+                        }
                     }
                 }
-                Spacer(Modifier.height(28.dp))
+                Spacer(Modifier.height(20.dp))
             }
 
             Column(
