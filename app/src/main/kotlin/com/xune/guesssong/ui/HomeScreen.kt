@@ -1,6 +1,7 @@
 package com.xune.guesssong.ui
 
 import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
@@ -134,7 +135,13 @@ fun HomeScreen(vm: GameViewModel) {
 
     Box(Modifier.fillMaxSize()) {
         SkyBackdrop()
-        Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing)) {
+        val enter = remember { Animatable(0f) }
+        LaunchedEffect(Unit) { enter.animateTo(1f, tween(520, easing = FastOutSlowInEasing)) }
+        val enterOffset = with(androidx.compose.ui.platform.LocalDensity.current) { 18.dp.toPx() }
+        Column(
+            modifier = Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing)
+                .graphicsLayer { alpha = enter.value; translationY = (1f - enter.value) * enterOffset },
+        ) {
             Column(
                 modifier = Modifier
                     .weight(1f)
@@ -604,41 +611,82 @@ private fun CategoryDialog(vm: GameViewModel, onDismiss: () -> Unit) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .clip(RoundedCornerShape(26.dp))
-                .background(Color(0xFFF8FEFC))
+                .clip(RoundedCornerShape(28.dp))
+                .background(Brush.verticalGradient(listOf(Color(0xFFF9FFFE), Color(0xFFEFFBF8))))
+                .border(1.5.dp, Color.White, RoundedCornerShape(28.dp))
                 .padding(18.dp),
         ) {
-            Text("选择曲库", color = Color(0xFF0B4450), fontSize = 18.sp, fontWeight = FontWeight.Black)
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Image(
+                    painter = painterResource(R.drawable.element_05_vinyl_record_big),
+                    contentDescription = null,
+                    modifier = Modifier.size(36.dp),
+                )
+                Spacer(Modifier.width(8.dp))
+                Column(Modifier.weight(1f)) {
+                    Text("选择曲库", color = Color(0xFF0B4450), fontSize = 19.sp, fontWeight = FontWeight.Black)
+                    Text("挑一个你熟悉的歌单，范围越准越好猜", color = Color(0xFF5E8A93), fontSize = 11.sp)
+                }
+            }
             Spacer(Modifier.height(12.dp))
             Column(Modifier.heightIn(max = 440.dp).verticalScroll(rememberScrollState())) {
+                val curated = entries.filter { it.first != Categories.MIX && it.first != Categories.CUSTOM }
+                Text("精选分类", color = Color(0xFF159E8A), fontSize = 11.sp, fontWeight = FontWeight.ExtraBold)
+                Spacer(Modifier.height(6.dp))
                 FlowRow(
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                     verticalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
-                    entries.forEach { (key, label) ->
-                        val selected = vm.selectedCategory == key
-                        Box(
-                            modifier = Modifier
-                                .clip(RoundedCornerShape(50))
-                                .background(if (selected) Color(0xFF1FC5AA) else Color(0xFFE8F7F3))
-                                .border(1.dp, if (selected) Color(0xFF1FC5AA) else Color(0xFFD3EDE6), RoundedCornerShape(50))
-                                .clickable {
-                                    vm.selectCategory(key)
-                                    onDismiss()
-                                }
-                                .padding(horizontal = 14.dp, vertical = 8.dp),
-                        ) {
-                            Text(
-                                label,
-                                color = if (selected) Color.White else Color(0xFF174B46),
-                                fontSize = 13.sp,
-                                fontWeight = if (selected) FontWeight.ExtraBold else FontWeight.Medium,
-                            )
+                    curated.forEach { (key, label) ->
+                        CategoryOption(label = label, selected = vm.selectedCategory == key) {
+                            vm.selectCategory(key)
+                            onDismiss()
+                        }
+                    }
+                }
+                Spacer(Modifier.height(14.dp))
+                Text("其他", color = Color(0xFF159E8A), fontSize = 11.sp, fontWeight = FontWeight.ExtraBold)
+                Spacer(Modifier.height(6.dp))
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    entries.filter { it.first == Categories.MIX || it.first == Categories.CUSTOM }.forEach { (key, label) ->
+                        CategoryOption(label = label, selected = vm.selectedCategory == key) {
+                            vm.selectCategory(key)
+                            onDismiss()
                         }
                     }
                 }
             }
+            Spacer(Modifier.height(12.dp))
+            GlossPillButton(text = "完成", onClick = onDismiss, height = 46.dp, textSize = 16.sp)
         }
+    }
+}
+
+@Composable
+private fun CategoryOption(label: String, selected: Boolean, onClick: () -> Unit) {
+    val shape = RoundedCornerShape(18.dp)
+    val haptics = rememberStageHaptics()
+    Row(
+        modifier = Modifier
+            .clip(shape)
+            .background(
+                if (selected) Gloss.mintButtonBrush else Brush.verticalGradient(listOf(Color.White, Color(0xFFF3FCFA))),
+                shape,
+            )
+            .border(1.5.dp, if (selected) Color.White else Color(0xFFCDEBE3), shape)
+            .stageClickable(scaleTo = 0.95f) { haptics.select(); onClick() }
+            .padding(horizontal = 14.dp, vertical = 10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(
+            label,
+            color = if (selected) Color.White else Color(0xFF0B4450),
+            fontSize = 13.sp,
+            fontWeight = if (selected) FontWeight.ExtraBold else FontWeight.Medium,
+        )
     }
 }
 
@@ -821,17 +869,14 @@ fun PrepOverlay(text: String) {
             .fillMaxSize()
             .graphicsLayer { alpha = enter.value }
             .background(
-                Brush.radialGradient(
-                    colors = listOf(Color(0xFFF2FEFA), Color(0xFFDDF6EF)),
-                    radius = 1600f,
-                )
+                Brush.verticalGradient(listOf(Color(0xFF35BECB), Color(0xFF1B96A9), Color(0xFF0B5B70)))
             ),
         contentAlignment = Alignment.Center,
     ) {
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
             Box(contentAlignment = Alignment.Center) {
                 // 金色波形动效（素材来自 airbnb/lottie-android 官方测试集，已过 Android 解析验证）
-                val wave by rememberLottieComposition(LottieCompositionSpec.Asset("prep_wave.json"))
+                val wave by rememberLottieComposition(LottieCompositionSpec.Asset("lottie/lottie_06_loading_notes.json"))
                 LottieAnimation(
                     composition = wave,
                     iterations = LottieConstants.IterateForever,
@@ -862,12 +907,12 @@ fun PrepOverlay(text: String) {
             Spacer(Modifier.height(30.dp))
             PrepOptionCards(phase = beatT)
             Spacer(Modifier.height(26.dp))
-            Text(text.ifEmpty { "正在备题…" }, color = Lobby.Ink, fontSize = 20.sp, fontWeight = FontWeight.Bold)
+            Text(text.ifEmpty { "正在备题…" }, color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.Bold)
             Spacer(Modifier.height(6.dp))
             Row(verticalAlignment = Alignment.CenterVertically) {
                 InfiniteProgressIndicator(modifier = Modifier.size(16.dp))
                 Spacer(Modifier.width(8.dp))
-                Text("查曲库、核实音源，马上开始", color = Lobby.Muted, fontSize = 13.sp)
+                Text("查曲库、核实音源，马上开始", color = Color.White.copy(alpha = 0.82f), fontSize = 13.sp)
             }
         }
     }
@@ -896,7 +941,7 @@ private fun PrepWaveArc(phase: Float, modifier: Modifier = Modifier) {
             val hot = (i * 7 + 3) % 9 == 0
             drawLine(
                 brush = Brush.linearGradient(
-                    listOf(Palette.Mint.copy(alpha = 0.35f), if (hot) Palette.MintBright else Palette.Mint.copy(alpha = 0.9f)),
+                    listOf(Color(0x55FFFFFF), if (hot) Color(0xFFFFD25C) else Color(0xCCFFFFFF)),
                     start = p0, end = p1,
                 ),
                 start = p0, end = p1,
@@ -912,7 +957,7 @@ private fun PrepWaveArc(phase: Float, modifier: Modifier = Modifier) {
         stars.forEachIndexed { idx, (fx, fy) ->
             val tw = ((sin(phase * 2f * Math.PI + idx * 1.7).toFloat() + 1f) / 2f)
             drawCircle(
-                color = if (idx % 3 == 0) Palette.Warning.copy(alpha = 0.5f + 0.4f * tw) else Palette.Mint.copy(alpha = 0.25f + 0.45f * tw),
+                color = if (idx % 3 == 0) Color(0xFFFFD25C).copy(alpha = 0.5f + 0.4f * tw) else Color.White.copy(alpha = 0.25f + 0.45f * tw),
                 radius = size.minDimension * (if (idx % 3 == 0) 0.008f else 0.005f) * (0.8f + 0.5f * tw),
                 center = Offset(size.width * fx, size.height * fy),
             )
@@ -924,36 +969,34 @@ private fun PrepWaveArc(phase: Float, modifier: Modifier = Modifier) {
 @Composable
 private fun PrepOptionCards(phase: Float) {
     val labels = listOf("A", "B", "?", "D")
-    Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+    Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
         labels.forEachIndexed { idx, label ->
             val highlight = label == "?"
-            // 波浪相位：每张卡错开 90°；? 卡(金卡)跳得更高
             val w = (sin((phase * 2f * Math.PI - idx * (Math.PI / 2))).toFloat() + 1f) / 2f
             val lift = (if (highlight) 10f else 6f) * w
             val shape = RoundedCornerShape(18.dp)
-            Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.width(64.dp)) {
+            Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.width(62.dp)) {
                 Box(
                     modifier = Modifier
                         .graphicsLayer { translationY = -lift }
-                        .size(56.dp)
+                        .size(54.dp)
                         .clip(shape)
-                        .background(if (highlight) Palette.Mint else Color(0xFF20202C))
-                        .border(1.dp, if (highlight) Palette.MintBright else Palette.Stroke, shape),
+                        .background(if (highlight) Gloss.mintButtonBrush else Brush.verticalGradient(listOf(Color(0x33FFFFFF), Color(0x1AFFFFFF))), shape)
+                        .border(1.2.dp, if (highlight) Color.White.copy(alpha = 0.8f) else Color(0x55FFFFFF), shape),
                     contentAlignment = Alignment.Center,
                 ) {
                     Text(
                         label,
-                        color = if (highlight) Palette.OnMint else Palette.TextSecondary,
+                        color = Color.White,
                         fontSize = 22.sp,
                         fontWeight = FontWeight.Bold,
                     )
                 }
-                // 卡片脚下的小星光：固定槽位，接近最高点时渐显，不引起布局跳动
                 Spacer(Modifier.height(4.dp))
                 Box(modifier = Modifier.height(14.dp), contentAlignment = Alignment.Center) {
                     Text(
                         "✦",
-                        color = if (highlight) Palette.MintBright else Palette.TextTertiary,
+                        color = Color.White.copy(alpha = 0.9f),
                         fontSize = 12.sp,
                         modifier = Modifier.graphicsLayer { alpha = ((w - 0.72f) / 0.28f).coerceIn(0f, 1f) },
                     )

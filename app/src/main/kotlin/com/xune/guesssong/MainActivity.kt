@@ -19,6 +19,8 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
@@ -28,6 +30,8 @@ import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color as ComposeColor
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
 import androidx.core.view.WindowCompat
@@ -72,7 +76,7 @@ private fun GuessSongApp(vm: GameViewModel) {
     // 浅色游戏大厅使用深色系统图标，深色答题舞台切回浅色系统图标。
     SideEffect {
         val controller = WindowCompat.getInsetsController((view.context as android.app.Activity).window, view)
-        val lightBars = vm.screen == Screen.Home || vm.screen == Screen.Setup || vm.screen == Screen.Leaderboard || vm.screen == Screen.Achievements
+        val lightBars = vm.screen == Screen.Settings
         controller.isAppearanceLightStatusBars = lightBars
         controller.isAppearanceLightNavigationBars = lightBars
     }
@@ -94,7 +98,7 @@ private fun GuessSongApp(vm: GameViewModel) {
         }
     }
 
-    Box(modifier = Modifier.fillMaxSize().background(Palette.backgroundBrush)) {
+    Box(modifier = Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(ComposeColor(0xFF35BECB), ComposeColor(0xFF1B96A9), ComposeColor(0xFF0B5B70))))) {
         val reduce = vm.reduceMotion || LocalReduceMotion.current
         AnimatedContent(
             targetState = vm.screen,
@@ -102,8 +106,11 @@ private fun GuessSongApp(vm: GameViewModel) {
                 if (reduce) {
                     fadeIn(tween(0)) togetherWith fadeOut(tween(0))
                 } else {
-                    (fadeIn(tween(220)) + slideInHorizontally(tween(240)) { it / 14 }) togetherWith
-                        (fadeOut(tween(160)) + slideOutHorizontally(tween(200)) { -it / 22 })
+                    val enteringHome = targetState == Screen.Home
+                    val enter = fadeIn(tween(240)) + scaleIn(tween(280), initialScale = if (enteringHome) 0.96f else 1.03f) +
+                        slideInHorizontally(tween(280)) { if (enteringHome) -it / 16 else it / 16 }
+                    val exit = fadeOut(tween(180)) + scaleOut(tween(220), targetScale = if (enteringHome) 1.03f else 0.97f)
+                    enter togetherWith exit
                 }
             },
             label = "stageScreen",

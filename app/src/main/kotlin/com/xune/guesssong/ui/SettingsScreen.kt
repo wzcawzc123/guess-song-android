@@ -7,6 +7,12 @@ import android.content.pm.PackageManager
 import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -93,13 +99,20 @@ fun SettingsScreen(vm: GameViewModel) {
         }
     }
 
+    val state by vm.gameState.collectAsState()
+    val stats = state.stats
+    val levelName = com.xune.guesssong.core.Scoring.levelOf(stats.totalScore)
+    val levelNum = com.xune.guesssong.core.Scoring.levelNumber(stats.totalScore)
+    val nextAt = com.xune.guesssong.core.Scoring.nextLevelAt(stats.totalScore)
+    val levelProgress = com.xune.guesssong.core.Scoring.levelProgress(stats.totalScore)
+
     Scaffold(
         modifier = Modifier.fillMaxSize(),
         containerColor = MiuixTheme.colorScheme.surface,
         topBar = {
             SmallTopAppBar(
-                title = "设置",
-                subtitle = "服务器地址与 API Key",
+                title = "个人中心",
+                subtitle = "我的音乐 · 服务器设置",
                 navigationIcon = {
                     IconButton(onClick = { vm.navigate(Screen.Home) }) {
                         Icon(
@@ -122,12 +135,48 @@ fun SettingsScreen(vm: GameViewModel) {
                 .padding(horizontal = 16.dp)
                 .padding(bottom = 28.dp),
         ) {
+            // 个人资料卡：头像 + 等级 + 数据 + 段位进度
+            Spacer(Modifier.height(6.dp))
+            Card(insideMargin = AppCardPadding, modifier = Modifier.fillMaxWidth()) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Image(
+                        painter = painterResource(R.drawable.character_07_chibi_sitting_transparent),
+                        contentDescription = null,
+                        modifier = Modifier.size(56.dp).clip(androidx.compose.foundation.shape.CircleShape),
+                    )
+                    Spacer(Modifier.width(12.dp))
+                    Column(Modifier.weight(1f)) {
+                        Text(levelName, style = MiuixTheme.textStyles.title4, color = MiuixTheme.colorScheme.onSurface)
+                        Text("Lv.$levelNum · 听歌猜歌名玩家", style = MiuixTheme.textStyles.footnote2, color = MiuixTheme.colorScheme.onSurfaceVariantSummary)
+                    }
+                }
+                Spacer(Modifier.height(10.dp))
+                Row(Modifier.fillMaxWidth()) {
+                    ProfileStat("${stats.totalScore}", "累计积分", Modifier.weight(1f))
+                    ProfileStat("${stats.runs}", "对局数", Modifier.weight(1f))
+                    ProfileStat("${stats.bestRun}", "最高单局", Modifier.weight(1f))
+                    ProfileStat("${stats.bestStreak}", "最高连击", Modifier.weight(1f))
+                }
+                Spacer(Modifier.height(10.dp))
+                Box(Modifier.fillMaxWidth().height(6.dp).clip(RoundedCornerShape(50)).background(MiuixTheme.colorScheme.surfaceVariant)) {
+                    Box(
+                        Modifier
+                            .fillMaxWidth(levelProgress.coerceIn(0f, 1f))
+                            .height(6.dp)
+                            .clip(RoundedCornerShape(50))
+                            .background(MiuixTheme.colorScheme.primary),
+                    )
+                }
+                Spacer(Modifier.height(4.dp))
+                Text("${stats.totalScore} / $nextAt", style = MiuixTheme.textStyles.footnote2, color = MiuixTheme.colorScheme.onSurfaceVariantSummary)
+            }
+
             SmallTitle("我的音乐")
             Card(insideMargin = AppCardPadding, modifier = Modifier.fillMaxWidth()) {
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
-                    TextButton(text = "错题本", onClick = { vm.openLists(ListTab.WRONG) }, modifier = Modifier.weight(1f))
-                    TextButton(text = "收藏夹", onClick = { vm.openLists(ListTab.FAVORITES) }, modifier = Modifier.weight(1f))
-                    TextButton(text = "历史战绩", onClick = { vm.navigate(Screen.History) }, modifier = Modifier.weight(1f))
+                    MusicEntry("错题本", R.drawable.icon_36_list_v2, Modifier.weight(1f)) { vm.openLists(ListTab.WRONG) }
+                    MusicEntry("收藏夹", R.drawable.icon_08_heart, Modifier.weight(1f)) { vm.openLists(ListTab.FAVORITES) }
+                    MusicEntry("历史战绩", R.drawable.icon_05_trophy, Modifier.weight(1f)) { vm.navigate(Screen.History) }
                 }
             }
             SmallTitle("服务器地址")
@@ -273,6 +322,30 @@ fun SettingsScreen(vm: GameViewModel) {
                 )
             }
         }
+    }
+}
+
+@Composable
+private fun ProfileStat(value: String, label: String, modifier: Modifier = Modifier) {
+    Column(modifier, horizontalAlignment = Alignment.CenterHorizontally) {
+        Text(value, style = MiuixTheme.textStyles.title4, color = MiuixTheme.colorScheme.onSurface)
+        Text(label, style = MiuixTheme.textStyles.footnote2, color = MiuixTheme.colorScheme.onSurfaceVariantSummary)
+    }
+}
+
+@Composable
+private fun MusicEntry(label: String, iconRes: Int, modifier: Modifier = Modifier, onClick: () -> Unit) {
+    Column(
+        modifier = modifier
+            .clip(RoundedCornerShape(14.dp))
+            .background(MiuixTheme.colorScheme.surfaceVariant)
+            .clickable { onClick() }
+            .padding(vertical = 10.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Image(painter = painterResource(iconRes), contentDescription = null, modifier = Modifier.size(26.dp))
+        Spacer(Modifier.height(4.dp))
+        Text(label, style = MiuixTheme.textStyles.footnote1, color = MiuixTheme.colorScheme.onSurface, maxLines = 1)
     }
 }
 

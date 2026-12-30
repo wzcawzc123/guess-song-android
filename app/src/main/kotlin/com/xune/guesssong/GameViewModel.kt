@@ -349,6 +349,9 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
     var hintInfo by mutableStateOf<HintInfo?>(null)
         private set
     var chosenIndex by mutableStateOf<Int?>(null)
+
+    /** 揭晓卡用：本题实际提交的选项（不受 QA 开关影响） */
+    var questionChosenIndex by mutableStateOf<Int?>(null)
         private set
     var outcome by mutableStateOf<AnswerOutcome?>(null)
         private set
@@ -762,6 +765,7 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
         if (answered) return
         answered = true
         chosenIndex = if (optionIndex < 0) -1 else optionIndex
+        questionChosenIndex = chosenIndex
         revealed = true
         stopCountdown()
         clipPlaying = false

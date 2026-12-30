@@ -4,7 +4,16 @@ import android.content.Context
 import android.content.Intent
 import android.media.MediaPlayer
 import androidx.annotation.RawRes
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.ContentTransform
 import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.SpringSpec
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.togetherWith
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
@@ -80,6 +89,8 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import kotlin.math.abs
+import kotlin.math.sin
 import androidx.compose.ui.window.Dialog
 import com.airbnb.lottie.compose.LottieAnimation
 import com.airbnb.lottie.compose.LottieCompositionSpec
@@ -116,6 +127,8 @@ import top.yukonga.miuix.kmp.basic.TextButton
 // screen_14_wrong_v2、screen_20_result_v4
 // ============================================================
 
+private enum class StageScene { QUIZ, CORRECT, WRONG, SUMMARY }
+
 @Composable
 fun GameScreen(vm: GameViewModel) {
     val run = vm.run
@@ -125,17 +138,37 @@ fun GameScreen(vm: GameViewModel) {
     }
     val question = run.current
     val audioState by vm.audio.state.collectAsState()
-    if (vm.showSummary) {
-        SummaryPage(vm, run)
-    } else if (vm.answered && vm.outcome != null) {
-        val outcome = vm.outcome!!
-        if (outcome.correct) {
-            CorrectPage(vm, run, outcome.question, outcome, audioState)
-        } else {
-            WrongPage(vm, run, outcome.question, outcome)
+    val outcome = vm.outcome
+    val scene = when {
+        vm.showSummary -> StageScene.SUMMARY
+        vm.answered && outcome != null -> if (outcome.correct) StageScene.CORRECT else StageScene.WRONG
+        else -> StageScene.QUIZ
+    }
+    val reduce = vm.reduceMotion || LocalReduceMotion.current
+    AnimatedContent(
+        targetState = scene,
+        transitionSpec = {
+            if (reduce) {
+                fadeIn(tween(0)) togetherWith fadeOut(tween(0))
+            } else {
+                val sp: SpringSpec<Float> = spring(dampingRatio = 0.72f, stiffness = Spring.StiffnessMediumLow)
+                val enter = when (targetState) {
+                    StageScene.CORRECT -> fadeIn(tween(240)) + scaleIn(initialScale = 0.94f, animationSpec = sp)
+                    StageScene.WRONG -> fadeIn(tween(220)) + scaleIn(initialScale = 1.05f, animationSpec = sp)
+                    StageScene.SUMMARY -> fadeIn(tween(280)) + scaleIn(initialScale = 0.92f, animationSpec = sp)
+                    StageScene.QUIZ -> fadeIn(tween(240)) + scaleIn(initialScale = 1.03f, animationSpec = sp)
+                }
+                enter togetherWith fadeOut(tween(160))
+            }
+        },
+        label = "stageScene",
+    ) { target ->
+        when (target) {
+            StageScene.QUIZ -> QuizStage(vm, run, question, audioState)
+            StageScene.CORRECT -> outcome?.let { CorrectPage(vm, run, it.question, it, audioState) }
+            StageScene.WRONG -> outcome?.let { WrongPage(vm, run, it.question, it, audioState) }
+            StageScene.SUMMARY -> SummaryPage(vm, run)
         }
-    } else {
-        QuizStage(vm, run, question, audioState)
     }
 }
 
@@ -230,29 +263,6 @@ private fun ComicTitle(
     }
 }
 
-/** 播放/暂停小图标（自绘，保证任何尺寸都清晰） */
-@Composable
-private fun PlayPauseGlyph(playing: Boolean, color: Color, modifier: Modifier = Modifier) {
-    Canvas(modifier) {
-        if (playing) {
-            val bw = size.width * 0.22f
-            val gap = size.width * 0.16f
-            val h = size.height * 0.66f
-            val y0 = (size.height - h) / 2f
-            drawRoundRect(color, Offset(size.width / 2f - gap / 2f - bw, y0), Size(bw, h), CornerRadius(bw / 2f))
-            drawRoundRect(color, Offset(size.width / 2f + gap / 2f, y0), Size(bw, h), CornerRadius(bw / 2f))
-        } else {
-            val path = Path().apply {
-                moveTo(size.width * 0.32f, size.height * 0.2f)
-                lineTo(size.width * 0.82f, size.height * 0.5f)
-                lineTo(size.width * 0.32f, size.height * 0.8f)
-                close()
-            }
-            drawPath(path, color)
-        }
-    }
-}
-
 /** 霓虹倒计时圆环：白环轨道 + 彩色进度弧 */
 @Composable
 private fun NeonRing(progress: Float, color: Color, seconds: String, textColor: Color, modifier: Modifier = Modifier) {
@@ -316,6 +326,15 @@ private fun QuizStage(
     val ringProgress = if (vm.started) (vm.countdownMs.toFloat() / Scoring.QUESTION_TIME_MS).coerceIn(0f, 1f) else 1f
     val angle = rememberVinylAngle(spinning = playing)
     val seconds = if (vm.started) ((vm.countdownMs + 999) / 1000).coerceAtLeast(0).toString() else (Scoring.QUESTION_TIME_MS / 1000).toString()
+    // 倒计时最后 10 秒滴答声
+    val ctxTick = LocalContext.current
+    val tickReduce = vm.reduceMotion || LocalReduceMotion.current
+    LaunchedEffect(seconds, vm.started, vm.answered) {
+        if (vm.started && !vm.answered && !tickReduce) {
+            val s = seconds.toIntOrNull() ?: 0
+            if (s in 1..10) StageSound.play(ctxTick, R.raw.sound_05_countdown_tick)
+        }
+    }
 
     Box(
         modifier = Modifier
@@ -508,21 +527,29 @@ private fun QuizStage(
                         contentScale = ContentScale.Fit,
                         modifier = Modifier.size(174.dp).graphicsLayer { rotationZ = angle },
                     )
-                    // 中心封面
-                    val cover = question.song.coverUrl
+                    // 中心不显示专辑封面（会漏题）：只放跳动的音符徽标
+                    val pulse = rememberInfiniteTransition(label = "centerNote")
+                    val noteScale by pulse.animateFloat(
+                        initialValue = 0.92f,
+                        targetValue = 1.08f,
+                        animationSpec = infiniteRepeatable(tween(900, easing = FastOutSlowInEasing), RepeatMode.Reverse),
+                        label = "noteScale",
+                    )
                     Box(
                         modifier = Modifier
-                            .size(90.dp)
+                            .size(86.dp)
+                            .graphicsLayer { scaleX = noteScale; scaleY = noteScale }
                             .clip(CircleShape)
-                            .background(Color(0xFF0D4750))
-                            .border(2.dp, Color.White.copy(alpha = 0.65f), CircleShape),
+                            .background(Brush.radialGradient(listOf(Color(0xFF19A0AE), Color(0xFF0C6E7E))))
+                            .border(2.dp, Color.White.copy(alpha = 0.7f), CircleShape),
                         contentAlignment = Alignment.Center,
                     ) {
-                        if (cover.isNotBlank()) {
-                            RemoteImage(url = cover, modifier = Modifier.fillMaxSize().clip(CircleShape), contentDescription = "歌曲封面")
-                        } else {
-                            Text("♪", color = Color.White.copy(alpha = 0.8f), fontSize = 28.sp)
-                        }
+                        Image(
+                            painter = painterResource(R.drawable.element_08_music_note_teal),
+                            contentDescription = null,
+                            colorFilter = ColorFilter.tint(Color.White.copy(alpha = 0.95f)),
+                            modifier = Modifier.size(40.dp),
+                        )
                     }
                 }
 
@@ -629,6 +656,12 @@ private fun StagePill(text: String, onClick: () -> Unit) {
     }
 }
 
+@Composable
+private fun rememberClickSfx(): () -> Unit {
+    val ctx = LocalContext.current
+    return remember(ctx) { { StageSound.play(ctx, R.raw.sound_01_click) } }
+}
+
 private fun itemEnabled(vm: GameViewModel, item: Item): Boolean {
     if (vm.answered || item in vm.itemsUsed) return false
     return when (item) {
@@ -641,6 +674,7 @@ private fun itemEnabled(vm: GameViewModel, item: Item): Boolean {
 @Composable
 private fun ItemRow(vm: GameViewModel) {
     val haptics = rememberStageHaptics()
+    val clickSfx = rememberClickSfx()
     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         Item.entries.forEach { item ->
             val enabled = itemEnabled(vm, item)
@@ -660,7 +694,7 @@ private fun ItemRow(vm: GameViewModel) {
                         .clip(CircleShape)
                         .background(Color(0x33FFFFFF))
                         .border(1.5.dp, if (enabled) Color(0x99FFFFFF) else Color(0x44FFFFFF), CircleShape)
-                        .then(if (enabled) Modifier.stageClickable(scaleTo = 0.92f) { haptics.select(); vm.useItem(item) } else Modifier),
+                        .then(if (enabled) Modifier.stageClickable(scaleTo = 0.92f) { clickSfx(); haptics.select(); vm.useItem(item) } else Modifier),
                     contentAlignment = Alignment.Center,
                 ) {
                     Image(painter = painterResource(iconRes), contentDescription = item.label, contentScale = ContentScale.Fit, modifier = Modifier.size(30.dp))
@@ -682,6 +716,7 @@ private fun ItemRow(vm: GameViewModel) {
 @Composable
 private fun OptionsList(vm: GameViewModel, question: Question) {
     val haptics = rememberStageHaptics()
+    val clickSfx = rememberClickSfx()
     val revealed = vm.revealed
     val answered = vm.answered
     val letter = listOf("A", "B", "C", "D", "E", "F")
@@ -733,6 +768,7 @@ private fun OptionsList(vm: GameViewModel, question: Question) {
                     .then(
                         if (clickable) {
                             Modifier.stageClickable(scaleTo = 0.975f) {
+                                clickSfx()
                                 if (index == question.correctIndex) haptics.correct() else haptics.wrong()
                                 vm.chooseOption(index)
                             }
@@ -760,7 +796,7 @@ private fun OptionsList(vm: GameViewModel, question: Question) {
                             textDecoration = if (eliminated && !answered) TextDecoration.LineThrough else null,
                         )
                     } else {
-                        Text("• • • • • •", color = contentColor.copy(alpha = 0.5f), fontSize = 16.sp, letterSpacing = 2.sp)
+                        MaskedBars(color = contentColor.copy(alpha = 0.72f), modifier = Modifier.height(22.dp))
                     }
                 }
                 when {
@@ -795,7 +831,10 @@ private fun CorrectPage(
     val favorite = state.favorites.any { it.key == song.songKey }
     val haptics = rememberStageHaptics()
     val uriHandler = LocalUriHandler.current
-    LaunchedEffect(outcome) { StageSound.play(context, R.raw.sound_02_correct) }
+    LaunchedEffect(outcome) {
+        StageSound.play(context, R.raw.sound_02_correct)
+        if (run.streak >= 2) StageSound.play(context, R.raw.sound_04_streak_up)
+    }
 
     val chorusLen = (question.chorusSeconds * 1000).toLong().coerceAtLeast(1000L)
     val chorusPos = if (vm.playMode == PlayMode.CHORUS) {
@@ -919,44 +958,16 @@ private fun CorrectPage(
                 }
                 Spacer(Modifier.height(10.dp))
 
-                // 玻璃胶囊播放条：播放键 + 进度条 + 时间
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(54.dp)
-                        .clip(RoundedCornerShape(50))
-                        .background(Color(0x2EFFFFFF))
-                        .border(1.dp, Color(0x59FFFFFF), RoundedCornerShape(50))
-                        .padding(start = 5.dp, end = 12.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    val playShape = CircleShape
-                    Box(
-                        modifier = Modifier
-                            .size(40.dp)
-                            .clip(playShape)
-                            .background(Gloss.mintButtonBrush)
-                            .stageClickable(scaleTo = 0.9f) { vm.toggleChorus() },
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        PlayPauseGlyph(playing = chorusPlaying, color = Color.White, modifier = Modifier.size(18.dp))
-                    }
-                    Spacer(Modifier.width(8.dp))
-                    LightSeekBar(
-                        progress = chorusProgress,
-                        onSeek = { vm.seekChorus(it) },
-                        enabled = vm.playMode == PlayMode.CHORUS,
-                        modifier = Modifier.weight(1f),
-                    )
-                    Spacer(Modifier.width(6.dp))
-                    Text(
-                        "${formatClock(chorusPos)} / ${formatClock(chorusRange)}",
-                        color = Color.White.copy(alpha = 0.92f),
-                        fontSize = 10.sp,
-                        fontWeight = FontWeight.SemiBold,
-                        maxLines = 1,
-                    )
-                }
+                // 玻璃胶囊播放器：播放/暂停 + 进度条 + 快退/快进 + 时间
+                ChorusPlayerBar(
+                    vm = vm,
+                    audioState = audioState,
+                    pos = chorusPos,
+                    range = chorusRange,
+                    progress = chorusProgress,
+                    playing = chorusPlaying,
+                    modifier = Modifier.fillMaxWidth(),
+                )
 
                 // 歌词
                 if (question.lyrics.isNotEmpty()) {
@@ -1066,18 +1077,18 @@ private fun SmallGlassPill(
 
 @Composable
 private fun NowLyric(lines: List<com.xune.guesssong.data.LyricLine>, currentMs: Long) {
-    val idx = lines.indexOfLast { it.ms <= currentMs }.coerceAtLeast(0)
-    val cur = lines.getOrNull(idx)?.text ?: ""
-    val next = lines.getOrNull(idx + 1)?.text
+    val idx = lines.indexOfLast { it.ms <= currentMs }
+    val cur = if (idx >= 0) lines.getOrNull(idx)?.text else null
+    val next = if (idx >= 0) lines.getOrNull(idx + 1)?.text else lines.firstOrNull()?.text
     Column(
         modifier = Modifier.fillMaxWidth().height(46.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center,
     ) {
         Text(
-            cur,
-            color = Color.White,
-            fontSize = 17.sp,
+            cur ?: "♪ 高潮回放",
+            color = if (cur != null) Color.White else Color.White.copy(alpha = 0.7f),
+            fontSize = if (cur != null) 17.sp else 14.sp,
             fontWeight = FontWeight.Black,
             textAlign = TextAlign.Center,
             maxLines = 1,
@@ -1106,6 +1117,7 @@ private fun WrongPage(
     run: Run,
     question: Question,
     outcome: AnswerOutcome,
+    audioState: AudioController.State,
 ) {
     val context = LocalContext.current
     val state by vm.gameState.collectAsState()
@@ -1115,9 +1127,18 @@ private fun WrongPage(
     val uriHandler = LocalUriHandler.current
     LaunchedEffect(outcome) { StageSound.play(context, R.raw.sound_03_wrong) }
 
+    // 高潮回放：有歌词就滚歌词，没歌词就退化成进度条播放器（播放 / 快进快退）
+    val chorusLen = (question.chorusSeconds * 1000).toLong().coerceAtLeast(1000L)
+    val chorusPos = if (vm.playMode == PlayMode.CHORUS) {
+        audioState.positionMs.coerceIn(0L, audioState.rangeLengthMs.takeIf { it > 0 } ?: chorusLen)
+    } else 0L
+    val chorusRange = if (vm.playMode == PlayMode.CHORUS && audioState.rangeLengthMs > 0) audioState.rangeLengthMs else chorusLen
+    val chorusProgress = if (vm.playMode == PlayMode.CHORUS) (chorusPos.toFloat() / chorusRange).coerceIn(0f, 1f) else 0f
+    val chorusPlaying = vm.playMode == PlayMode.CHORUS && audioState.phase == AudioController.Phase.PLAYING
+
     val chosenText = when {
         outcome.timedOut -> "超时未作答"
-        else -> question.options.getOrNull(vm.chosenIndex ?: -1) ?: "—"
+        else -> question.options.getOrNull(vm.questionChosenIndex ?: -1) ?: "—"
     }
     val correctText = question.correctAnswer
 
@@ -1151,7 +1172,30 @@ private fun WrongPage(
                     horizontalArrangement = Arrangement.Center,
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Text("✕ ", color = Color(0xFFFF859D), fontSize = 26.sp, fontWeight = FontWeight.Black)
+                    // 呼吸的粉色叉号徽标（替代 lottie_02 的不稳定渲染）
+                    val breath = rememberInfiniteTransition(label = "wrongBreath")
+                    val bs by breath.animateFloat(
+                        initialValue = 0.88f,
+                        targetValue = 1.06f,
+                        animationSpec = infiniteRepeatable(tween(1200, easing = FastOutSlowInEasing), RepeatMode.Reverse),
+                        label = "wrongBreathScale",
+                    )
+                    Box(
+                        modifier = Modifier
+                            .size(64.dp)
+                            .graphicsLayer { scaleX = bs; scaleY = bs }
+                            .clip(CircleShape)
+                            .background(Brush.radialGradient(listOf(Color(0xFFFFB1C6), Color(0xFFE5658A)))),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Canvas(Modifier.size(30.dp)) {
+                            val sw = 6.dp.toPx()
+                            val m = 3.dp.toPx()
+                            drawLine(Color.White, Offset(m, m), Offset(size.width - m, size.height - m), sw, cap = StrokeCap.Round)
+                            drawLine(Color.White, Offset(size.width - m, m), Offset(m, size.height - m), sw, cap = StrokeCap.Round)
+                        }
+                    }
+                    Spacer(Modifier.width(8.dp))
                     ComicTitle(if (outcome.timedOut) "超时了…" else "答错了…")
                 }
                 Spacer(Modifier.height(4.dp))
@@ -1256,6 +1300,25 @@ private fun WrongPage(
                     if (bd.itemPenalty > 0) {
                         Text("道具费用 -${bd.itemPenalty}", color = Color.White.copy(alpha = 0.6f), fontSize = 10.sp)
                     }
+                }
+                Spacer(Modifier.height(10.dp))
+
+                // 高潮回放播放条（歌词缺失时只显示进度条，不空着）
+                ChorusPlayerBar(
+                    vm = vm,
+                    audioState = audioState,
+                    pos = chorusPos,
+                    range = chorusRange,
+                    progress = chorusProgress,
+                    playing = chorusPlaying,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                if (question.lyrics.isNotEmpty()) {
+                    Spacer(Modifier.height(8.dp))
+                    NowLyric(
+                        lines = question.lyrics,
+                        currentMs = (question.chorusStartSec * 1000).toLong() + chorusPos,
+                    )
                 }
                 Spacer(Modifier.height(10.dp))
 
@@ -1636,6 +1699,10 @@ private fun ScoreFloatOverlay(vm: GameViewModel) {
         val progress = remember { Animatable(0f) }
         LaunchedEffect(Unit) { progress.animateTo(1f, tween(700, easing = FastOutSlowInEasing)) }
         Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+            RawLottie(
+                asset = "lottie/lottie_04_score_float_star.json",
+                modifier = Modifier.padding(start = 30.dp, bottom = 70.dp).size(130.dp),
+            )
             Text(
                 text = "+${outcome.scoreDelta}",
                 color = Gloss.Gold,
@@ -1726,6 +1793,40 @@ private fun PauseOverlay(onResume: () -> Unit, onQuit: () -> Unit) {
             ) {
                 Text("退出本局", color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.Bold)
             }
+        }
+    }
+}
+
+
+/** 未揭晓选项里的「频率跳动」占位条：一排小竖条按相位起伏 */
+@Composable
+private fun MaskedBars(color: Color, modifier: Modifier = Modifier, barCount: Int = 14) {
+    val reduce = LocalReduceMotion.current
+    val transition = rememberInfiniteTransition(label = "maskedBars")
+    val phase by transition.animateFloat(
+        initialValue = 0f,
+        targetValue = 1f,
+        animationSpec = infiniteRepeatable(tween(1100, easing = LinearEasing)),
+        label = "maskedBarsPhase",
+    )
+    Canvas(modifier.fillMaxWidth()) {
+        val n = barCount
+        val gap = size.width / n
+        val bw = (gap * 0.44f).coerceAtLeast(2.dp.toPx())
+        val minH = 3.dp.toPx()
+        for (i in 0 until n) {
+            val amp = if (reduce) 0.35f else {
+                val a = abs(sin(phase * 6.2832f * 1.3f + i * 1.17f))
+                val b = abs(sin(phase * 6.2832f * 0.75f + i * 2.3f))
+                0.18f + 0.66f * (a * 0.62f + b * 0.38f)
+            }
+            val h = maxOf(minH, size.height * amp)
+            drawRoundRect(
+                color = color,
+                topLeft = Offset(gap * i + (gap - bw) / 2f, (size.height - h) / 2f),
+                size = Size(bw, h),
+                cornerRadius = CornerRadius(bw / 2f),
+            )
         }
     }
 }
