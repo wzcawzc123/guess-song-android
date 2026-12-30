@@ -940,6 +940,21 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
+    fun togglePreviewPause() {
+        if (playMode == PlayMode.PREVIEW) audio.toggle()
+    }
+
+    fun seekPreviewTo(fraction: Float) {
+        if (playMode == PlayMode.PREVIEW) {
+            val len = audio.state.value.rangeLengthMs
+            audio.seekToOffset((fraction.coerceIn(0f, 1f) * len).toLong())
+        }
+    }
+
+    fun nudgePreview(deltaMs: Long) {
+        if (playMode == PlayMode.PREVIEW) audio.seekToOffset(audio.state.value.positionMs + deltaMs)
+    }
+
     private fun clearPreviewState() {
         previewKey = null
         previewLoadingKey = null

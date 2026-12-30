@@ -4,6 +4,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
@@ -45,6 +46,7 @@ import com.xune.guesssong.core.Achievements
 import com.xune.guesssong.data.PersistedGame
 import com.xune.guesssong.ui.design.ChevronGlyph
 import com.xune.guesssong.ui.design.Lobby
+import com.xune.guesssong.ui.design.WhiteCard
 import top.yukonga.miuix.kmp.utils.overScrollVertical
 import top.yukonga.miuix.kmp.utils.scrollEndHaptic
 import androidx.compose.foundation.Image
@@ -68,6 +70,7 @@ private fun badgeResOf(name: String): Int = when (name) {
 @Composable
 fun AchievementsScreen(vm: GameViewModel) {
     val state by vm.gameState.collectAsState()
+    val stats = state.stats
 
     BoxWithConstraints(
         modifier = Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color(0xFF35BECB), Color(0xFF1B96A9), Color(0xFF0B5B70)))),
@@ -104,7 +107,18 @@ fun AchievementsScreen(vm: GameViewModel) {
                     .padding(bottom = 16.dp),
                 verticalArrangement = Arrangement.spacedBy(10.dp),
             ) {
-                LevelBannerCard(state = state)
+                // 成就专用数据条
+                WhiteCard(modifier = Modifier.fillMaxWidth(), radius = 22, padding = PaddingValues(horizontal = 14.dp, vertical = 12.dp)) {
+                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                        LevelStat("${stats.runs}", "对局数", Modifier.weight(1f))
+                        Box(Modifier.width(1.dp).height(30.dp).background(Color(0xFFE0F2EF)))
+                        LevelStat("${stats.bestRun}", "最高单局", Modifier.weight(1f))
+                        Box(Modifier.width(1.dp).height(30.dp).background(Color(0xFFE0F2EF)))
+                        LevelStat("${stats.bestStreak}", "最高连击", Modifier.weight(1f))
+                        Box(Modifier.width(1.dp).height(30.dp).background(Color(0xFFE0F2EF)))
+                        LevelStat("${stats.totalScore}", "累计积分", Modifier.weight(1f))
+                    }
+                }
                 Achievements.ALL.forEach { a -> AchievementRow(a, state) }
             }
         }

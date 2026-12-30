@@ -23,6 +23,9 @@ import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.horizontalDrag
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -119,6 +122,7 @@ import com.xune.guesssong.ui.design.Gloss
 import com.xune.guesssong.ui.design.GlossPillButton
 import com.xune.guesssong.ui.design.LightSeekBar
 import com.xune.guesssong.ui.design.rememberStageHaptics
+import com.xune.guesssong.ui.design.swipeLeftToTrigger
 import top.yukonga.miuix.kmp.basic.InfiniteProgressIndicator
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.basic.TextButton
@@ -270,18 +274,37 @@ private fun ComicTitle(
 private fun NeonRing(progress: Float, color: Color, seconds: String, textColor: Color, modifier: Modifier = Modifier) {
     Box(modifier, contentAlignment = Alignment.Center) {
         Canvas(Modifier.fillMaxSize()) {
-            val sw = 5.dp.toPx()
+            val sw = 6.dp.toPx()
             val r = (size.minDimension - sw) / 2f
-            drawCircle(Color.White.copy(alpha = 0.28f), radius = r, center = center, style = Stroke(sw))
-            drawArc(
-                color = color,
-                startAngle = -90f,
-                sweepAngle = 360f * progress.coerceIn(0f, 1f),
-                useCenter = false,
-                topLeft = Offset(center.x - r, center.y - r),
-                size = Size(r * 2, r * 2),
-                style = Stroke(sw, cap = StrokeCap.Round),
-            )
+            // 底环：暗色轨道
+            drawCircle(Color(0x2EFFFFFF), radius = r, center = center, style = Stroke(sw))
+            val sweep = 360f * progress.coerceIn(0f, 1f)
+            if (sweep > 1f) {
+                // 白色发光外圈
+                drawArc(
+                    color = Color.White.copy(alpha = 0.30f),
+                    startAngle = -90f,
+                    sweepAngle = sweep,
+                    useCenter = false,
+                    topLeft = Offset(center.x - r, center.y - r),
+                    size = Size(r * 2, r * 2),
+                    style = Stroke(sw + 5.dp.toPx(), cap = StrokeCap.Round),
+                )
+                // 主进度弧
+                drawArc(
+                    color = color,
+                    startAngle = -90f,
+                    sweepAngle = sweep,
+                    useCenter = false,
+                    topLeft = Offset(center.x - r, center.y - r),
+                    size = Size(r * 2, r * 2),
+                    style = Stroke(sw, cap = StrokeCap.Round),
+                )
+                val endRad = Math.toRadians((-90.0 + sweep))
+                val ex = center.x + (r * Math.cos(endRad)).toFloat()
+                val ey = center.y + (r * Math.sin(endRad)).toFloat()
+                drawCircle(Color.White, radius = sw * 1.2f, center = Offset(ex, ey))
+            }
         }
         Text(seconds, color = textColor, fontSize = 26.sp, fontWeight = FontWeight.Black)
     }
@@ -373,16 +396,7 @@ private fun QuizStage(
             contentScale = ContentScale.FillBounds,
             modifier = Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(120.dp).graphicsLayer { alpha = 0.55f },
         )
-        Image(
-            painter = painterResource(R.drawable.element_09_sparkle_teal),
-            contentDescription = null,
-            modifier = Modifier.align(Alignment.TopStart).padding(start = 22.dp, top = 118.dp).size(26.dp).graphicsLayer { alpha = 0.85f },
-        )
-        Image(
-            painter = painterResource(R.drawable.element_06_star_white),
-            contentDescription = null,
-            modifier = Modifier.align(Alignment.TopEnd).padding(end = 30.dp, top = 150.dp).size(16.dp).graphicsLayer { alpha = 0.7f },
-        )
+
         Image(
             painter = painterResource(R.drawable.element_28_music_note_teal_v2),
             contentDescription = null,
@@ -450,17 +464,14 @@ private fun QuizStage(
                                 iterations = LottieConstants.IterateForever,
                             )
                         } else {
-                            Image(
-                                painter = painterResource(R.drawable.element_07_star_yellow),
-                                contentDescription = null,
-                                modifier = Modifier.size(22.dp).graphicsLayer { alpha = 0.6f },
-                            )
+                            // 未连对时用一个小圆点占位（不显示 Lottie，避免首帧残留）
+                            Box(Modifier.size(24.dp))
                         }
                         Spacer(Modifier.width(4.dp))
                         Column {
                             Text("连对", color = Color.White.copy(alpha = 0.82f), fontSize = 10.sp)
                             Text(
-                                "×${run.streak}",
+                                if (run.streak > 0) "×${run.streak}" else "0",
                                 color = if (run.streak > 0) Gloss.Gold else Color.White.copy(alpha = 0.78f),
                                 fontSize = 22.sp,
                                 fontWeight = FontWeight.Black,
@@ -773,7 +784,9 @@ private fun OptionsList(vm: GameViewModel, question: Question) {
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Box(
-                    modifier = Modifier.size(34.dp).clip(CircleShape).background(badgeBg).border(1.dp, Color(0x33FFFFFF), CircleShape),
+                    modifier = Modifier.size(34.dp).clip(CircleShape).background(
+                        Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.95f), Color.White.copy(alpha = 0.82f))),
+                    ).border(1.dp, Color(0x22FFFFFF), CircleShape),
                     contentAlignment = Alignment.Center,
                 ) {
                     Text(letter.getOrElse(index) { "?" }, color = badgeText, fontSize = 15.sp, fontWeight = FontWeight.ExtraBold)
@@ -791,7 +804,7 @@ private fun OptionsList(vm: GameViewModel, question: Question) {
                             textDecoration = if (eliminated && !answered) TextDecoration.LineThrough else null,
                         )
                     } else {
-                        MaskedBars(color = contentColor.copy(alpha = 0.72f), modifier = Modifier.height(22.dp))
+                        MaskedBars(color = Color(0xFF3CBCAC), modifier = Modifier.height(22.dp))
                     }
                 }
                 when {
@@ -801,7 +814,7 @@ private fun OptionsList(vm: GameViewModel, question: Question) {
                     isChosen -> Box(Modifier.size(26.dp).clip(CircleShape).background(Color.White.copy(alpha = 0.25f)), contentAlignment = Alignment.Center) {
                         Text("✕", color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.Black)
                     }
-                    !revealed -> Text("?", color = contentColor.copy(alpha = 0.6f), fontSize = 16.sp, fontWeight = FontWeight.Bold)
+                    else -> {}
                 }
             }
         }
@@ -841,7 +854,7 @@ private fun CorrectPage(
     val answeredCount = (run.index + 1).coerceAtLeast(1)
     val accuracy = (run.correct * 100 / answeredCount).coerceIn(0, 100)
 
-    Box(Modifier.fillMaxSize()) {
+    Box(Modifier.fillMaxSize().swipeLeftToTrigger { vm.next() }) {
         Image(
             painter = painterResource(R.drawable.bg_04_sky_city_v2),
             contentDescription = null,
@@ -857,14 +870,7 @@ private fun CorrectPage(
             modifier = Modifier
                 .fillMaxSize()
                 .windowInsetsPadding(WindowInsets.safeDrawing)
-                .padding(horizontal = 18.dp)
-                .pointerInput(Unit) {
-                    detectHorizontalDragGestures { _, dragAmount ->
-                        if (dragAmount < -30f) {
-                            vm.next()
-                        }
-                    }
-                },
+                .padding(horizontal = 18.dp),
         ) {
             Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
                 // 皇冠动画 + 高光缎带
@@ -905,25 +911,25 @@ private fun CorrectPage(
                             contentScale = ContentScale.Fit,
                             modifier = Modifier.size(210.dp).graphicsLayer { rotationZ = vinylAngle },
                         )
-                        // 白环 + 封面
+                        // 白环 + 封面（跟着黑胶一起转）
                         Box(
                             Modifier
-                                .size(160.dp)
+                                .size(120.dp)
                                 .clip(CircleShape)
                                 .background(Color.White)
-                                .border(5.dp, Color.White, CircleShape)
-                                .padding(4.dp),
+                                .border(4.dp, Color.White, CircleShape)
+                                .padding(3.dp),
                             contentAlignment = Alignment.Center,
                         ) {
                             Box(
-                                Modifier.fillMaxSize().clip(CircleShape).background(Color(0xFFBDEBE6)),
+                                Modifier.fillMaxSize().clip(CircleShape).background(Color(0xFFBDEBE6)).graphicsLayer { rotationZ = vinylAngle },
                                 contentAlignment = Alignment.Center,
                             ) {
                                 val cover = song.coverUrl
                                 if (cover.isNotBlank()) {
                                     RemoteImage(url = cover, modifier = Modifier.fillMaxSize().clip(CircleShape), contentDescription = "歌曲封面")
                                 } else {
-                                    Text("♪", color = Color(0xFF3E7C88), fontSize = 30.sp, modifier = Modifier.align(Alignment.Center))
+                                    Text("♪", color = Color(0xFF3E7C88), fontSize = 24.sp, modifier = Modifier.align(Alignment.Center))
                                 }
                             }
                         }
@@ -1155,7 +1161,7 @@ private fun WrongPage(
     }
     val correctText = question.correctAnswer
 
-    Box(Modifier.fillMaxSize()) {
+    Box(Modifier.fillMaxSize().swipeLeftToTrigger { vm.next() }) {
         Image(
             painter = painterResource(R.drawable.bg_06_night_silhouette),
             contentDescription = null,
@@ -1176,14 +1182,7 @@ private fun WrongPage(
             modifier = Modifier
                 .fillMaxSize()
                 .windowInsetsPadding(WindowInsets.safeDrawing)
-                .padding(horizontal = 18.dp)
-                .pointerInput(Unit) {
-                    detectHorizontalDragGestures { _, dragAmount ->
-                        if (dragAmount < -30f) {
-                            vm.next()
-                        }
-                    }
-                },
+                .padding(horizontal = 18.dp),
         ) {
             Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
                 Spacer(Modifier.height(6.dp))
@@ -1238,19 +1237,19 @@ private fun WrongPage(
                         )
                         Box(
                             modifier = Modifier
-                                .size(138.dp)
+                                .size(110.dp)
                                 .clip(CircleShape)
                                 .background(Color.White)
-                                .border(5.dp, Color.White, CircleShape)
-                                .padding(4.dp),
+                                .border(4.dp, Color.White, CircleShape)
+                                .padding(3.dp),
                             contentAlignment = Alignment.Center,
                         ) {
-                            Box(Modifier.fillMaxSize().clip(CircleShape).background(Color(0xFFBDEBE6))) {
+                            Box(Modifier.fillMaxSize().clip(CircleShape).background(Color(0xFFBDEBE6)).graphicsLayer { rotationZ = vinylAngle }) {
                                 val cover = song.coverUrl
                                 if (cover.isNotBlank()) {
                                     RemoteImage(url = cover, modifier = Modifier.fillMaxSize().clip(CircleShape), contentDescription = "歌曲封面")
                                 } else {
-                                    Text("♪", color = Color(0xFF3E7C88), fontSize = 30.sp, modifier = Modifier.align(Alignment.Center))
+                                    Text("♪", color = Color(0xFF3E7C88), fontSize = 24.sp, modifier = Modifier.align(Alignment.Center))
                                 }
                             }
                         }
@@ -1841,21 +1840,21 @@ private fun MaskedBars(color: Color, modifier: Modifier = Modifier, barCount: In
     val phase by transition.animateFloat(
         initialValue = 0f,
         targetValue = 1f,
-        animationSpec = infiniteRepeatable(tween(900, easing = LinearEasing)),
+        animationSpec = infiniteRepeatable(tween(1100, easing = LinearEasing)),
         label = "maskedBarsPhase",
     )
     Row(
         modifier = modifier,
-        horizontalArrangement = Arrangement.spacedBy(4.dp),
+        horizontalArrangement = Arrangement.spacedBy(5.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         repeat(3) { i ->
-            val alpha = if (reduce) 0.6f else (0.45f + 0.55f * abs(kotlin.math.sin((phase * 6.2832f + i * 1.1f))))
+            val alpha = if (reduce) 0.5f else (0.35f + 0.55f * abs(kotlin.math.sin((phase * 6.2832f + i * 1.3f))))
             Box(
                 modifier = Modifier
-                    .size(7.dp)
+                    .size(8.dp)
                     .clip(CircleShape)
-                    .background(color.copy(alpha = alpha))
+                    .background(Brush.radialGradient(listOf(color.copy(alpha = alpha), color.copy(alpha = alpha * 0.5f))))
             )
         }
     }
@@ -1871,13 +1870,10 @@ private fun ItemGlyph(item: Item, color: Color, modifier: Modifier = Modifier) {
         val stroke = 2.2.dp.toPx()
         when (item) {
             Item.FIFTY -> {
-                // 50:50：左右分叉 + 中间竖线
-                drawLine(color, Offset(w * 0.5f, h * 0.15f), Offset(w * 0.5f, h * 0.85f), stroke, cap = StrokeCap.Round)
-                drawLine(color, Offset(w * 0.5f, h * 0.5f), Offset(w * 0.15f, h * 0.25f), stroke, cap = StrokeCap.Round)
-                drawLine(color, Offset(w * 0.5f, h * 0.5f), Offset(w * 0.85f, h * 0.25f), stroke, cap = StrokeCap.Round)
-                drawCircle(color, radius = stroke, center = Offset(w * 0.5f, h * 0.15f))
-                drawCircle(color, radius = stroke, center = Offset(w * 0.15f, h * 0.25f))
-                drawCircle(color, radius = stroke, center = Offset(w * 0.85f, h * 0.25f))
+                // 50:50：圆圈 + 中间十字分割
+                drawCircle(color, radius = w * 0.36f, center = Offset(w * 0.5f, h * 0.5f), style = Stroke(stroke))
+                drawLine(color, Offset(w * 0.5f, h * 0.14f), Offset(w * 0.5f, h * 0.86f), stroke, cap = StrokeCap.Round)
+                drawLine(color, Offset(w * 0.14f, h * 0.5f), Offset(w * 0.86f, h * 0.5f), stroke, cap = StrokeCap.Round)
             }
             Item.HINT -> {
                 // 麦克风：椭圆 + 支架

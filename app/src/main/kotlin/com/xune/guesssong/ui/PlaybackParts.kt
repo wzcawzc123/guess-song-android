@@ -2,6 +2,9 @@ package com.xune.guesssong.ui
 
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.ui.graphics.Brush
+import com.xune.guesssong.ui.design.SoftSeekBar
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
@@ -143,4 +146,53 @@ fun ChorusPlayerBar(
 private fun fmtClock(ms: Long): String {
     val t = ms.coerceAtLeast(0) / 1000
     return "%02d:%02d".format(t / 60, t % 60)
+}
+
+
+/**
+ * 浅色播放器条（错题本/收藏页试听用）。
+ * 与 [ChorusPlayerBar] 共用同一套零件：PlayPauseGlyph 播放键、SoftSeekBar 进度、ChevronGlyph 快进快退，
+ * 只是配色反相（浅底深字），避免两处各画各的。
+ */
+@Composable
+fun SoftPlayerBar(
+    playing: Boolean,
+    positionMs: Long,
+    durationMs: Long,
+    onTogglePause: () -> Unit,
+    onSeek: (Float) -> Unit,
+    onNudge: (Long) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Row(
+        modifier = modifier
+            .fillMaxWidth()
+            .height(46.dp)
+            .clip(RoundedCornerShape(50))
+            .background(Color(0xFFF1FAF7))
+            .border(1.dp, Color(0xFFD8EFE8), RoundedCornerShape(50))
+            .padding(start = 5.dp, end = 10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Box(
+            modifier = Modifier
+                .size(36.dp)
+                .clip(CircleShape)
+                .background(Brush.verticalGradient(listOf(Color(0xFF6FE0CB), Color(0xFF1FBBA2))))
+                .clickable { onTogglePause() },
+            contentAlignment = Alignment.Center,
+        ) {
+            PlayPauseGlyph(playing = playing, color = Color.White, modifier = Modifier.size(17.dp))
+        }
+        Spacer(Modifier.width(8.dp))
+        SoftSeekBar(
+            progress = if (durationMs > 0) positionMs.toFloat() / durationMs else 0f,
+            onSeek = onSeek,
+            modifier = Modifier.weight(1f),
+        )
+        Spacer(Modifier.width(6.dp))
+        ChevronGlyph(color = Color(0xFF5D8983), modifier = Modifier.size(15.dp), pointLeft = true, strokeWidth = 2.4.dp)
+        Spacer(Modifier.width(2.dp))
+        ChevronGlyph(color = Color(0xFF5D8983), modifier = Modifier.size(15.dp), pointLeft = false, strokeWidth = 2.4.dp)
+    }
 }

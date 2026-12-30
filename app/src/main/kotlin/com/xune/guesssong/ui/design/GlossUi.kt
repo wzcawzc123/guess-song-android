@@ -1,6 +1,8 @@
 package com.xune.guesssong.ui.design
 
 import androidx.compose.foundation.Canvas
+import androidx.compose.ui.composed
+import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.gestures.awaitEachGesture
@@ -302,3 +304,121 @@ fun StatRowSpacer(modifier: Modifier = Modifier) {
 
 /** 供卡片内容里的小号说明文字使用 */
 val CaptionStyle = TextStyle(fontSize = 11.sp, fontWeight = FontWeight.Medium)
+
+
+/** 浅色版进度条（浅色卡片上用）：薄荷轨道 + 深青进度 + 白圆点 + 可拖动 */
+@Composable
+fun SoftSeekBar(
+    progress: Float,
+    onSeek: (Float) -> Unit,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+    trackColor: Color = Color(0xFFD8EFE8),
+    progressColor: Color = Color(0xFF139D89),
+    thumbColor: Color = Color.White,
+) {
+    val haptics = rememberStageHaptics()
+    val onSeekState = rememberUpdatedState(onSeek)
+    var widthPx by remember { mutableIntStateOf(1) }
+    val fraction = progress.coerceIn(0f, 1f)
+    Box(
+        modifier = modifier
+            .fillMaxWidth()
+            .height(22.dp)
+            .onSizeChanged { widthPx = it.width.coerceAtLeast(1) }
+            .then(
+                if (enabled) {
+                    Modifier.pointerInput(Unit) {
+                        awaitEachGesture {
+                            val down = awaitFirstDown()
+                            var lastTick = -1
+                            fun emit(x: Float) {
+                                val f = (x / widthPx).coerceIn(0f, 1f)
+                                onSeekState.value(f)
+                                val tick = (f * 12f).toInt()
+                                if (tick != lastTick) {
+                                    lastTick = tick
+                                    haptics.tick()
+                                }
+                            }
+                            emit(down.position.x)
+                            down.consume()
+                            drag(down.id) { change ->
+                                emit(change.position.x)
+                                change.consume()
+                            }
+                        }
+                    }
+                } else Modifier
+            ),
+    ) {
+        Canvas(Modifier.fillMaxWidth().height(22.dp)) {
+            val cy = size.height / 2f
+            val trackH = 4.dp.toPx()
+            val thumbR = 7.dp.toPx()
+            val left = thumbR
+            val right = size.width - thumbR
+            val span = (right - left).coerceAtLeast(1f)
+            val x = left + span * fraction
+            drawRoundRect(
+                color = trackColor,
+                topLeft = Offset(left, cy - trackH / 2f),
+                size = Size(span, trackH),
+                cornerRadius = CornerRadius(trackH / 2f),
+            )
+            if (x > left) {
+                drawLine(
+                    color = progressColor,
+                    start = Offset(left, cy),
+                    end = Offset(x, cy),
+                    strokeWidth = trackH,
+                    cap = StrokeCap.Round,
+                )
+            }
+            drawCircle(color = thumbColor, radius = thumbR, center = Offset(x, cy))
+            drawCircle(color = progressColor, radius = thumbR * 0.45f, center = Offset(x, cy))
+        }
+    }
+}
+
+
+/**
+ * 横向滑动触发回调（用于揭晓卡左滑下一题）。
+ *
+ * 为什么不用 detectHorizontalDragGestures：页面主体是 verticalScroll，
+ * 滚动会在 Main pass 抢先消费手势，横向检测根本收不到事件。
+ * 这里改成在 Initial pass 抢先判断方向：只有横向位移超过阈值才消费并触发，
+ * 纵向滑动完全不干预（滚动照常）。
+ */
+fun Modifier.swipeLeftToTrigger(
+    thresholdPx: Float = 90f,
+    onTrigger: () -> Unit,
+): Modifier = composed {
+    val current = rememberUpdatedState(onTrigger)
+    pointerInput(Unit) {
+        awaitEachGesture {
+            val down = awaitFirstDown(requireUnconsumed = false)
+            var totalX = 0f
+            var totalY = 0f
+            var horizontal = false
+            val slop = viewConfiguration.touchSlop
+            do {
+                val event = awaitPointerEvent(PointerEventPass.Initial)
+                val change = event.changes.firstOrNull { it.id == down.id } ?: break
+                val dx = change.position.x - change.previousPosition.x
+                val dy = change.position.y - change.previousPosition.y
+                totalX += dx
+                totalY += dy
+                if (!horizontal && kotlin.math.abs(totalX) > slop && kotlin.math.abs(totalX) > kotlin.math.abs(totalY)) {
+                    horizontal = true
+                }
+                if (horizontal) {
+                    change.consume()
+                }
+            } while (event.changes.any { it.pressed })
+            if (horizontal && totalX < -thresholdPx) {
+                current.value()
+            }
+        }
+    }
+}

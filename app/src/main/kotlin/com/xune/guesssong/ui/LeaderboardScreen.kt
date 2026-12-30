@@ -5,6 +5,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
@@ -43,6 +44,7 @@ import com.xune.guesssong.Screen
 import com.xune.guesssong.data.HistoryEntry
 import com.xune.guesssong.ui.design.ChevronGlyph
 import com.xune.guesssong.ui.design.Lobby
+import com.xune.guesssong.ui.design.WhiteCard
 import top.yukonga.miuix.kmp.utils.overScrollVertical
 import top.yukonga.miuix.kmp.utils.scrollEndHaptic
 import java.text.SimpleDateFormat
@@ -73,7 +75,7 @@ fun LeaderboardScreen(vm: GameViewModel) {
                     ChevronGlyph(color = Color(0xFF0E5562), modifier = Modifier.size(18.dp), pointLeft = true)
                 }
                 Text("排行榜", color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.Black, textAlign = TextAlign.Center, modifier = Modifier.weight(1f))
-                Text("最佳 ${stats.bestRun} 分", color = Color.White.copy(alpha = 0.82f), fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                Spacer(Modifier.width(60.dp))
             }
 
             Column(
@@ -86,22 +88,19 @@ fun LeaderboardScreen(vm: GameViewModel) {
                     .padding(bottom = 16.dp),
                 verticalArrangement = Arrangement.spacedBy(10.dp),
             ) {
-                LevelBannerCard(state = state)
-
-                // 汇总条
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clip(RoundedCornerShape(20.dp))
-                        .background(Color(0xF2FFFFFF))
-                        .border(1.dp, Color(0x33FFFFFF), RoundedCornerShape(20.dp))
-                        .padding(vertical = 12.dp),
-                    horizontalArrangement = Arrangement.SpaceEvenly,
-                ) {
-                    LeaderboardStat("最高单局", "${stats.bestRun}")
-                    LeaderboardStat("累计积分", "${stats.totalScore}")
-                    LeaderboardStat("完成场次", "${stats.runs}")
+                // 排行榜专用数据条
+                WhiteCard(modifier = Modifier.fillMaxWidth(), radius = 22, padding = PaddingValues(horizontal = 14.dp, vertical = 12.dp)) {
+                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                        LevelStat("${stats.bestRun}", "最高单局", Modifier.weight(1f))
+                        Box(Modifier.width(1.dp).height(30.dp).background(Color(0xFFE0F2EF)))
+                        LevelStat("${stats.totalScore}", "累计积分", Modifier.weight(1f))
+                        Box(Modifier.width(1.dp).height(30.dp).background(Color(0xFFE0F2EF)))
+                        LevelStat("${stats.runs}", "完成场次", Modifier.weight(1f))
+                        Box(Modifier.width(1.dp).height(30.dp).background(Color(0xFFE0F2EF)))
+                        LevelStat("${stats.bestStreak}", "最高连击", Modifier.weight(1f))
+                    }
                 }
+
 
                 if (top.isEmpty()) {
                     Box(

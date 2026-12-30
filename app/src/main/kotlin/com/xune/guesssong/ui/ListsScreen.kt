@@ -4,10 +4,17 @@ import androidx.compose.ui.res.painterResource
 import com.xune.guesssong.R
 import com.xune.guesssong.ui.design.ChevronGlyph
 import com.xune.guesssong.ui.design.Palette
+import com.xune.guesssong.ui.design.SoftSeekBar
 import com.xune.guesssong.ui.design.WhiteCard
 
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.ColorFilter
+import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -58,6 +65,10 @@ import top.yukonga.miuix.kmp.basic.TextButton
 import top.yukonga.miuix.kmp.icon.MiuixIcons
 import top.yukonga.miuix.kmp.icon.symbol.Back
 import top.yukonga.miuix.kmp.icon.symbol.Close1
+import top.yukonga.miuix.kmp.icon.symbol.Play
+import top.yukonga.miuix.kmp.icon.symbol.Pause
+import top.yukonga.miuix.kmp.icon.symbol.ChevronBackward
+import top.yukonga.miuix.kmp.icon.symbol.ChevronForward
 import top.yukonga.miuix.kmp.icon.symbol.Favorites
 import top.yukonga.miuix.kmp.icon.symbol.FavoritesFill
 import top.yukonga.miuix.kmp.symbol.rememberSymbolPainter
@@ -67,6 +78,7 @@ import top.yukonga.miuix.kmp.utils.scrollEndHaptic
 @Composable
 fun ListsScreen(vm: GameViewModel) {
     val state by vm.gameState.collectAsState()
+    val stats = state.stats
     val tab = vm.listTab
     val list: List<SavedSong> = if (tab == ListTab.WRONG) state.wrongBook else state.favorites
     val mixCount = remember(state.wrongBook, state.favorites) {
@@ -100,7 +112,18 @@ fun ListsScreen(vm: GameViewModel) {
                 }
             }
             item(key = "level") {
-                LevelBannerCard(state = state)
+                // 错题本专用数据条
+                WhiteCard(modifier = Modifier.fillMaxWidth(), radius = 22, padding = PaddingValues(horizontal = 14.dp, vertical = 12.dp)) {
+                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                        LevelStat("${state.wrongBook.size}", "错题数", Modifier.weight(1f))
+                        Box(Modifier.width(1.dp).height(30.dp).background(Color(0xFFE0F2EF)))
+                        LevelStat("${state.favorites.size}", "收藏数", Modifier.weight(1f))
+                        Box(Modifier.width(1.dp).height(30.dp).background(Color(0xFFE0F2EF)))
+                        LevelStat("${state.seen.size}", "已出歌曲", Modifier.weight(1f))
+                        Box(Modifier.width(1.dp).height(30.dp).background(Color(0xFFE0F2EF)))
+                        LevelStat("${stats.bestRun}", "最高单局", Modifier.weight(1f))
+                    }
+                }
             }
             item(key = "review") {
                 WhiteCard(modifier = Modifier.fillMaxWidth(), radius = 22, padding = PaddingValues(horizontal = 14.dp, vertical = 12.dp)) {
@@ -115,6 +138,30 @@ fun ListsScreen(vm: GameViewModel) {
                     Text(
                         "复习局与普通局玩法一致，但 HUD 会标注「复习局 · 不计分」：不计分、不写战绩；答对错题会把它移出错题本。",
                         color = Color(0xFF4A7A74), fontSize = 12.sp, lineHeight = 17.sp,
+                    )
+                }
+            }
+            item(key = "reset") {
+                // 出歌记录重置入口
+                Row(
+                    modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(Color(0xE6FFFFFF)).border(1.dp, Color(0x33FFFFFF), RoundedCornerShape(16.dp)).padding(horizontal = 14.dp, vertical = 10.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Column(Modifier.weight(1f)) {
+                        Text("已出歌曲 ${state.seen.size} 首", color = Color(0xFF11433F), fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                        Text("出过的歌不会重复 · 重置后重新开始", color = Color(0xFF6E9A94), fontSize = 11.sp)
+                    }
+                    Text(
+                        "重置",
+                        color = Color(0xFFD95270),
+                        fontSize = 13.sp,
+                        fontWeight = FontWeight.Bold,
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(50))
+                            .background(Color(0xFFFFE0E6))
+                            .border(1.dp, Color(0xFFD95270), RoundedCornerShape(50))
+                            .clickable { vm.resetSeen() }
+                            .padding(horizontal = 14.dp, vertical = 8.dp),
                     )
                 }
             }
@@ -138,15 +185,23 @@ fun ListsScreen(vm: GameViewModel) {
             } else {
                 items(list, key = { it.key }) { saved ->
                     val song = saved.song
+                    val audioState = vm.audio.state.collectAsState().value
+                    val isThis = vm.previewKey == song.songKey
                     SongRow(
                         song = song,
-                        playing = vm.previewKey == song.songKey,
+                        playing = isThis,
                         loading = vm.previewLoadingKey == song.songKey,
                         favorite = state.favorites.any { it.key == song.songKey },
                         tagText = if (tab == ListTab.WRONG) "错题 ×${saved.missCount}" else "收藏",
                         tagColor = if (tab == ListTab.WRONG) Color(0xFFD9962A) else Color(0xFF139D89),
                         tagBg = if (tab == ListTab.WRONG) Color(0x33F5B93F) else Color(0x331FC5AA),
+                        previewPositionMs = if (isThis) audioState.positionMs else 0L,
+                        previewDurationMs = if (isThis) audioState.rangeLengthMs else 0L,
+                        previewPaused = if (isThis) audioState.phase != com.xune.guesssong.audio.AudioController.Phase.PLAYING else true,
                         onPreview = { vm.togglePreview(song, null) },
+                        onTogglePause = { vm.togglePreviewPause() },
+                        onSeek = { f -> vm.seekPreviewTo(f) },
+                        onNudge = { d -> vm.nudgePreview(d) },
                         onFavorite = { vm.toggleFavorite(song) },
                         onOpen = song.externalUrl.takeIf { it.isNotBlank() }?.let { url -> { runCatching { uriHandler.openUri(url) } } },
                         onRemove = { vm.removeFromList(tab, saved.key) },
@@ -233,18 +288,28 @@ fun SongRow(
     tagColor: Color = Color(0xFF139D89),
     tagBg: Color = Color(0x261FC5AA),
     verdict: Boolean? = null,
+    previewPositionMs: Long = 0L,
+    previewDurationMs: Long = 0L,
+    previewPaused: Boolean = true,
     onPreview: () -> Unit,
+    onTogglePause: (() -> Unit)? = null,
+    onSeek: ((Float) -> Unit)? = null,
+    onNudge: ((Long) -> Unit)? = null,
     onFavorite: () -> Unit,
     onOpen: (() -> Unit)? = null,
     onRemove: (() -> Unit)? = null,
 ) {
     val shape = RoundedCornerShape(20.dp)
-    Row(
+    Column(
         modifier = Modifier
             .fillMaxWidth()
             .clip(shape)
             .background(Brush.verticalGradient(listOf(Color(0xFFFFFFFF), Color(0xFFF6FDFB))), shape)
-            .border(1.dp, Color(0xFFD8EFE8), shape)
+            .border(1.dp, Color(0xFFD8EFE8), shape),
+    ) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
             .padding(start = 10.dp, end = 4.dp, top = 10.dp, bottom = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -313,5 +378,18 @@ fun SongRow(
                 }
             }
         }
+    }
+    if (playing) {
+        // 试听播放器：复用 SoftPlayerBar（与揭晓卡同一套零件）
+        SoftPlayerBar(
+            playing = !previewPaused,
+            positionMs = previewPositionMs,
+            durationMs = previewDurationMs,
+            onTogglePause = { onTogglePause?.invoke() },
+            onSeek = { f -> onSeek?.invoke(f) },
+            onNudge = { d -> onNudge?.invoke(d) },
+            modifier = Modifier.padding(start = 12.dp, end = 12.dp, bottom = 10.dp),
+        )
+    }
     }
 }

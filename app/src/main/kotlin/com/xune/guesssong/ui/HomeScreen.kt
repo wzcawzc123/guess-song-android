@@ -1023,47 +1023,23 @@ private fun PrepOptionCards(phase: Float) {
 /** 顶部等级横幅卡（成就/排行榜/错题本共用，统一视觉） */
 @Composable
 fun LevelBannerCard(state: com.xune.guesssong.data.PersistedGame, modifier: Modifier = Modifier) {
+    // 保留原签名兼容调用方，但内容改为「最近战绩」风格（分类无关的紧凑数据条）
     val stats = state.stats
-    val levelName = com.xune.guesssong.core.Scoring.levelOf(stats.totalScore)
-    val levelNum = com.xune.guesssong.core.Scoring.levelNumber(stats.totalScore)
-    val nextAt = com.xune.guesssong.core.Scoring.nextLevelAt(stats.totalScore)
-    val progress = com.xune.guesssong.core.Scoring.levelProgress(stats.totalScore)
-    WhiteCard(modifier = modifier.fillMaxWidth(), radius = 24, padding = PaddingValues(horizontal = 14.dp, vertical = 14.dp)) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Image(
-                painter = painterResource(R.drawable.character_07_chibi_sitting_transparent),
-                contentDescription = null,
-                modifier = Modifier.size(56.dp).clip(CircleShape).background(Color(0xFFE8F7F3)),
-            )
-            Spacer(Modifier.width(12.dp))
-            Column(Modifier.weight(1f)) {
-                Row(verticalAlignment = Alignment.Bottom) {
-                    Text(levelName, color = Color(0xFF11433F), fontSize = 20.sp, fontWeight = FontWeight.Black)
-                    Spacer(Modifier.width(6.dp))
-                    Text("Lv.$levelNum", color = Color(0xFF129381), fontSize = 13.sp, fontWeight = FontWeight.ExtraBold, modifier = Modifier.padding(bottom = 2.dp))
-                }
-                Spacer(Modifier.height(2.dp))
-                Text("听歌猜歌名玩家", color = Color(0xFF6E9A94), fontSize = 11.sp)
-            }
-        }
-        Spacer(Modifier.height(10.dp))
-        Row(Modifier.fillMaxWidth()) {
-            LevelStat("${stats.totalScore}", "累计积分", Modifier.weight(1f))
-            LevelStat("${stats.runs}", "对局数", Modifier.weight(1f))
+    WhiteCard(modifier = modifier.fillMaxWidth(), radius = 22, padding = PaddingValues(horizontal = 14.dp, vertical = 12.dp)) {
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             LevelStat("${stats.bestRun}", "最高单局", Modifier.weight(1f))
+            Box(Modifier.width(1.dp).height(30.dp).background(Color(0xFFE0F2EF)))
+            LevelStat("${stats.totalScore}", "累计积分", Modifier.weight(1f))
+            Box(Modifier.width(1.dp).height(30.dp).background(Color(0xFFE0F2EF)))
+            LevelStat("${stats.runs}", "对局数", Modifier.weight(1f))
+            Box(Modifier.width(1.dp).height(30.dp).background(Color(0xFFE0F2EF)))
             LevelStat("${stats.bestStreak}", "最高连击", Modifier.weight(1f))
         }
-        Spacer(Modifier.height(10.dp))
-        Box(Modifier.fillMaxWidth().height(7.dp).clip(RoundedCornerShape(50)).background(Color(0xFFDFF2EF))) {
-            Box(Modifier.fillMaxWidth(progress.coerceIn(0f, 1f)).height(7.dp).clip(RoundedCornerShape(50)).background(Brush.horizontalGradient(listOf(Color(0xFF7DEFDA), Color(0xFF1BAE96)))))
-        }
-        Spacer(Modifier.height(4.dp))
-        Text("${stats.totalScore} / $nextAt", color = Color(0xFF6E9A94), fontSize = 10.sp)
     }
 }
 
 @Composable
-private fun LevelStat(value: String, label: String, modifier: Modifier = Modifier) {
+fun LevelStat(value: String, label: String, modifier: Modifier = Modifier) {
     Column(modifier, horizontalAlignment = Alignment.CenterHorizontally) {
         Text(value, color = Color(0xFF11433F), fontSize = 18.sp, fontWeight = FontWeight.Black)
         Text(label, color = Color(0xFF6E9A94), fontSize = 10.sp)
