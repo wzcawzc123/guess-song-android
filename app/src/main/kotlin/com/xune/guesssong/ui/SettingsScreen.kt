@@ -177,7 +177,7 @@ fun SettingsScreen(vm: GameViewModel) {
                     MusicEntry("错题本", R.drawable.icon_36_list_v2, Modifier.weight(1f)) { vm.openLists(ListTab.WRONG) }
                     MusicEntry("收藏夹", R.drawable.icon_08_heart, Modifier.weight(1f)) { vm.openLists(ListTab.FAVORITES) }
                     MusicEntry("历史战绩", R.drawable.icon_05_trophy, Modifier.weight(1f)) { vm.navigate(Screen.History) }
-                    MusicEntry("设置", R.drawable.icon_04_settings, Modifier.weight(1f)) { vm.navigate(Screen.Settings) }
+                    MusicEntry("设置", R.drawable.icon_04_settings, Modifier.weight(1f)) { vm.navigate(Screen.ServerSettings) }
                 }
 
                 // 关于

@@ -22,6 +22,7 @@ import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -74,6 +75,7 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
@@ -855,7 +857,14 @@ private fun CorrectPage(
             modifier = Modifier
                 .fillMaxSize()
                 .windowInsetsPadding(WindowInsets.safeDrawing)
-                .padding(horizontal = 18.dp),
+                .padding(horizontal = 18.dp)
+                .pointerInput(Unit) {
+                    detectHorizontalDragGestures { _, dragAmount ->
+                        if (dragAmount < -30f) {
+                            vm.next()
+                        }
+                    }
+                },
         ) {
             Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
                 // 皇冠动画 + 高光缎带
@@ -874,21 +883,36 @@ private fun CorrectPage(
                 }
                 Spacer(Modifier.height(4.dp))
 
-                // 圆形封面 + 白环 + 光晕
+                // 圆形封面 + 旋转黑胶外框 + 光晕
                 Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
-                    Box(Modifier.size(184.dp), contentAlignment = Alignment.Center) {
+                    Box(Modifier.size(210.dp), contentAlignment = Alignment.Center) {
                         Box(
-                            Modifier.size(192.dp).clip(CircleShape).background(
+                            Modifier.size(218.dp).clip(CircleShape).background(
                                 Brush.radialGradient(listOf(Color(0x665FF2E6), Color(0x1F5FF2E6), Color.Transparent)),
                             ),
                         )
+                        // 旋转黑胶外框
+                        val vinylSpin = rememberInfiniteTransition(label = "vinylSpin")
+                        val vinylAngle by vinylSpin.animateFloat(
+                            initialValue = 0f,
+                            targetValue = 360f,
+                            animationSpec = infiniteRepeatable(tween(8000, easing = LinearEasing)),
+                            label = "vinylAngle",
+                        )
+                        Image(
+                            painter = painterResource(R.drawable.element_05_vinyl_record_big),
+                            contentDescription = null,
+                            contentScale = ContentScale.Fit,
+                            modifier = Modifier.size(210.dp).graphicsLayer { rotationZ = vinylAngle },
+                        )
+                        // 白环 + 封面
                         Box(
                             Modifier
-                                .size(176.dp)
+                                .size(160.dp)
                                 .clip(CircleShape)
                                 .background(Color.White)
-                                .border(6.dp, Color.White, CircleShape)
-                                .padding(5.dp),
+                                .border(5.dp, Color.White, CircleShape)
+                                .padding(4.dp),
                             contentAlignment = Alignment.Center,
                         ) {
                             Box(
@@ -899,11 +923,7 @@ private fun CorrectPage(
                                 if (cover.isNotBlank()) {
                                     RemoteImage(url = cover, modifier = Modifier.fillMaxSize().clip(CircleShape), contentDescription = "歌曲封面")
                                 } else {
-                                    Image(
-                                        painter = painterResource(R.drawable.element_05_vinyl_record_big),
-                                        contentDescription = null,
-                                        modifier = Modifier.fillMaxSize(),
-                                    )
+                                    Text("♪", color = Color(0xFF3E7C88), fontSize = 30.sp, modifier = Modifier.align(Alignment.Center))
                                 }
                             }
                         }
@@ -1156,7 +1176,14 @@ private fun WrongPage(
             modifier = Modifier
                 .fillMaxSize()
                 .windowInsetsPadding(WindowInsets.safeDrawing)
-                .padding(horizontal = 18.dp),
+                .padding(horizontal = 18.dp)
+                .pointerInput(Unit) {
+                    detectHorizontalDragGestures { _, dragAmount ->
+                        if (dragAmount < -30f) {
+                            vm.next()
+                        }
+                    }
+                },
         ) {
             Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
                 Spacer(Modifier.height(6.dp))
@@ -1193,23 +1220,38 @@ private fun WrongPage(
                 }
                 Spacer(Modifier.height(4.dp))
 
-                // 白环圆形封面
+                // 旋转黑胶外框 + 白环封面
                 Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
-                    Box(
-                        modifier = Modifier
-                            .size(146.dp)
-                            .clip(CircleShape)
-                            .background(Color.White)
-                            .border(5.dp, Color.White, CircleShape)
-                            .padding(4.dp),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        Box(Modifier.fillMaxSize().clip(CircleShape).background(Color(0xFFBDEBE6))) {
-                            val cover = song.coverUrl
-                            if (cover.isNotBlank()) {
-                                RemoteImage(url = cover, modifier = Modifier.fillMaxSize().clip(CircleShape), contentDescription = "歌曲封面")
-                            } else {
-                                Text("♪", color = Color(0xFF3E7C88), fontSize = 30.sp, modifier = Modifier.align(Alignment.Center))
+                    Box(Modifier.size(186.dp), contentAlignment = Alignment.Center) {
+                        val vinylSpin = rememberInfiniteTransition(label = "vinylSpinW")
+                        val vinylAngle by vinylSpin.animateFloat(
+                            initialValue = 0f,
+                            targetValue = 360f,
+                            animationSpec = infiniteRepeatable(tween(8000, easing = LinearEasing)),
+                            label = "vinylAngleW",
+                        )
+                        Image(
+                            painter = painterResource(R.drawable.element_05_vinyl_record_big),
+                            contentDescription = null,
+                            contentScale = ContentScale.Fit,
+                            modifier = Modifier.size(186.dp).graphicsLayer { rotationZ = vinylAngle },
+                        )
+                        Box(
+                            modifier = Modifier
+                                .size(138.dp)
+                                .clip(CircleShape)
+                                .background(Color.White)
+                                .border(5.dp, Color.White, CircleShape)
+                                .padding(4.dp),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Box(Modifier.fillMaxSize().clip(CircleShape).background(Color(0xFFBDEBE6))) {
+                                val cover = song.coverUrl
+                                if (cover.isNotBlank()) {
+                                    RemoteImage(url = cover, modifier = Modifier.fillMaxSize().clip(CircleShape), contentDescription = "歌曲封面")
+                                } else {
+                                    Text("♪", color = Color(0xFF3E7C88), fontSize = 30.sp, modifier = Modifier.align(Alignment.Center))
+                                }
                             }
                         }
                     }
