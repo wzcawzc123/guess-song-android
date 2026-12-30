@@ -55,7 +55,7 @@ fun LeaderboardScreen(vm: GameViewModel) {
     val stats = state.stats
 
     BoxWithConstraints(
-        modifier = Modifier.fillMaxSize().background(Brush.verticalGradient(Lobby.Background)),
+        modifier = Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color(0xFF35BECB), Color(0xFF1B96A9), Color(0xFF0B5B70)))),
     ) {
         val side = if (maxWidth < 600.dp) 16.dp else 28.dp
         Column(modifier = Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing)) {
@@ -65,7 +65,7 @@ fun LeaderboardScreen(vm: GameViewModel) {
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Box(
-                    modifier = Modifier.size(40.dp).clip(RoundedCornerShape(14.dp)).clickable { vm.navigate(Screen.Home) },
+                    modifier = Modifier.size(40.dp).clip(androidx.compose.foundation.shape.CircleShape).background(Color(0xE6FFFFFF)).border(1.dp, Color.White, androidx.compose.foundation.shape.CircleShape).clickable { vm.navigate(Screen.Home) },
                     contentAlignment = Alignment.Center,
                 ) {
                     Image(
@@ -75,8 +75,8 @@ fun LeaderboardScreen(vm: GameViewModel) {
                     )
                 }
                 Spacer(Modifier.width(6.dp))
-                Text("排行榜", color = Lobby.Ink, fontSize = 18.sp, fontWeight = FontWeight.Black, modifier = Modifier.weight(1f))
-                Text("最佳 ${stats.bestRun} 分", color = Lobby.Muted, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                Text("排行榜", color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.Black, modifier = Modifier.weight(1f))
+                Text("最佳 ${stats.bestRun} 分", color = Color.White.copy(alpha = 0.78f), fontSize = 12.sp, fontWeight = FontWeight.Bold)
             }
 
             Column(
@@ -94,8 +94,8 @@ fun LeaderboardScreen(vm: GameViewModel) {
                     modifier = Modifier
                         .fillMaxWidth()
                         .clip(RoundedCornerShape(20.dp))
-                        .background(Color.White)
-                        .border(1.dp, Lobby.Stroke, RoundedCornerShape(20.dp))
+                        .background(Color(0xF2FFFFFF))
+                        .border(1.dp, Color(0x33FFFFFF), RoundedCornerShape(20.dp))
                         .padding(vertical = 12.dp),
                     horizontalArrangement = Arrangement.SpaceEvenly,
                 ) {
@@ -116,7 +116,7 @@ fun LeaderboardScreen(vm: GameViewModel) {
                                 modifier = Modifier.size(96.dp),
                             )
                             Spacer(Modifier.height(8.dp))
-                            Text("还没有战绩，先去玩一局吧", color = Lobby.Muted, fontSize = 12.sp)
+                            Text("还没有战绩，先去玩一局吧", color = Color.White.copy(alpha = 0.78f), fontSize = 12.sp)
                         }
                     }
                 } else {
@@ -130,8 +130,8 @@ fun LeaderboardScreen(vm: GameViewModel) {
 @Composable
 private fun LeaderboardStat(label: String, value: String) {
     Column(horizontalAlignment = Alignment.CenterHorizontally) {
-        Text(value, color = Lobby.Ink, fontSize = 18.sp, fontWeight = FontWeight.Black)
-        Text(label, color = Lobby.Muted, fontSize = 10.sp)
+        Text(value, color = Color(0xFF11433F), fontSize = 18.sp, fontWeight = FontWeight.Black)
+        Text(label, color = Color(0xFF6E9A94), fontSize = 10.sp)
     }
 }
 
@@ -141,8 +141,8 @@ private fun LeaderboardRow(rank: Int, entry: HistoryEntry) {
         modifier = Modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(18.dp))
-            .background(Color.White)
-            .border(1.dp, if (rank <= 3) Lobby.Mint.copy(alpha = 0.35f) else Lobby.Stroke, RoundedCornerShape(18.dp))
+            .background(Color(0xF2FFFFFF))
+            .border(1.dp, if (rank <= 3) Color(0xFF2AC6AB) else Color(0x33FFFFFF), RoundedCornerShape(18.dp))
             .padding(horizontal = 14.dp, vertical = 11.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -151,15 +151,15 @@ private fun LeaderboardRow(rank: Int, entry: HistoryEntry) {
             1 -> Image(painter = painterResource(R.drawable.badge_03_medal_gold), contentDescription = "第1名", modifier = Modifier.size(30.dp))
             2 -> Image(painter = painterResource(R.drawable.badge_22_medal_silver_v2), contentDescription = "第2名", modifier = Modifier.size(30.dp))
             3 -> Image(painter = painterResource(R.drawable.badge_23_medal_bronze_v2), contentDescription = "第3名", modifier = Modifier.size(30.dp))
-            else -> Text("$rank", color = Lobby.Muted, fontSize = 13.sp, fontWeight = FontWeight.Bold, modifier = Modifier.width(30.dp))
+            else -> Text("$rank", color = Color(0xFF11433F), fontSize = 15.sp, fontWeight = FontWeight.Black, modifier = Modifier.width(30.dp))
         }
         Spacer(Modifier.width(10.dp))
         Column(Modifier.weight(1f)) {
-            Text("${entry.label} · ${entry.difficulty}", color = Lobby.Ink, fontSize = 13.sp, fontWeight = FontWeight.Bold, maxLines = 1)
-            Text("${fmtLeaderTime(entry.at)} · 答对 ${entry.correct}/${entry.total}", color = Lobby.Muted, fontSize = 10.sp)
+            Text("${entry.label} · ${entry.difficulty}", color = Color(0xFF11433F), fontSize = 13.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+            Text("${fmtLeaderTime(entry.at)} · 答对 ${entry.correct}/${entry.total}", color = Color(0xFF6E9A94), fontSize = 10.sp)
         }
-        Text("${entry.score}", color = Lobby.Mint, fontSize = 17.sp, fontWeight = FontWeight.Black)
-        Text(" 分", color = Lobby.Muted, fontSize = 10.sp)
+        Text("${entry.score}", color = Color(0xFF129381), fontSize = 17.sp, fontWeight = FontWeight.Black)
+        Text(" 分", color = Color(0xFF6E9A94), fontSize = 10.sp)
     }
 }
 

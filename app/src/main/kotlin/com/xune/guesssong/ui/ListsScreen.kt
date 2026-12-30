@@ -73,7 +73,7 @@ fun ListsScreen(vm: GameViewModel) {
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(Brush.verticalGradient(0f to Color(0xFFE7FBF4), 0.5f to Color(0xFFF5FDFB), 1f to Color(0xFFE3F6EF))),
+            .background(Brush.verticalGradient(listOf(Color(0xFF35BECB), Color(0xFF1B96A9), Color(0xFF0B5B70)))),
     ) {
         LazyColumn(
             modifier = Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing).scrollEndHaptic(),
@@ -83,11 +83,11 @@ fun ListsScreen(vm: GameViewModel) {
             item(key = "header") {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     IconButton(onClick = { vm.navigate(Screen.Home) }) {
-                        Icon(painter = painterResource(R.drawable.icon_11_back), contentDescription = "返回首页", tint = Color(0xFF11433F))
+                        Icon(painter = painterResource(R.drawable.icon_11_back), contentDescription = "返回首页", tint = Color.White)
                     }
                     Column(modifier = Modifier.weight(1f).padding(start = 4.dp)) {
-                        Text("错题本 · 收藏", color = Color(0xFF11433F), fontSize = 26.sp, fontWeight = FontWeight.Black)
-                        Text("错题 ${state.wrongBook.size} 首 · 收藏 ${state.favorites.size} 首", color = Color(0xFF5D8983), fontSize = 12.sp)
+                        Text("错题本 · 收藏", color = Color.White, fontSize = 24.sp, fontWeight = FontWeight.Black)
+                        Text("错题 ${state.wrongBook.size} 首 · 收藏 ${state.favorites.size} 首", color = Color.White.copy(alpha = 0.78f), fontSize = 12.sp)
                     }
                 }
             }
@@ -103,7 +103,7 @@ fun ListsScreen(vm: GameViewModel) {
                     Spacer(Modifier.height(8.dp))
                     Text(
                         "复习局与普通局玩法一致，但 HUD 会标注「复习局 · 不计分」：不计分、不写战绩；答对错题会把它移出错题本。",
-                        color = Color(0xFF5D8983), fontSize = 12.sp, lineHeight = 17.sp,
+                        color = Color.White.copy(alpha = 0.78f), fontSize = 12.sp, lineHeight = 17.sp,
                     )
                 }
             }
@@ -254,7 +254,7 @@ fun SongRow(
             Text(song.title, color = Color(0xFF11433F), fontSize = 15.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
             Text(
                 listOfNotNull(song.artist, song.album.takeIf { it.isNotBlank() }).joinToString(" · "),
-                color = Color(0xFF5D8983), fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                color = Color.White.copy(alpha = 0.78f), fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis,
             )
             Spacer(Modifier.height(5.dp))
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {

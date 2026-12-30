@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
@@ -67,7 +68,7 @@ fun AchievementsScreen(vm: GameViewModel) {
     val state by vm.gameState.collectAsState()
 
     BoxWithConstraints(
-        modifier = Modifier.fillMaxSize().background(Brush.verticalGradient(Lobby.Background)),
+        modifier = Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color(0xFF35BECB), Color(0xFF1B96A9), Color(0xFF0B5B70)))),
     ) {
         val side = if (maxWidth < 600.dp) 16.dp else 28.dp
         Column(modifier = Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing)) {
@@ -77,20 +78,20 @@ fun AchievementsScreen(vm: GameViewModel) {
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Box(
-                    modifier = Modifier.size(40.dp).clip(RoundedCornerShape(14.dp)).clickable { vm.navigate(Screen.Home) },
+                    modifier = Modifier.size(40.dp).clip(CircleShape).background(Color(0xE6FFFFFF)).border(1.dp, Color.White, CircleShape).clickable { vm.navigate(Screen.Home) },
                     contentAlignment = Alignment.Center,
                 ) {
                     Image(
                         painter = painterResource(R.drawable.icon_11_back),
                         contentDescription = "返回",
-                        modifier = Modifier.size(22.dp),
+                        modifier = Modifier.size(20.dp),
                     )
                 }
                 Spacer(Modifier.width(6.dp))
-                Text("成就", color = Lobby.Ink, fontSize = 18.sp, fontWeight = FontWeight.Black, modifier = Modifier.weight(1f))
+                Text("成就", color = Color.White, fontSize = 21.sp, fontWeight = FontWeight.Black, modifier = Modifier.weight(1f))
                 Text(
                     "已解锁 ${Achievements.unlockedCount(state)} / ${Achievements.ALL.size}",
-                    color = Lobby.Muted,
+                    color = Color(0xFF5D8983),
                     fontSize = 12.sp,
                     fontWeight = FontWeight.Bold,
                 )
@@ -120,8 +121,8 @@ private fun AchievementRow(a: Achievement, state: PersistedGame) {
         modifier = Modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(20.dp))
-            .background(Color.White)
-            .border(1.dp, if (unlocked) Lobby.Mint.copy(alpha = 0.45f) else Lobby.Stroke, RoundedCornerShape(20.dp))
+            .background(Color(0xF2FFFFFF))
+            .border(1.dp, if (unlocked) Color(0xFF2AC6AB) else Color(0x33FFFFFF), RoundedCornerShape(20.dp))
             .padding(horizontal = 14.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -133,22 +134,22 @@ private fun AchievementRow(a: Achievement, state: PersistedGame) {
         Spacer(Modifier.width(12.dp))
         Column(Modifier.weight(1f)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(a.title, color = if (unlocked) Lobby.Ink else Lobby.Faint, fontSize = 14.sp, fontWeight = FontWeight.ExtraBold)
+                Text(a.title, color = if (unlocked) Color(0xFF11433F) else Color(0xFF86A9A4), fontSize = 14.sp, fontWeight = FontWeight.ExtraBold)
                 if (unlocked) {
                     Spacer(Modifier.width(6.dp))
                     Text(
                         "已解锁",
-                        color = Lobby.Mint,
+                        color = Color(0xFF129381),
                         fontSize = 10.sp,
                         fontWeight = FontWeight.Bold,
                         modifier = Modifier
                             .clip(RoundedCornerShape(50))
-                            .background(Lobby.Mint.copy(alpha = 0.12f))
+                            .background(Color(0x221FC5AA))
                             .padding(horizontal = 6.dp, vertical = 2.dp),
                     )
                 }
             }
-            Text(a.desc, color = Lobby.Muted, fontSize = 11.sp)
+            Text(a.desc, color = Color(0xFF5D8983), fontSize = 11.sp)
             Spacer(Modifier.height(6.dp))
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Box(
@@ -156,18 +157,18 @@ private fun AchievementRow(a: Achievement, state: PersistedGame) {
                         .weight(1f)
                         .height(6.dp)
                         .clip(RoundedCornerShape(50))
-                        .background(Lobby.Stroke),
+                        .background(Color(0xFFE0F2EF)),
                 ) {
                     Box(
                         modifier = Modifier
                             .fillMaxWidth((cur.toFloat() / a.goal).coerceIn(0f, 1f))
                             .height(6.dp)
                             .clip(RoundedCornerShape(50))
-                            .background(if (unlocked) Lobby.Mint else Lobby.Mint.copy(alpha = 0.55f)),
+                            .background(if (unlocked) Color(0xFF1FC5AA) else Color(0x881FC5AA)),
                     )
                 }
                 Spacer(Modifier.width(8.dp))
-                Text("$cur / ${a.goal}", color = Lobby.Muted, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                Text("$cur / ${a.goal}", color = Color(0xFF5D8983), fontSize = 10.sp, fontWeight = FontWeight.Bold)
             }
         }
     }
