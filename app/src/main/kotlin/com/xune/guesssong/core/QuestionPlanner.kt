@@ -97,13 +97,19 @@ object QuestionPlanner {
         return base.filterValues { it > 0 }
     }
 
-    /** 全曲库混搭的默认权重（按分类 key，未知分类按 1 计） */
+    /**
+     * 全曲库混搭的默认权重（按分类 key，未知分类按 1 计）。
+     * 权重 0 表示不参与混搭——年代/风格类分类单独玩更合适，混进混搭局反而削弱「华语+粤语」的主线。
+     */
     val MIX_WEIGHTS: Map<String, Int> = mapOf(
-        "cantonese" to 3,
-        "mandopop" to 4,
-        "westpop" to 2,
-        "jpop" to 1,
-        "kpop" to 1,
+        "huayu-classic" to 4,
+        "yueyu-classic" to 3,
+        "huayu-00s" to 2,
+        "huayu-90s" to 2,
+        "westpop-classic" to 1,
+        "jpop-classic" to 1,
+        "kpop-classic" to 1,
+        // 摇滚/民谣/影视/怀旧/热歌：留给单独分类，不进混搭
     )
 
     fun mixWeights(categoryKeys: List<String>): List<Pair<String, Int>> =

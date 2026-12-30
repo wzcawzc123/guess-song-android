@@ -90,14 +90,18 @@ class QuestionPlannerTest {
 
     @Test
     fun allocateSplitsTenQuestionsByMixWeights() {
-        val keys = listOf("cantonese", "mandopop", "westpop", "jpop", "kpop")
+        val keys = listOf("huayu-classic", "yueyu-classic", "huayu-00s", "huayu-90s", "westpop-classic", "jpop-classic", "kpop-classic")
         val result = QuestionPlanner.allocate(QuestionPlanner.mixWeights(keys), 10)
-        assertEquals(listOf("cantonese", "mandopop", "westpop", "jpop", "kpop"), result.keys.toList())
-        assertEquals(3, result["cantonese"])
-        assertEquals(3, result["mandopop"])
-        assertEquals(2, result["westpop"])
-        assertEquals(1, result["jpop"])
-        assertEquals(1, result["kpop"])
+        // 权重 4/3/2/2/1/1/1（和=14），10 个名额按最大余数法分：
+        // 理论份额 2.86/2.14/1.43/1.43/0.71x3 → 取整 2/2/1/1/0/0/0 = 6，余 4 个按小数部分补
+        // → 3/2/1/1/1/1/1（和=10）
+        assertEquals(3, result["huayu-classic"])
+        assertEquals(2, result["yueyu-classic"])
+        assertEquals(1, result["huayu-00s"])
+        assertEquals(1, result["huayu-90s"])
+        assertEquals(1, result["westpop-classic"])
+        assertEquals(1, result["jpop-classic"])
+        assertEquals(1, result["kpop-classic"])
         assertEquals(10, result.values.sum())
     }
 

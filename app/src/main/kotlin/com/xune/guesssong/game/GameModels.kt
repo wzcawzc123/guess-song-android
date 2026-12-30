@@ -117,21 +117,35 @@ object Categories {
 
     /** 网关不可达时的兜底分类展示（与 guess-song-gateway 内置分类一致） */
     val FALLBACK: List<CategoryInfo> = listOf(
-        CategoryInfo("cantonese", "粤语金曲", listOf("陈奕迅", "Beyond", "杨千嬅", "容祖儿", "李克勤", "张国荣", "郑秀文", "古巨基", "邓紫棋")),
-        CategoryInfo("mandopop", "华语流行", listOf("周杰伦", "林俊杰", "王力宏", "陶喆", "孙燕姿", "薛之谦", "五月天", "邓紫棋")),
-        CategoryInfo("westpop", "欧美流行", listOf("Taylor Swift", "Ed Sheeran", "Bruno Mars", "Coldplay", "Adele")),
-        CategoryInfo("jpop", "日语流行", listOf("米津玄師", "YOASOBI", "RADWIMPS", "Aimer", "宇多田ヒカル", "King Gnu", "Ado")),
-        CategoryInfo("kpop", "韩语流行", listOf("IU", "NewJeans", "BLACKPINK", "BIGBANG")),
+        CategoryInfo("huayu-classic", "华语经典", listOf("周杰伦", "林俊杰", "孙燕姿", "五月天")),
+        CategoryInfo("yueyu-classic", "粤语金曲", listOf("Beyond", "张国荣", "李克勤", "陈奕迅")),
+        CategoryInfo("huayu-90s", "90 年代金曲", emptyList()),
+        CategoryInfo("huayu-00s", "00 年代金曲", emptyList()),
+        CategoryInfo("huayu-80s", "怀旧老歌", emptyList()),
+        CategoryInfo("westpop-classic", "欧美经典", listOf("Taylor Swift", "Coldplay", "Adele")),
+        CategoryInfo("jpop-classic", "日语经典", listOf("米津玄師", "宇多田ヒカル")),
+        CategoryInfo("kpop-classic", "韩语经典", listOf("IU", "BIGBANG")),
+        CategoryInfo("rock-classic", "摇滚经典", emptyList()),
+        CategoryInfo("folk-classic", "民谣精选", emptyList()),
+        CategoryInfo("ost-classic", "影视金曲", emptyList()),
+        CategoryInfo("huayu-hot", "华语热歌", emptyList()),
     )
 
     /** 首页曲库卡片的展示描述（与 Web 版视觉一致） */
     fun descOf(key: String): String = when (key) {
-        MIX -> "粤语4+华语5+欧美1"
-        "cantonese" -> "港乐经典"
-        "mandopop" -> "华语老歌金曲"
-        "westpop" -> "英文流行金曲"
-        "jpop" -> "日系流行金曲"
-        "kpop" -> "韩系流行热单"
+        MIX -> "12 个分类轮转出题"
+        "huayu-classic" -> "华语老歌金曲"
+        "yueyu-classic" -> "港乐经典"
+        "huayu-90s" -> "90 年代回忆杀"
+        "huayu-00s" -> "千禧年华语"
+        "huayu-80s" -> "邓丽君/罗大佑年代"
+        "westpop-classic" -> "英文流行金曲"
+        "jpop-classic" -> "日系流行金曲"
+        "kpop-classic" -> "韩系流行热单"
+        "rock-classic" -> "摇滚不死"
+        "folk-classic" -> "民谣里的故事"
+        "ost-classic" -> "武侠影视金曲"
+        "huayu-hot" -> "近十年热歌"
         CUSTOM -> "多名歌手任意混搭"
         else -> ""
     }

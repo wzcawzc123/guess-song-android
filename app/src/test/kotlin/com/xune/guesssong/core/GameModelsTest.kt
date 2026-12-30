@@ -37,8 +37,19 @@ class GameModelsTest {
 
     @Test
     fun categoryDescriptionsExist() {
-        assertTrue(Categories.descOf(Categories.MIX).contains("粤语4"))
-        assertTrue(Categories.descOf("cantonese").isNotEmpty())
+        assertTrue(Categories.descOf(Categories.MIX).contains("12 个分类"))
+        assertTrue(Categories.descOf("yueyu-classic").isNotEmpty())
         assertTrue(Categories.descOf(Categories.CUSTOM).isNotEmpty())
+        // 兜底分类表必须与网关的 12 个分类一一对齐，且每个都有描述
+        assertEquals(12, Categories.FALLBACK.size)
+        for (info in Categories.FALLBACK) {
+            assertTrue("分类 ${info.key} 缺描述", Categories.descOf(info.key).isNotEmpty())
+        }
+        assertTrue(QuestionPlannerWeightsCoverCore())
+    }
+
+    private fun QuestionPlannerWeightsCoverCore(): Boolean {
+        val w = com.xune.guesssong.core.QuestionPlanner.MIX_WEIGHTS
+        return w["huayu-classic"] == 4 && w["yueyu-classic"] == 3
     }
 }

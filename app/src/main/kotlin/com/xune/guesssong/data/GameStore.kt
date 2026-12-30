@@ -250,7 +250,7 @@ class GameStore(context: Context) {
         const val MAX_LIST = 200
         const val POOL_TTL_MS = 7L * 24 * 3600 * 1000
         /** 与网关 chorus.js 的算法版本对齐；不一致的缓存直接作废重建 */
-        const val CHORUS_VERSION = 4
+        const val CHORUS_VERSION = 5
 
         fun comboKey(artists: Collection<String>): String = artists.map { SongText.normalize(it) }.sorted().joinToString("|")
     }

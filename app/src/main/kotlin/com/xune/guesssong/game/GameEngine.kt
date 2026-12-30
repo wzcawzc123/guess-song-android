@@ -169,7 +169,26 @@ class GameEngine(
     private fun pickUnseen(pool: List<Song>, count: Int, seen: Set<String>, picked: MutableSet<String>): List<Song> {
         if (count <= 0) return emptyList()
         val candidates = pool.filter { it.songKey !in seen && it.songKey !in picked }.shuffled(random)
-        val chosen = candidates.take(count)
+        val chosen = mutableListOf<Song>()
+        // 歌手去重：一局里同一位歌手最多出 MAX_PER_ARTIST 首，避免「整局都是周杰伦」。
+        // 先按限额捡一遍；凑不够再放宽重捡（曲池小的分类不能因为限额直接报错）。
+        val artistCount = mutableMapOf<String, Int>()
+        for (song in candidates) {
+            if (chosen.size >= count) break
+            val a = SongText.primaryArtist(song.artist)
+            val used = artistCount[a] ?: 0
+            if (used >= MAX_PER_ARTIST) continue
+            artistCount[a] = used + 1
+            chosen += song
+        }
+        if (chosen.size < count) {
+            val taken = chosen.map { it.songKey }.toSet()
+            for (song in candidates) {
+                if (chosen.size >= count) break
+                if (song.songKey in taken) continue
+                chosen += song
+            }
+        }
         for (song in chosen) picked += song.songKey
         return chosen
     }
@@ -439,5 +458,8 @@ class GameEngine(
         const val QUESTIONS_PER_RUN = 10
         const val POOL_PAGE_SIZE = 100
         const val POOL_PAGES_PER_CATEGORY = 3
+
+        /** 一局里同一位歌手最多出几首；曲池太小时会自动放宽，不会因此报错 */
+        const val MAX_PER_ARTIST = 2
     }
 }

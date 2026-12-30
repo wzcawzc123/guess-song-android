@@ -95,6 +95,21 @@ object SongText {
         return normalize(t) + "|" + normalize(artist)
     }
 
+    /**
+     * 主歌手（多歌手合作曲取第一个）。
+     * 用于一局内的歌手去重：网关返回的 artist 形如「周杰伦 / 费玉清」，
+     * 只按第一人归并不会把「周杰伦 / 费玉清」和「周杰伦」判成不同歌手。
+     */
+    fun primaryArtist(artist: String?): String {
+        val s = (artist ?: "").trim()
+        if (s.isEmpty()) return ""
+        val cut = s.split('/', '&', '、', ',', '，', '·')
+            .map { it.trim() }
+            .firstOrNull { it.isNotEmpty() }
+            ?: s
+        return normalize(cut)
+    }
+
     fun simScore(a: String?, b: String?): Double {
         val left = normalize(a).toSet()
         val right = normalize(b).toSet()
