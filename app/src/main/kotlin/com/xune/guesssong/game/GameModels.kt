@@ -1,6 +1,7 @@
 package com.xune.guesssong.game
 
 import com.xune.guesssong.core.Difficulty
+import com.xune.guesssong.core.GameMode
 import com.xune.guesssong.core.ScoreBreakdown
 import com.xune.guesssong.data.AudioSource
 import com.xune.guesssong.data.Song
@@ -32,8 +33,11 @@ data class Question(
     val sources: List<AudioSource>,
     /** 全曲歌词行（卡拉OK滚动用；试听源无歌词时为空） */
     val lyrics: List<com.xune.guesssong.data.LyricLine> = emptyList(),
+    /** 选项文案：猜歌名时是歌名，猜歌手时是歌手，猜年代时是年代区间 */
     val options: List<String>,
     val correctIndex: Int,
+    /** 本题问什么（猜歌名 / 猜歌手 / 猜年代） */
+    val mode: GameMode = GameMode.TITLE,
     val guessStartSec: Double,
     val clipSeconds: Int,
     val chorusStartSec: Double,
@@ -46,6 +50,9 @@ data class Question(
     val answered: Boolean get() = chosenIndex != null
     val correct: Boolean get() = chosenIndex == correctIndex
     val timedOut: Boolean get() = chosenIndex == -1
+
+    /** 正确答案的文案（答错时揭晓用；猜歌手/猜年代时它不是 song.title） */
+    val correctAnswer: String get() = options.getOrElse(correctIndex) { song.title }
 }
 
 data class Run(
@@ -54,6 +61,8 @@ data class Run(
     val categoryKey: String,
     val difficulty: Difficulty,
     val questions: List<Question>,
+    /** 本局玩法（猜歌名 / 猜歌手 / 猜年代） */
+    val mode: GameMode = GameMode.TITLE,
     val score: Int = 0,
     val streak: Int = 0,
     val correct: Int = 0,
@@ -107,6 +116,8 @@ data class RunRequest(
     val difficulty: Difficulty,
     val artists: List<String> = emptyList(),
     val comboName: String? = null,
+    /** 本局玩法：猜歌名 / 猜歌手 / 猜年代 */
+    val mode: GameMode = GameMode.TITLE,
 )
 
 class GameException(message: String) : Exception(message)

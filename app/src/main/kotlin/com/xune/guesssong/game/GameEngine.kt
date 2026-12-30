@@ -1,7 +1,10 @@
 package com.xune.guesssong.game
 
 import com.xune.guesssong.core.Difficulty
+import com.xune.guesssong.core.GameMode
 import com.xune.guesssong.core.QuestionPlanner
+import com.xune.guesssong.core.ArtistPlanner
+import com.xune.guesssong.core.EraPlanner
 import com.xune.guesssong.core.Scoring
 import com.xune.guesssong.core.SongText
 import com.xune.guesssong.data.AudioSource
@@ -108,12 +111,12 @@ class GameEngine(
                 val quotas = QuestionPlanner.allocate(QuestionPlanner.mixWeights(usable), QUESTIONS_PER_RUN)
                 val chosen = mutableListOf<Song>()
                 for ((key, quota) in quotas) {
-                    chosen += pickUnseen(pools[key].orEmpty(), quota, seen, picked)
+                    chosen += pickUnseen(pools[key].orEmpty(), quota, seen, picked, request.mode)
                 }
                 if (chosen.size < QUESTIONS_PER_RUN) {
                     for (key in usable) {
                         if (chosen.size >= QUESTIONS_PER_RUN) break
-                        chosen += pickUnseen(pools[key].orEmpty(), QUESTIONS_PER_RUN - chosen.size, seen, picked)
+                        chosen += pickUnseen(pools[key].orEmpty(), QUESTIONS_PER_RUN - chosen.size, seen, picked, request.mode)
                     }
                 }
                 if (chosen.size < QUESTIONS_PER_RUN) throw GameException("曲库里没出过的歌不够一局了，重置出歌记录再来")
@@ -125,7 +128,7 @@ class GameEngine(
                 val pool = pool(request.categoryKey, status = status)
                 val displayName = info?.label ?: request.categoryKey
                 if (pool.isEmpty()) throw GameException("曲库「$displayName」载入失败：网关没有返回曲目，请检查服务器地址与 API Key")
-                val picks = pickUnseen(pool, QUESTIONS_PER_RUN, seen, picked)
+                val picks = pickUnseen(pool, QUESTIONS_PER_RUN, seen, picked, request.mode)
                 if (picks.size < QUESTIONS_PER_RUN) throw GameException("这个曲库里没出过的歌凑不齐一局了，重置出歌记录或换个分类试试")
                 planned = picks.map { Planned(it, pool) }
                 label = displayName
@@ -133,20 +136,21 @@ class GameEngine(
         }
 
         status?.invoke("正在核实音源…")
+        val mode = request.mode
         val questions = mutableListOf<Question>()
         for (item in planned) {
-            var question = prepareQuestion(item.song, item.distractPool, difficulty, questions.size)
+            var question = prepareQuestion(item.song, item.distractPool, difficulty, questions.size, mode)
             var tries = 0
             while (question == null && tries < 5) {
                 val replacement = item.distractPool
-                    .filter { it.songKey !in seen && it.songKey !in picked }
+                    .filter { it.songKey !in seen && it.songKey !in picked && canQuiz(it, mode) }
                     .randomOrNull(random)
                     ?: break
                 picked += replacement.songKey
-                question = prepareQuestion(replacement, item.distractPool, difficulty, questions.size)
+                question = prepareQuestion(replacement, item.distractPool, difficulty, questions.size, mode)
                 tries++
             }
-            if (question == null) throw GameException("有歌曲音源全部失效且无可替换歌曲，请稍后重试")
+            if (question == null) throw GameException(modeFailHint(mode))
             questions += question
         }
         store.markSeen(questions.map { it.song.songKey })
@@ -156,7 +160,15 @@ class GameEngine(
             categoryKey = request.categoryKey,
             difficulty = difficulty,
             questions = questions,
+            mode = mode,
         )
+    }
+
+    /** 出不了题时按玩法给不同提示——「猜年代」缺年份和「音源失效」是两回事 */
+    private fun modeFailHint(mode: GameMode): String = when (mode) {
+        GameMode.ERA -> "这个曲库里带发行年份的歌不够出一局「猜年代」，换个分类或改玩猜歌名"
+        GameMode.ARTIST -> "这个曲库里可用的歌手不够凑一局「猜歌手」，换个分类或改玩猜歌名"
+        GameMode.TITLE -> "有歌曲音源全部失效且无可替换歌曲，请稍后重试"
     }
 
     private data class Planned(val song: Song, val distractPool: List<Song>)
@@ -166,9 +178,19 @@ class GameEngine(
         keys.map { key -> async { key to pool(key, status = status) } }.awaitAll().toMap()
     }
 
-    private fun pickUnseen(pool: List<Song>, count: Int, seen: Set<String>, picked: MutableSet<String>): List<Song> {
+    private fun pickUnseen(
+        pool: List<Song>,
+        count: Int,
+        seen: Set<String>,
+        picked: MutableSet<String>,
+        mode: GameMode = GameMode.TITLE,
+    ): List<Song> {
         if (count <= 0) return emptyList()
-        val candidates = pool.filter { it.songKey !in seen && it.songKey !in picked }.shuffled(random)
+        // 先按玩法筛一遍：年代题没年份、歌手题没歌手的歌直接排除，
+        // 否则会在 prepareQuestion 里失败再换歌，白跑一轮音源请求
+        val candidates = pool
+            .filter { it.songKey !in seen && it.songKey !in picked && canQuiz(it, mode) }
+            .shuffled(random)
         val chosen = mutableListOf<Song>()
         // 歌手去重：一局里同一位歌手最多出 MAX_PER_ARTIST 首，避免「整局都是周杰伦」。
         // 先按限额捡一遍；凑不够再放宽重捡（曲池小的分类不能因为限额直接报错）。
@@ -290,10 +312,11 @@ class GameEngine(
         distractPool: List<Song>,
         difficulty: Difficulty,
         questionIndex: Int,
+        mode: GameMode = GameMode.TITLE,
     ): Question? {
         val resolved = resolveSources(song) ?: return null
-        val (options, correctIndex) = QuestionPlanner.makeOptions(song.title, distractPool.map { it.title }, random)
-        if (options.size < 2) return null
+        val (options, correctIndex) = buildOptions(song, distractPool, mode)
+        if (options.size < 2 || correctIndex < 0) return null
         val timing = QuestionPlanner.timing(
             difficulty = difficulty,
             fullLength = resolved.fullLength,
@@ -310,12 +333,31 @@ class GameEngine(
             lyrics = resolved.lyrics,
             options = options,
             correctIndex = correctIndex,
+            mode = mode,
             guessStartSec = timing.guessStartSec,
             clipSeconds = QuestionPlanner.clipSeconds(difficulty, questionIndex),
             chorusStartSec = timing.chorusStartSec,
             chorusSeconds = timing.chorusSeconds,
             fullLength = resolved.fullLength,
         )
+    }
+
+    /** 按玩法生成选项；无法生成时返回空列表，由调用方换歌 */
+    private fun buildOptions(song: Song, distractPool: List<Song>, mode: GameMode): Pair<List<String>, Int> =
+        when (mode) {
+            GameMode.TITLE -> QuestionPlanner.makeOptions(song.title, distractPool.map { it.title }, random)
+            GameMode.ARTIST -> ArtistPlanner.makeOptions(song, distractPool, random)
+            GameMode.ERA -> {
+                val bucket = EraPlanner.bucketOf(song.releaseYear)
+                if (bucket == null) emptyList<String>() to -1 else EraPlanner.makeOptions(bucket, random)
+            }
+        }
+
+    /** 这首歌能否用于指定玩法（年代题需要发行年份，歌手题需要歌手名） */
+    private fun canQuiz(song: Song, mode: GameMode): Boolean = when (mode) {
+        GameMode.TITLE -> song.title.isNotBlank()
+        GameMode.ARTIST -> ArtistPlanner.canQuiz(song)
+        GameMode.ERA -> EraPlanner.canQuiz(song)
     }
 
     /** 试听/列表里播放某首歌：解析可用音源（优先完整曲，否则试听） */

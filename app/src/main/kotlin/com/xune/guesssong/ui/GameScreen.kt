@@ -75,6 +75,7 @@ import com.xune.guesssong.PlayMode
 import com.xune.guesssong.Screen
 import com.xune.guesssong.audio.AudioController
 import com.xune.guesssong.core.Difficulty
+import com.xune.guesssong.core.GameMode
 import com.xune.guesssong.core.Scoring
 import com.xune.guesssong.data.AudioSource
 import com.xune.guesssong.data.Song
@@ -825,24 +826,26 @@ private fun RevealPanel(vm: GameViewModel, question: Question, outcome: AnswerOu
             Column(modifier = Modifier.weight(1f)) {
                 Text(resultText, color = resultColor, fontSize = 19.sp, fontWeight = FontWeight.Black)
                 Spacer(Modifier.height(2.dp))
-                // 歌名即正确答案：答错时用「正确答案 ·」小标点明，不再单独占一行（避免卡片过高被裁顶）
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    if (!correct) {
-                        Text(
-                            "正确答案 · ",
-                            color = Stage.Text3,
-                            fontSize = 12.sp,
-                            fontWeight = FontWeight.SemiBold,
-                        )
-                    }
+                // 猜歌名时歌名本身就是答案，直接显示；
+                // 猜歌手/猜年代时答案不是歌名，答错才补一行「正确答案：xx」，
+                // 答对时答案已经在选项里高亮过，不再重复。
+                Text(
+                    song.title,
+                    color = Stage.Text,
+                    fontSize = 19.sp,
+                    fontWeight = FontWeight.Black,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                if (!correct && question.mode != GameMode.TITLE) {
                     Text(
-                        song.title,
-                        color = Stage.Text,
-                        fontSize = 19.sp,
-                        fontWeight = FontWeight.Black,
-                        maxLines = 2,
+                        "${question.mode.label}答案：${question.correctAnswer}",
+                        color = Stage.GoldHi,
+                        fontSize = 13.sp,
+                        fontWeight = FontWeight.Bold,
+                        maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.weight(1f),
+                        modifier = Modifier.padding(top = 2.dp),
                     )
                 }
                 Text(

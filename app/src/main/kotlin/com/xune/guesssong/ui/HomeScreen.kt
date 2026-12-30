@@ -69,6 +69,7 @@ import androidx.compose.ui.unit.sp
 import com.xune.guesssong.GameViewModel
 import com.xune.guesssong.Screen
 import com.xune.guesssong.core.Difficulty
+import com.xune.guesssong.core.GameMode
 import com.xune.guesssong.core.Scoring
 import com.xune.guesssong.data.Combo
 import com.xune.guesssong.data.Endpoint
@@ -315,6 +316,10 @@ private fun HomeSetup(vm: GameViewModel) {
             CustomSection(vm)
         }
         Spacer(Modifier.height(18.dp))
+        SectionHeader("选玩法")
+        Spacer(Modifier.height(10.dp))
+        GameModeRow(vm)
+        Spacer(Modifier.height(18.dp))
         SectionHeader("选难度")
         Spacer(Modifier.height(10.dp))
         DifficultyRow(vm)
@@ -368,6 +373,48 @@ private fun ModeCard(tile: ModeTile, selected: Boolean, modifier: Modifier, onCl
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
+        }
+    }
+}
+
+@Composable
+private fun GameModeRow(vm: GameViewModel) {
+    val haptics = rememberStageHaptics()
+    Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
+        GameMode.entries.forEach { m ->
+            val selected = vm.gameMode == m
+            val shape = RoundedCornerShape(20.dp)
+            Column(
+                modifier = Modifier
+                    .weight(1f)
+                    .clip(shape)
+                    .background(
+                        if (selected) Brush.verticalGradient(listOf(Stage.GoldHi, Stage.Gold))
+                        else Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.05f), Color.White.copy(alpha = 0.025f))),
+                        shape,
+                    )
+                    .border(1.dp, if (selected) Stage.GoldHi else Stage.Stroke, shape)
+                    .stageClickable(scaleTo = 0.95f) { haptics.select(); vm.selectGameMode(m) }
+                    .padding(horizontal = 6.dp, vertical = 10.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+                Text(
+                    m.label,
+                    color = if (selected) Stage.GoldInk else Stage.Text,
+                    fontSize = 16.sp,
+                    fontWeight = FontWeight.ExtraBold,
+                )
+                Text(
+                    when (m) {
+                        GameMode.TITLE -> "四个歌名"
+                        GameMode.ARTIST -> "四位歌手"
+                        GameMode.ERA -> "四个年代"
+                    },
+                    color = if (selected) Stage.GoldInk.copy(alpha = 0.78f) else Stage.Text2,
+                    fontSize = 11.sp,
+                    maxLines = 1,
+                )
+            }
         }
     }
 }

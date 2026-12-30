@@ -12,6 +12,7 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.xune.guesssong.audio.AudioController
 import com.xune.guesssong.core.Difficulty
+import com.xune.guesssong.core.GameMode
 import com.xune.guesssong.core.Scoring
 import com.xune.guesssong.data.ApiException
 import com.xune.guesssong.data.AudioSource
@@ -71,7 +72,13 @@ data class CheckResult(val ok: Boolean, val title: String, val detail: String)
 /** 道具「歌手年份」提示内容 */
 data class HintInfo(val artist: String, val year: Int?, val album: String)
 
-data class LastRequest(val mode: String, val diff: Difficulty, val artists: List<String>, val comboName: String)
+data class LastRequest(
+    val categoryKey: String,
+    val diff: Difficulty,
+    val artists: List<String>,
+    val comboName: String,
+    val gameMode: GameMode,
+)
 
 class GameViewModel(app: Application) : AndroidViewModel(app) {
     val settings = SettingsRepository(app)
@@ -111,6 +118,9 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
         private set
     var difficulty by mutableStateOf(Difficulty.EASY)
         private set
+    /** 本局玩法：猜歌名 / 猜歌手 / 猜年代 */
+    var gameMode by mutableStateOf(GameMode.TITLE)
+        private set
     var customArtists by mutableStateOf<List<String>>(emptyList())
         private set
     var comboName by mutableStateOf("")
@@ -130,6 +140,11 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
 
     fun selectDifficulty(value: Difficulty) {
         difficulty = value
+    }
+
+    fun selectGameMode(value: GameMode) {
+        gameMode = value
+        startError = null
     }
 
     fun addCustomArtists(raw: String): Int {
@@ -338,7 +353,7 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
         private set
     var playbackError by mutableStateOf<String?>(null)
         private set
-    var stageHint by mutableStateOf("点播放听片段，猜歌名")
+    var stageHint by mutableStateOf(GameMode.TITLE.playHint())
     var sourceLine by mutableStateOf("")
         private set
     var coverColor by mutableStateOf<Color?>(null)
@@ -390,7 +405,7 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
                 when (playMode) {
                     PlayMode.CLIP -> if (st.phase == AudioController.Phase.ENDED && clipPlaying) {
                         clipPlaying = false
-                        stageHint = "片段播完了，可以重听，或直接选歌名"
+                        stageHint = (currentQuestion?.mode ?: GameMode.TITLE).endedHint()
                     }
                     PlayMode.PREVIEW -> if (st.phase == AudioController.Phase.ENDED || st.phase == AudioController.Phase.ERROR) {
                         clearPreviewState()
@@ -412,8 +427,9 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
             difficulty = difficulty,
             artists = customArtists,
             comboName = comboName.trim().takeIf { it.isNotEmpty() },
+            mode = gameMode,
         )
-        lastRequest = LastRequest(selectedCategory, difficulty, customArtists.toList(), comboName.trim())
+        lastRequest = LastRequest(selectedCategory, difficulty, customArtists.toList(), comboName.trim(), gameMode)
         viewModelScope.launch {
             preparing = true
             prepText = "正在备题…"
@@ -457,7 +473,7 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
         coverColor = null
         playbackError = null
         clipPlaying = false
-        stageHint = "点播放听片段，猜歌名"
+        stageHint = (currentQuestion?.mode ?: GameMode.TITLE).playHint()
         sourceLine = ""
         activeSources = emptyList()
         sourceIdx = 0
@@ -476,10 +492,11 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
             return
         }
         lastRequest?.let { req ->
-            selectedCategory = req.mode
+            selectedCategory = req.categoryKey
             difficulty = req.diff
             customArtists = req.artists
             comboName = req.comboName
+            gameMode = req.gameMode
         }
         clearRunState()
         screen = Screen.Home
@@ -580,7 +597,7 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
         playbackError = null
         playMode = PlayMode.CLIP
         clipPlaying = true
-        stageHint = "听片段猜歌名，选项稍后自动显示"
+        stageHint = q.mode.playingHint()
         playCurrentSource((q.guessStartSec * 1000).toLong(), clipLengthMs(q), 0L)
     }
 
@@ -609,7 +626,7 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
     fun revealOptions() {
         if (revealed || answered || !started) return
         revealed = true
-        stageHint = "选项已揭示，选一个歌名吧"
+        stageHint = (currentQuestion?.mode ?: GameMode.TITLE).revealedHint()
     }
 
     fun useItem(item: Item) {
