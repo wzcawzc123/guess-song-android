@@ -258,11 +258,18 @@ private fun StartHeroCard(onClick: () -> Unit) {
             .padding(start = 10.dp, end = 14.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
+        val heroSpin = rememberInfiniteTransition(label = "heroSpin")
+        val heroAngle by heroSpin.animateFloat(
+            initialValue = 0f,
+            targetValue = 360f,
+            animationSpec = infiniteRepeatable(tween(8000, easing = LinearEasing)),
+            label = "heroAngle",
+        )
         Image(
             painter = painterResource(R.drawable.element_05_vinyl_record_big),
             contentDescription = null,
             contentScale = ContentScale.Fit,
-            modifier = Modifier.size(86.dp),
+            modifier = Modifier.size(86.dp).graphicsLayer { rotationZ = heroAngle },
         )
         Spacer(Modifier.width(8.dp))
         Column(Modifier.weight(1f)) {
@@ -585,12 +592,18 @@ private fun CategoryPill(vm: GameViewModel, onClick: () -> Unit) {
     Row(
         modifier = Modifier
             .clip(shape)
-            .background(Color(0xD9FFFFFF), shape)
+            .background(Brush.horizontalGradient(listOf(Color(0xF2FFFFFF), Color(0xE6F0FBF8))), shape)
             .border(1.5.dp, Color.White, shape)
             .stageClickable(scaleTo = 0.96f) { onClick() }
-            .padding(start = 14.dp, end = 10.dp, top = 8.dp, bottom = 8.dp),
+            .padding(start = 10.dp, end = 12.dp, top = 8.dp, bottom = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
+        Image(
+            painter = painterResource(R.drawable.icon_09_music_note),
+            contentDescription = null,
+            modifier = Modifier.size(18.dp),
+        )
+        Spacer(Modifier.width(6.dp))
         Text(categoryLabel(vm), color = Color(0xFF0B4450), fontSize = 14.sp, fontWeight = FontWeight.Bold, maxLines = 1)
         Spacer(Modifier.width(4.dp))
         ChevronGlyph(color = Color(0xFF0B4450), modifier = Modifier.size(14.dp), pointLeft = false)
@@ -1002,6 +1015,46 @@ private fun PrepOptionCards(phase: Float) {
                     )
                 }
             }
+        }
+    }
+}
+
+
+/** 顶部等级横幅卡（成就/排行榜/错题本共用，统一视觉） */
+@Composable
+fun LevelBannerCard(state: com.xune.guesssong.data.PersistedGame, modifier: Modifier = Modifier) {
+    val stats = state.stats
+    val levelName = com.xune.guesssong.core.Scoring.levelOf(stats.totalScore)
+    val levelNum = com.xune.guesssong.core.Scoring.levelNumber(stats.totalScore)
+    val nextAt = com.xune.guesssong.core.Scoring.nextLevelAt(stats.totalScore)
+    val progress = com.xune.guesssong.core.Scoring.levelProgress(stats.totalScore)
+    Row(
+        modifier = modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(20.dp))
+            .background(Color(0xE6FFFFFF))
+            .border(1.5.dp, Color.White, RoundedCornerShape(20.dp))
+            .padding(horizontal = 14.dp, vertical = 10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Image(
+            painter = painterResource(R.drawable.badge_47_crown_gold_v4),
+            contentDescription = null,
+            modifier = Modifier.size(44.dp),
+        )
+        Spacer(Modifier.width(10.dp))
+        Column(Modifier.weight(1f)) {
+            Row(verticalAlignment = Alignment.Bottom) {
+                Text(levelName, color = Color(0xFF11433F), fontSize = 17.sp, fontWeight = FontWeight.Black)
+                Spacer(Modifier.width(6.dp))
+                Text("Lv.$levelNum", color = Color(0xFF129381), fontSize = 12.sp, fontWeight = FontWeight.ExtraBold, modifier = Modifier.padding(bottom = 2.dp))
+            }
+            Spacer(Modifier.height(4.dp))
+            Box(Modifier.fillMaxWidth().height(6.dp).clip(RoundedCornerShape(50)).background(Color(0xFFDFF2EF))) {
+                Box(Modifier.fillMaxWidth(progress.coerceIn(0f, 1f)).height(6.dp).clip(RoundedCornerShape(50)).background(Brush.horizontalGradient(listOf(Color(0xFF7DEFDA), Color(0xFF1BAE96)))))
+            }
+            Spacer(Modifier.height(2.dp))
+            Text("${stats.totalScore} / $nextAt", color = Color(0xFF6E9A94), fontSize = 9.sp)
         }
     }
 }

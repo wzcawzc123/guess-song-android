@@ -56,6 +56,7 @@ sealed interface Screen {
     data object History : Screen
     data object Leaderboard : Screen
     data object Achievements : Screen
+    data object ServerSettings : Screen
 }
 
 enum class ListTab { WRONG, FAVORITES }

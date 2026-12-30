@@ -2,6 +2,7 @@ package com.xune.guesssong.ui
 
 import androidx.compose.ui.res.painterResource
 import com.xune.guesssong.R
+import com.xune.guesssong.ui.design.ChevronGlyph
 import com.xune.guesssong.ui.design.Palette
 import com.xune.guesssong.ui.design.WhiteCard
 
@@ -39,6 +40,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -91,18 +93,14 @@ fun ListsScreen(vm: GameViewModel) {
                         modifier = Modifier.size(40.dp).clip(CircleShape).background(Color(0xE6FFFFFF)).border(1.dp, Color.White, CircleShape).clickable { vm.navigate(Screen.Home) },
                         contentAlignment = Alignment.Center,
                     ) {
-                        Image(
-                            painter = painterResource(R.drawable.icon_11_back),
-                            contentDescription = "返回首页",
-                            modifier = Modifier.size(20.dp),
-                        )
+                        ChevronGlyph(color = Color(0xFF0E5562), modifier = Modifier.size(18.dp), pointLeft = true)
                     }
-                    Spacer(Modifier.width(12.dp))
-                    Column(Modifier.weight(1f)) {
-                        Text("错题本 · 收藏", color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.Black)
-                        Text("错题 ${state.wrongBook.size} 首 · 收藏 ${state.favorites.size} 首", color = Color.White.copy(alpha = 0.82f), fontSize = 12.sp)
-                    }
+                    Text("错题本 · 收藏", color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.Black, textAlign = TextAlign.Center, modifier = Modifier.weight(1f))
+                    Text("错题 ${state.wrongBook.size} · 收藏 ${state.favorites.size}", color = Color.White.copy(alpha = 0.82f), fontSize = 11.sp, fontWeight = FontWeight.Bold)
                 }
+            }
+            item(key = "level") {
+                LevelBannerCard(state = state)
             }
             item(key = "review") {
                 WhiteCard(modifier = Modifier.fillMaxWidth(), radius = 22, padding = PaddingValues(horizontal = 14.dp, vertical = 12.dp)) {

@@ -47,6 +47,7 @@ import com.xune.guesssong.ui.AchievementsScreen
 import com.xune.guesssong.ui.ListsScreen
 import com.xune.guesssong.ui.LocalReduceMotion
 import com.xune.guesssong.ui.SettingsScreen
+import com.xune.guesssong.ui.ServerSettingsScreen
 
 class MainActivity : ComponentActivity() {
     private val vm: GameViewModel by viewModels()
@@ -124,6 +125,7 @@ private fun GuessSongApp(vm: GameViewModel) {
                 Screen.History -> HistoryScreen(vm)
                 Screen.Leaderboard -> LeaderboardScreen(vm)
                 Screen.Achievements -> AchievementsScreen(vm)
+                Screen.ServerSettings -> ServerSettingsScreen(vm)
             }
         }
     }

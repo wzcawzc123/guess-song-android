@@ -34,12 +34,14 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.xune.guesssong.GameViewModel
 import com.xune.guesssong.R
 import com.xune.guesssong.Screen
 import com.xune.guesssong.data.HistoryEntry
+import com.xune.guesssong.ui.design.ChevronGlyph
 import com.xune.guesssong.ui.design.Lobby
 import top.yukonga.miuix.kmp.utils.overScrollVertical
 import top.yukonga.miuix.kmp.utils.scrollEndHaptic
@@ -68,15 +70,10 @@ fun LeaderboardScreen(vm: GameViewModel) {
                     modifier = Modifier.size(40.dp).clip(androidx.compose.foundation.shape.CircleShape).background(Color(0xE6FFFFFF)).border(1.dp, Color.White, androidx.compose.foundation.shape.CircleShape).clickable { vm.navigate(Screen.Home) },
                     contentAlignment = Alignment.Center,
                 ) {
-                    Image(
-                        painter = painterResource(R.drawable.icon_11_back),
-                        contentDescription = "返回",
-                        modifier = Modifier.size(22.dp),
-                    )
+                    ChevronGlyph(color = Color(0xFF0E5562), modifier = Modifier.size(18.dp), pointLeft = true)
                 }
-                Spacer(Modifier.width(6.dp))
-                Text("排行榜", color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.Black, modifier = Modifier.weight(1f))
-                Text("最佳 ${stats.bestRun} 分", color = Color.White.copy(alpha = 0.78f), fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                Text("排行榜", color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.Black, textAlign = TextAlign.Center, modifier = Modifier.weight(1f))
+                Text("最佳 ${stats.bestRun} 分", color = Color.White.copy(alpha = 0.82f), fontSize = 12.sp, fontWeight = FontWeight.Bold)
             }
 
             Column(
@@ -89,6 +86,8 @@ fun LeaderboardScreen(vm: GameViewModel) {
                     .padding(bottom = 16.dp),
                 verticalArrangement = Arrangement.spacedBy(10.dp),
             ) {
+                LevelBannerCard(state = state)
+
                 // 汇总条
                 Row(
                     modifier = Modifier

@@ -34,6 +34,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.xune.guesssong.GameViewModel
@@ -42,6 +43,7 @@ import com.xune.guesssong.Screen
 import com.xune.guesssong.core.Achievement
 import com.xune.guesssong.core.Achievements
 import com.xune.guesssong.data.PersistedGame
+import com.xune.guesssong.ui.design.ChevronGlyph
 import com.xune.guesssong.ui.design.Lobby
 import top.yukonga.miuix.kmp.utils.overScrollVertical
 import top.yukonga.miuix.kmp.utils.scrollEndHaptic
@@ -81,17 +83,12 @@ fun AchievementsScreen(vm: GameViewModel) {
                     modifier = Modifier.size(40.dp).clip(CircleShape).background(Color(0xE6FFFFFF)).border(1.dp, Color.White, CircleShape).clickable { vm.navigate(Screen.Home) },
                     contentAlignment = Alignment.Center,
                 ) {
-                    Image(
-                        painter = painterResource(R.drawable.icon_11_back),
-                        contentDescription = "返回",
-                        modifier = Modifier.size(20.dp),
-                    )
+                    ChevronGlyph(color = Color(0xFF0E5562), modifier = Modifier.size(18.dp), pointLeft = true)
                 }
-                Spacer(Modifier.width(6.dp))
-                Text("成就", color = Color.White, fontSize = 21.sp, fontWeight = FontWeight.Black, modifier = Modifier.weight(1f))
+                Text("成就", color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.Black, textAlign = TextAlign.Center, modifier = Modifier.weight(1f))
                 Text(
                     "已解锁 ${Achievements.unlockedCount(state)} / ${Achievements.ALL.size}",
-                    color = Color(0xFF5D8983),
+                    color = Color.White.copy(alpha = 0.82f),
                     fontSize = 12.sp,
                     fontWeight = FontWeight.Bold,
                 )
@@ -107,6 +104,7 @@ fun AchievementsScreen(vm: GameViewModel) {
                     .padding(bottom = 16.dp),
                 verticalArrangement = Arrangement.spacedBy(10.dp),
             ) {
+                LevelBannerCard(state = state)
                 Achievements.ALL.forEach { a -> AchievementRow(a, state) }
             }
         }
