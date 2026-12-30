@@ -32,6 +32,12 @@ object Scoring {
 
     fun levelOf(totalScore: Int): String = LEVELS.lastOrNull { totalScore >= it.first }?.second ?: LEVELS.first().second
 
+    /** 等级序号（1 起）：0 分=1 级、1000 分=2 级……大厅「Lv.N」用 */
+    fun levelNumber(totalScore: Int): Int = LEVELS.count { totalScore >= it.first }.coerceAtLeast(1)
+
+    /** 下一等级门槛（满级返回当前等级门槛），大厅「320 / 1000」用 */
+    fun nextLevelAt(totalScore: Int): Int = nextLevel(totalScore)?.first ?: LEVELS.last().first
+
     /** 下一等级：返回 (所需总分, 名称)，已满级返回 null */
     fun nextLevel(totalScore: Int): Pair<Int, String>? = LEVELS.firstOrNull { it.first > totalScore }
 

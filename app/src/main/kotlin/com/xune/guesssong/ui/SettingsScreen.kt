@@ -36,6 +36,7 @@ import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import com.xune.guesssong.BuildConfig
 import com.xune.guesssong.GameViewModel
+import com.xune.guesssong.ListTab
 import com.xune.guesssong.Screen
 import com.xune.guesssong.data.Endpoints
 import top.yukonga.miuix.kmp.basic.Button
@@ -121,6 +122,14 @@ fun SettingsScreen(vm: GameViewModel) {
                 .padding(horizontal = 16.dp)
                 .padding(bottom = 28.dp),
         ) {
+            SmallTitle("我的音乐")
+            Card(insideMargin = AppCardPadding, modifier = Modifier.fillMaxWidth()) {
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                    TextButton(text = "错题本", onClick = { vm.openLists(ListTab.WRONG) }, modifier = Modifier.weight(1f))
+                    TextButton(text = "收藏夹", onClick = { vm.openLists(ListTab.FAVORITES) }, modifier = Modifier.weight(1f))
+                    TextButton(text = "历史战绩", onClick = { vm.navigate(Screen.History) }, modifier = Modifier.weight(1f))
+                }
+            }
             SmallTitle("服务器地址")
             Card(insideMargin = AppCardPadding, modifier = Modifier.fillMaxWidth()) {
                 Text("快速预设", style = MiuixTheme.textStyles.title4, color = MiuixTheme.colorScheme.onSurface)
