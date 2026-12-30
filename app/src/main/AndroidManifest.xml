@@ -3,6 +3,8 @@
 
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+    <!-- StageHaptics 用 Vibrator 给答题/连击的波形震动反馈 -->
+    <uses-permission android:name="android.permission.VIBRATE" />
     <!-- Android 17 起访问本机回环 / 局域网网关需要本地网络权限 -->
     <uses-permission android:name="android.permission.ACCESS_LOCAL_NETWORK" />
 
