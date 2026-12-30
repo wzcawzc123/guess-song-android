@@ -3,7 +3,9 @@ package com.xune.guesssong.ui
 import androidx.compose.ui.res.painterResource
 import com.xune.guesssong.R
 import com.xune.guesssong.ui.design.Palette
+import com.xune.guesssong.ui.design.WhiteCard
 
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -81,19 +83,30 @@ fun ListsScreen(vm: GameViewModel) {
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             item(key = "header") {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    IconButton(onClick = { vm.navigate(Screen.Home) }) {
-                        Icon(painter = painterResource(R.drawable.icon_11_back), contentDescription = "返回首页", tint = Color.White)
+                Row(
+                    modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Box(
+                        modifier = Modifier.size(40.dp).clip(CircleShape).background(Color(0xE6FFFFFF)).border(1.dp, Color.White, CircleShape).clickable { vm.navigate(Screen.Home) },
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Image(
+                            painter = painterResource(R.drawable.icon_11_back),
+                            contentDescription = "返回首页",
+                            modifier = Modifier.size(20.dp),
+                        )
                     }
-                    Column(modifier = Modifier.weight(1f).padding(start = 4.dp)) {
-                        Text("错题本 · 收藏", color = Color.White, fontSize = 24.sp, fontWeight = FontWeight.Black)
-                        Text("错题 ${state.wrongBook.size} 首 · 收藏 ${state.favorites.size} 首", color = Color.White.copy(alpha = 0.78f), fontSize = 12.sp)
+                    Spacer(Modifier.width(12.dp))
+                    Column(Modifier.weight(1f)) {
+                        Text("错题本 · 收藏", color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.Black)
+                        Text("错题 ${state.wrongBook.size} 首 · 收藏 ${state.favorites.size} 首", color = Color.White.copy(alpha = 0.82f), fontSize = 12.sp)
                     }
                 }
             }
             item(key = "review") {
-                StagePanel(modifier = Modifier.fillMaxWidth()) {
-                    Text("复习入口", style = MiuixTheme.textStyles.title4, color = Color(0xFF11433F))
+                WhiteCard(modifier = Modifier.fillMaxWidth(), radius = 22, padding = PaddingValues(horizontal = 14.dp, vertical = 12.dp)) {
+                    Text("复习入口", color = Color(0xFF11433F), fontSize = 17.sp, fontWeight = FontWeight.Black)
                     Spacer(Modifier.height(8.dp))
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
                         ReviewEntryCard("错题复习", state.wrongBook.size, Modifier.weight(1f)) { vm.startReview(ReviewMode.WRONG) }
@@ -103,17 +116,22 @@ fun ListsScreen(vm: GameViewModel) {
                     Spacer(Modifier.height(8.dp))
                     Text(
                         "复习局与普通局玩法一致，但 HUD 会标注「复习局 · 不计分」：不计分、不写战绩；答对错题会把它移出错题本。",
-                        color = Color.White.copy(alpha = 0.78f), fontSize = 12.sp, lineHeight = 17.sp,
+                        color = Color(0xFF4A7A74), fontSize = 12.sp, lineHeight = 17.sp,
                     )
                 }
             }
             item(key = "tabs") {
-                TabRow(
-                    tabs = listOf("错题本（${state.wrongBook.size}）", "收藏（${state.favorites.size}）"),
-                    selectedTabIndex = if (tab == ListTab.WRONG) 0 else 1,
-                    onTabSelected = { vm.selectListTab(if (it == 0) ListTab.WRONG else ListTab.FAVORITES) },
-                    modifier = Modifier.fillMaxWidth(),
-                )
+                Row(modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(50)).background(Color(0x2EFFFFFF)).border(1.dp, Color(0x59FFFFFF), RoundedCornerShape(50)).padding(4.dp)) {
+                    listOf("错题本（${state.wrongBook.size}）" to ListTab.WRONG, "收藏（${state.favorites.size}）" to ListTab.FAVORITES).forEach { (label, tabType) ->
+                        val sel = tab == tabType
+                        Box(
+                            modifier = Modifier.weight(1f).clip(RoundedCornerShape(50)).background(if (sel) Color(0xE6FFFFFF) else Color.Transparent).clickable { vm.selectListTab(tabType) }.padding(vertical = 8.dp),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Text(label, color = if (sel) Color(0xFF11433F) else Color.White.copy(alpha = 0.8f), fontSize = 13.sp, fontWeight = if (sel) FontWeight.Bold else FontWeight.Medium)
+                        }
+                    }
+                }
             }
             if (list.isEmpty()) {
                 item(key = "empty") {
@@ -183,7 +201,7 @@ private fun EmptyListState(isWrong: Boolean) {
         Text(
             if (isWrong) "答题时答错或超时的歌会自动收进这里，之后可以开一局「错题复习」把它们逐首清出去。"
             else "在揭晓页、结算页或列表里点 ♥ 就能收藏喜欢的歌，收藏可以单独开「收藏复习」。",
-            color = Color(0xFF5D8983), fontSize = 13.sp, lineHeight = 19.sp, textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+            color = Color.White.copy(alpha = 0.78f), fontSize = 13.sp, lineHeight = 19.sp, textAlign = androidx.compose.ui.text.style.TextAlign.Center,
             modifier = Modifier.padding(horizontal = 24.dp),
         )
     }
@@ -191,7 +209,7 @@ private fun EmptyListState(isWrong: Boolean) {
 
 /** 小号胶囊按钮（行内次级操作：试听 / 完整版） */
 @Composable
-private fun MiniPill(text: String, onClick: () -> Unit, color: Color = Color(0xFF11433F), bg: Color = Color.White.copy(alpha = 0.07f)) {
+private fun MiniPill(text: String, onClick: () -> Unit, color: Color = Color(0xFF11433F), bg: Color = Color(0x1A11433F)) {
     Text(
         text = text,
         color = color,
@@ -254,7 +272,7 @@ fun SongRow(
             Text(song.title, color = Color(0xFF11433F), fontSize = 15.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
             Text(
                 listOfNotNull(song.artist, song.album.takeIf { it.isNotBlank() }).joinToString(" · "),
-                color = Color.White.copy(alpha = 0.78f), fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                color = Color(0xFF6E9A94), fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis,
             )
             Spacer(Modifier.height(5.dp))
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
