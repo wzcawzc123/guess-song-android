@@ -49,10 +49,13 @@ import kotlin.random.Random
 
 sealed interface Screen {
     data object Home : Screen
+    data object Setup : Screen
     data object Lists : Screen
     data object Game : Screen
     data object Settings : Screen
     data object History : Screen
+    data object Leaderboard : Screen
+    data object Achievements : Screen
 }
 
 enum class ListTab { WRONG, FAVORITES }
@@ -78,6 +81,8 @@ data class LastRequest(
     val artists: List<String>,
     val comboName: String,
     val gameMode: GameMode,
+    val daily: Boolean = false,
+    val endless: Boolean = false,
 )
 
 class GameViewModel(app: Application) : AndroidViewModel(app) {
@@ -368,6 +373,10 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
         private set
     var quitDialog by mutableStateOf(false)
         private set
+    var isPaused by mutableStateOf(false)
+        private set
+    private var resumeAudioAfterPause = false
+    private var quitDialogWasPaused = false
 
     private var questionItems by mutableStateOf<List<Item>>(emptyList())
 
@@ -405,6 +414,11 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
         audio.onError = { message -> handleAudioError(message) }
         viewModelScope.launch {
             audio.state.collect { st ->
+                // 若用户在音源缓冲期间暂停，等播放器真正进入 PLAYING 后立即暂停，避免音乐在遮罩下继续播放。
+                if (isPaused && playMode == PlayMode.CLIP && st.phase == AudioController.Phase.PLAYING) {
+                    resumeAudioAfterPause = true
+                    audio.toggle()
+                }
                 when (playMode) {
                     PlayMode.CLIP -> if (st.phase == AudioController.Phase.ENDED && clipPlaying) {
                         clipPlaying = false
@@ -433,12 +447,52 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
             mode = gameMode,
         )
         lastRequest = LastRequest(selectedCategory, difficulty, customArtists.toList(), comboName.trim(), gameMode)
+        launchRun(request)
+    }
+
+    /**
+     * 每日挑战：固定「全曲库混搭 + 普通难度 + 猜歌名」，用当天日期当随机种子。
+     * 同一天所有人抽到同一套题（种子只跟日期走，不跟设备走）。
+     */
+    fun startDaily() {
+        if (preparing) return
+        val seed = java.time.LocalDate.now().toEpochDay()
+        val request = RunRequest(
+            categoryKey = Categories.MIX,
+            difficulty = Difficulty.NORMAL,
+            mode = GameMode.TITLE,
+            dailySeed = seed,
+        )
+        lastRequest = LastRequest(Categories.MIX, Difficulty.NORMAL, emptyList(), "", GameMode.TITLE, daily = true)
+        launchRun(request, label = "每日挑战")
+    }
+
+    /** 无尽模式：一路答下去，答错 / 超时结束；题目快用完时自动续题 */
+    fun startEndless() {
+        if (preparing) return
+        if (selectedCategory == Categories.CUSTOM) {
+            toast("无尽模式暂不支持自选歌手，换个曲库试试")
+            return
+        }
+        val request = RunRequest(
+            categoryKey = selectedCategory,
+            difficulty = difficulty,
+            artists = customArtists,
+            mode = gameMode,
+            endless = true,
+        )
+        lastRequest = LastRequest(selectedCategory, difficulty, customArtists.toList(), comboName.trim(), gameMode, endless = true)
+        launchRun(request, label = "无尽模式")
+    }
+
+    private fun launchRun(request: RunRequest, label: String? = null) {
         viewModelScope.launch {
             preparing = true
             prepText = "正在备题…"
             startError = null
             try {
-                val newRun = engine.buildRun(request) { msg -> prepText = msg }
+                val built = engine.buildRun(request) { msg -> prepText = msg }
+                val newRun = if (label != null) built.copy(label = label) else built
                 preparing = false
                 enterRun(newRun)
             } catch (e: Exception) {
@@ -482,6 +536,8 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
         sourceIdx = 0
         failCount = 0
         timerPaused = false
+        isPaused = false
+        resumeAudioAfterPause = false
     }
 
     /** 从结算「再来一局」/ 复习局再来一次 */
@@ -494,16 +550,24 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
             startReview(mode)
             return
         }
+        var againDaily = false
+        var againEndless = false
         lastRequest?.let { req ->
             selectedCategory = req.categoryKey
             difficulty = req.diff
             customArtists = req.artists
             comboName = req.comboName
             gameMode = req.gameMode
+            againDaily = req.daily
+            againEndless = req.endless
         }
         clearRunState()
         screen = Screen.Home
-        startRun()
+        when {
+            againDaily -> startDaily()
+            againEndless -> startEndless()
+            else -> startRun()
+        }
     }
 
     fun quitRun() {
@@ -527,6 +591,8 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
         coverColor = null
         playbackError = null
         timerPaused = false
+        isPaused = false
+        resumeAudioAfterPause = false
     }
 
     // ---------- 倒计时 ----------
@@ -559,13 +625,41 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun askQuit() {
-        pauseTimerForDialog()
+        quitDialogWasPaused = isPaused
+        if (!isPaused) pauseTimerForDialog()
         quitDialog = true
     }
 
     fun cancelQuit() {
         quitDialog = false
-        resumeTimerAfterDialog()
+        if (!quitDialogWasPaused) resumeTimerAfterDialog()
+        quitDialogWasPaused = false
+    }
+
+    /** 手动暂停整局：同时冻结计时和正在播放的猜题片段。 */
+    fun pauseGame() {
+        if (isPaused || answered) return
+        isPaused = true
+        if (started && !timerPaused) {
+            timerPausedRemain = (deadline - SystemClock.elapsedRealtime()).coerceAtLeast(0L)
+            timerPaused = true
+            stopCountdown()
+        }
+        resumeAudioAfterPause = audio.state.value.phase == AudioController.Phase.PLAYING
+        if (resumeAudioAfterPause) audio.toggle()
+    }
+
+    /** 恢复暂停前的倒计时和音频播放状态。 */
+    fun resumeGame() {
+        if (!isPaused) return
+        isPaused = false
+        if (timerPaused && started && !answered) {
+            timerPaused = false
+            deadline = SystemClock.elapsedRealtime() + timerPausedRemain
+            launchCountdownLoop()
+        }
+        if (resumeAudioAfterPause && audio.state.value.phase == AudioController.Phase.PAUSED) audio.toggle()
+        resumeAudioAfterPause = false
     }
 
     fun confirmQuit() {
@@ -773,6 +867,37 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
         if (!answered) return
         audio.stop()
         playMode = PlayMode.NONE
+        // 无尽局答错 / 超时后 run.finished = true 且已出结算 → 直接进结算
+        if (currentRun.finished) {
+            showSummary = true
+            return
+        }
+        if (currentRun.endless) {
+            // 无尽：题目快用完时异步续题，续不到就收摊
+            if (currentRun.index >= currentRun.questions.size - 1) {
+                viewModelScope.launch {
+                    preparing = true
+                    prepText = "正在续题…"
+                    val extended = try {
+                        engine.extendRun(currentRun, count = 3) { m -> prepText = m }
+                    } catch (_: Exception) {
+                        currentRun
+                    }
+                    preparing = false
+                    if (extended.questions.size > currentRun.questions.size) {
+                        run = engine.advance(extended)
+                        setupQuestion()
+                    } else {
+                        toast("曲库里的歌用完了，本局结束")
+                        quitRun()
+                    }
+                }
+                return
+            }
+            run = engine.advance(currentRun)
+            setupQuestion()
+            return
+        }
         if (currentRun.isLast) {
             showSummary = true
             return

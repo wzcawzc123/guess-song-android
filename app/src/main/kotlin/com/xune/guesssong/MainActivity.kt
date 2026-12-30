@@ -24,16 +24,22 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalView
+import androidx.core.view.WindowCompat
 import androidx.core.content.ContextCompat
 import com.xune.guesssong.ui.GameScreen
 import com.xune.guesssong.ui.design.Palette
 import com.xune.guesssong.ui.GuessSongTheme
 import com.xune.guesssong.ui.HistoryScreen
 import com.xune.guesssong.ui.HomeScreen
+import com.xune.guesssong.ui.SetupScreen
+import com.xune.guesssong.ui.LeaderboardScreen
+import com.xune.guesssong.ui.AchievementsScreen
 import com.xune.guesssong.ui.ListsScreen
 import com.xune.guesssong.ui.LocalReduceMotion
 import com.xune.guesssong.ui.SettingsScreen
@@ -62,6 +68,14 @@ class MainActivity : ComponentActivity() {
 @Composable
 private fun GuessSongApp(vm: GameViewModel) {
     val context = LocalContext.current
+    val view = LocalView.current
+    // 浅色游戏大厅使用深色系统图标，深色答题舞台切回浅色系统图标。
+    SideEffect {
+        val controller = WindowCompat.getInsetsController((view.context as android.app.Activity).window, view)
+        val lightBars = vm.screen == Screen.Home || vm.screen == Screen.Setup || vm.screen == Screen.Leaderboard || vm.screen == Screen.Achievements
+        controller.isAppearanceLightStatusBars = lightBars
+        controller.isAppearanceLightNavigationBars = lightBars
+    }
 
     // Android 17 起访问回环/局域网需要本地网络权限，进入首页时主动申请一次
     val permissionLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { }
@@ -96,10 +110,13 @@ private fun GuessSongApp(vm: GameViewModel) {
         ) { screen ->
             when (screen) {
                 Screen.Home -> HomeScreen(vm)
+                Screen.Setup -> SetupScreen(vm)
                 Screen.Lists -> ListsScreen(vm)
                 Screen.Game -> GameScreen(vm)
                 Screen.Settings -> SettingsScreen(vm)
                 Screen.History -> HistoryScreen(vm)
+                Screen.Leaderboard -> LeaderboardScreen(vm)
+                Screen.Achievements -> AchievementsScreen(vm)
             }
         }
     }

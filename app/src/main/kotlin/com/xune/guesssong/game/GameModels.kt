@@ -73,10 +73,19 @@ data class Run(
     val reviewMode: ReviewMode? = null,
     val movedOut: Int = 0,
     val movedOutTitles: List<String> = emptyList(),
+    /** 无尽模式：没有「最后一题」，答错 / 超时才结束，题目在快用尽时按需追加 */
+    val endless: Boolean = false,
+    /** 每日挑战局（按日期固定种子出的题） */
+    val daily: Boolean = false,
 ) {
     val current: Question get() = questions[index]
     val total: Int get() = questions.size
-    val isLast: Boolean get() = index == questions.size - 1
+
+    /** 普通局看是不是最后一题；无尽局永远没有最后一题（靠答错收尾） */
+    val isLast: Boolean get() = !endless && index == questions.size - 1
+
+    /** 无尽局：剩余题目不足这个数就该追加一题了 */
+    val needsExtend: Boolean get() = endless && questions.size - index <= 2
 }
 
 data class SummarySong(
@@ -118,6 +127,10 @@ data class RunRequest(
     val comboName: String? = null,
     /** 本局玩法：猜歌名 / 猜歌手 / 猜年代 */
     val mode: GameMode = GameMode.TITLE,
+    /** 无尽模式：答错才结束，题目按需追加 */
+    val endless: Boolean = false,
+    /** 每日挑战：传当天日期换算出固定种子，同一天所有人出同一套题 */
+    val dailySeed: Long? = null,
 )
 
 class GameException(message: String) : Exception(message)

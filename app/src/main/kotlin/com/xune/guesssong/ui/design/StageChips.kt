@@ -93,6 +93,7 @@ fun CategoryChip(
     selected: Boolean,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
+    onLight: Boolean = false,
 ) {
     val haptics = rememberStageHaptics()
     val source = remember { MutableInteractionSource() }
@@ -100,11 +101,15 @@ fun CategoryChip(
     val visual = visualOf(categoryKey)
 
     val bg: Brush = if (selected) {
-        Brush.horizontalGradient(listOf(Palette.MintBright, Palette.Mint))
+        Brush.horizontalGradient(listOf(Lobby.MintBright, Lobby.Mint))
+    } else if (onLight) {
+        Brush.horizontalGradient(listOf(Color.White, Color.White))
     } else {
         Palette.surfaceBrush
     }
-    val contentColor = if (selected) Palette.OnMint else Palette.TextSecondary
+    val contentColor = if (selected) {
+        if (onLight) Color.White else Palette.OnMint
+    } else if (onLight) Lobby.Ink else Palette.TextSecondary
 
     Row(
         modifier = modifier
@@ -113,7 +118,7 @@ fun CategoryChip(
             .background(bg)
             .border(
                 StageBorder.hairline,
-                if (selected) Color.Transparent else Palette.Stroke,
+                if (selected) Color.Transparent else if (onLight) Lobby.Stroke else Palette.Stroke,
                 StageShape.pill,
             )
             .clickable(
@@ -131,7 +136,7 @@ fun CategoryChip(
         Icon(
             imageVector = visual.icon,
             contentDescription = null,
-            tint = if (selected) Palette.OnMint else visual.tint,
+            tint = if (selected) (if (onLight) Color.White else Palette.OnMint) else visual.tint,
             modifier = Modifier.size(StageSize.iconSm),
         )
         Spacer(Modifier.width(Dimens.xs + 2.dp))
@@ -154,6 +159,7 @@ fun SegmentCell(
     selected: Boolean,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
+    onLight: Boolean = false,
 ) {
     val haptics = rememberStageHaptics()
     val source = remember { MutableInteractionSource() }
@@ -163,10 +169,14 @@ fun SegmentCell(
         modifier = modifier
             .height(if (subtitle != null) 58.dp else 44.dp)
             .clip(StageShape.md)
-            .background(if (selected) Palette.MintSoft else Color.Transparent)
+            .background(
+                if (onLight) { if (selected) Lobby.Mint.copy(alpha = 0.16f) else Color.White }
+                else { if (selected) Palette.MintSoft else Color.Transparent },
+            )
             .border(
                 StageBorder.hairline,
-                if (selected) Palette.Mint.copy(alpha = 0.45f) else Palette.Stroke,
+                if (onLight) { if (selected) Lobby.MintDeep else Lobby.Stroke }
+                else { if (selected) Palette.Mint.copy(alpha = 0.45f) else Palette.Stroke },
                 StageShape.md,
             )
             .clickable(
@@ -185,13 +195,15 @@ fun SegmentCell(
             androidx.compose.material3.Text(
                 text = text,
                 style = StageType.body,
-                color = if (selected) Palette.Mint else Palette.TextPrimary,
+                color = if (onLight) { if (selected) Lobby.MintDeep else Lobby.Ink }
+                        else { if (selected) Palette.Mint else Palette.TextPrimary },
             )
             if (subtitle != null) {
                 androidx.compose.material3.Text(
                     text = subtitle,
                     style = StageType.micro,
-                    color = if (selected) Palette.Mint.copy(alpha = 0.75f) else Palette.TextTertiary,
+                    color = if (onLight) Lobby.Muted
+                            else if (selected) Palette.Mint.copy(alpha = 0.75f) else Palette.TextTertiary,
                 )
             }
         }

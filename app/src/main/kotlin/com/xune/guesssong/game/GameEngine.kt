@@ -92,6 +92,8 @@ class GameEngine(
         val seen = store.state.value.seen.toSet()
         val picked = mutableSetOf<String>()
         val categoryInfos = categories()
+        // 每日挑战：同一天给同一个种子，所有人抽到同一套题；普通局沿用默认随机
+        val rng: Random = request.dailySeed?.let { Random(it) } ?: random
 
         val planned: List<Planned>
         val label: String
@@ -111,16 +113,16 @@ class GameEngine(
                 val quotas = QuestionPlanner.allocate(QuestionPlanner.mixWeights(usable), QUESTIONS_PER_RUN)
                 val chosen = mutableListOf<Song>()
                 for ((key, quota) in quotas) {
-                    chosen += pickUnseen(pools[key].orEmpty(), quota, seen, picked, request.mode)
+                    chosen += pickUnseen(pools[key].orEmpty(), quota, seen, picked, request.mode, rng)
                 }
                 if (chosen.size < QUESTIONS_PER_RUN) {
                     for (key in usable) {
                         if (chosen.size >= QUESTIONS_PER_RUN) break
-                        chosen += pickUnseen(pools[key].orEmpty(), QUESTIONS_PER_RUN - chosen.size, seen, picked, request.mode)
+                        chosen += pickUnseen(pools[key].orEmpty(), QUESTIONS_PER_RUN - chosen.size, seen, picked, request.mode, rng)
                     }
                 }
                 if (chosen.size < QUESTIONS_PER_RUN) throw GameException("曲库里没出过的歌不够一局了，重置出歌记录再来")
-                planned = chosen.shuffled(random).map { Planned(it, all) }
+                planned = chosen.shuffled(rng).map { Planned(it, all) }
                 label = "全曲库混搭"
             }
             else -> {
@@ -128,7 +130,7 @@ class GameEngine(
                 val pool = pool(request.categoryKey, status = status)
                 val displayName = info?.label ?: request.categoryKey
                 if (pool.isEmpty()) throw GameException("曲库「$displayName」载入失败：网关没有返回曲目，请检查服务器地址与 API Key")
-                val picks = pickUnseen(pool, QUESTIONS_PER_RUN, seen, picked, request.mode)
+                val picks = pickUnseen(pool, QUESTIONS_PER_RUN, seen, picked, request.mode, rng)
                 if (picks.size < QUESTIONS_PER_RUN) throw GameException("这个曲库里没出过的歌凑不齐一局了，重置出歌记录或换个分类试试")
                 planned = picks.map { Planned(it, pool) }
                 label = displayName
@@ -139,7 +141,7 @@ class GameEngine(
         val mode = request.mode
         val questions = mutableListOf<Question>()
         for (item in planned) {
-            var question = prepareQuestion(item.song, item.distractPool, difficulty, questions.size, mode)
+            var question = prepareQuestion(item.song, item.distractPool, difficulty, questions.size, mode, rng)
             var tries = 0
             while (question == null && tries < 5) {
                 val replacement = item.distractPool
@@ -147,7 +149,7 @@ class GameEngine(
                     .randomOrNull(random)
                     ?: break
                 picked += replacement.songKey
-                question = prepareQuestion(replacement, item.distractPool, difficulty, questions.size, mode)
+                question = prepareQuestion(replacement, item.distractPool, difficulty, questions.size, mode, rng)
                 tries++
             }
             if (question == null) throw GameException(modeFailHint(mode))
@@ -161,6 +163,8 @@ class GameEngine(
             difficulty = difficulty,
             questions = questions,
             mode = mode,
+            endless = request.endless,
+            daily = request.dailySeed != null,
         )
     }
 
@@ -184,13 +188,14 @@ class GameEngine(
         seen: Set<String>,
         picked: MutableSet<String>,
         mode: GameMode = GameMode.TITLE,
+        rng: Random = random,
     ): List<Song> {
         if (count <= 0) return emptyList()
         // 先按玩法筛一遍：年代题没年份、歌手题没歌手的歌直接排除，
         // 否则会在 prepareQuestion 里失败再换歌，白跑一轮音源请求
         val candidates = pool
             .filter { it.songKey !in seen && it.songKey !in picked && canQuiz(it, mode) }
-            .shuffled(random)
+            .shuffled(rng)
         val chosen = mutableListOf<Song>()
         // 歌手去重：一局里同一位歌手最多出 MAX_PER_ARTIST 首，避免「整局都是周杰伦」。
         // 先按限额捡一遍；凑不够再放宽重捡（曲池小的分类不能因为限额直接报错）。
@@ -313,9 +318,10 @@ class GameEngine(
         difficulty: Difficulty,
         questionIndex: Int,
         mode: GameMode = GameMode.TITLE,
+        rng: Random = random,
     ): Question? {
         val resolved = resolveSources(song) ?: return null
-        val (options, correctIndex) = buildOptions(song, distractPool, mode)
+        val (options, correctIndex) = buildOptions(song, distractPool, mode, rng)
         if (options.size < 2 || correctIndex < 0) return null
         val timing = QuestionPlanner.timing(
             difficulty = difficulty,
@@ -343,13 +349,18 @@ class GameEngine(
     }
 
     /** 按玩法生成选项；无法生成时返回空列表，由调用方换歌 */
-    private fun buildOptions(song: Song, distractPool: List<Song>, mode: GameMode): Pair<List<String>, Int> =
+    private fun buildOptions(
+        song: Song,
+        distractPool: List<Song>,
+        mode: GameMode,
+        rng: Random = random,
+    ): Pair<List<String>, Int> =
         when (mode) {
-            GameMode.TITLE -> QuestionPlanner.makeOptions(song.title, distractPool.map { it.title }, random)
-            GameMode.ARTIST -> ArtistPlanner.makeOptions(song, distractPool, random)
+            GameMode.TITLE -> QuestionPlanner.makeOptions(song.title, distractPool.map { it.title }, rng)
+            GameMode.ARTIST -> ArtistPlanner.makeOptions(song, distractPool, rng)
             GameMode.ERA -> {
                 val bucket = EraPlanner.bucketOf(song.releaseYear)
-                if (bucket == null) emptyList<String>() to -1 else EraPlanner.makeOptions(bucket, random)
+                if (bucket == null) emptyList<String>() to -1 else EraPlanner.makeOptions(bucket, rng)
             }
         }
 
@@ -430,6 +441,7 @@ class GameEngine(
                 if (store.removeWrong(key)) {
                     movedOut = 1
                     movedOutTitle = question.song.title
+                    store.recordMovedOut()
                 }
             } else {
                 store.addWrong(question.song)
@@ -455,12 +467,16 @@ class GameEngine(
             movedOut = movedOutTotal,
             movedOutTitles = movedOutTitles,
         )
-        if (!run.isLast) {
+        // 普通局：到最后一题才结算；无尽局：答错 / 超时才结算，答对则继续（下一题由 ViewModel 按需追加）
+        val ended = if (run.endless) !correct else run.isLast
+        if (!ended) {
             return AnswerOutcome(updatedQuestion, updatedRun, correct, timedOut, delta, bd, movedOut, run.review, null)
         }
 
         val finished = updatedRun.copy(finished = true)
-        val songs = finished.questions.map { q ->
+        // 无尽局的题是按需追加的，结算只算「已经答过的」那些（未答的题不算进 total）
+        val attempted = if (run.endless) run.index + 1 else finished.questions.size
+        val songs = finished.questions.take(attempted).map { q ->
             SummarySong(song = q.song, correct = q.chosenIndex == q.correctIndex, chosenIndex = q.chosenIndex)
         }
         val summary: RunSummary
@@ -471,7 +487,7 @@ class GameEngine(
                 difficulty = run.difficulty,
                 score = 0,
                 correct = correctCount,
-                total = run.total,
+                total = attempted,
                 songs = songs,
                 review = true,
                 movedOut = movedOutTotal,
@@ -479,14 +495,17 @@ class GameEngine(
             )
         } else {
             val isNewBest = score > store.state.value.stats.bestRun
-            store.recordRun(run.label, run.difficulty.label, score, correctCount, run.total)
+            store.recordRun(
+                run.label, run.difficulty.label, score, correctCount, attempted,
+                streak = streakAfter, daily = run.daily, endless = run.endless,
+            )
             summary = RunSummary(
                 runId = run.id,
                 label = run.label,
                 difficulty = run.difficulty,
                 score = score,
                 correct = correctCount,
-                total = run.total,
+                total = attempted,
                 songs = songs,
                 isNewBest = isNewBest,
             )
@@ -495,6 +514,37 @@ class GameEngine(
     }
 
     fun advance(run: Run): Run = if (run.isLast) run else run.copy(index = run.index + 1)
+
+    /**
+     * 无尽模式：给当前局追加题目（沿用当前分类与玩法），避免与局内已有题目重复。
+     * 由 ViewModel 在剩余题数不足时调用；够不够撑下去由调用方判断（返回同一对象表示没追加到）。
+     */
+    suspend fun extendRun(run: Run, count: Int = 3, status: ((String) -> Unit)? = null): Run {
+        if (!run.endless) return run
+        val mode = run.mode
+        val seen = store.state.value.seen.toSet()
+        val picked = run.questions.map { it.song.songKey }.toMutableSet()
+
+        val poolList: List<Song> = if (run.categoryKey == Categories.MIX) {
+            val keys = categories().map { it.key }.ifEmpty { Categories.FALLBACK.map { it.key } }
+            loadPools(keys, status).values.flatten().distinctBy { it.songKey }
+        } else {
+            pool(run.categoryKey, status = status)
+        }
+        if (poolList.isEmpty()) return run
+
+        val picks = pickUnseen(poolList, count, seen, picked, mode)
+        if (picks.isEmpty()) return run
+
+        val newQuestions = mutableListOf<Question>()
+        for (song in picks) {
+            val q = prepareQuestion(song, poolList, run.difficulty, run.questions.size + newQuestions.size, mode)
+            if (q != null) newQuestions += q
+        }
+        if (newQuestions.isEmpty()) return run
+        store.markSeen(newQuestions.map { it.song.songKey })
+        return run.copy(questions = run.questions + newQuestions)
+    }
 
     companion object {
         const val QUESTIONS_PER_RUN = 10

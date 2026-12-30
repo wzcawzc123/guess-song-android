@@ -1,5 +1,37 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!--
+  色板：采样自 UI 设计图（见 听歌猜歌名资源包/assets/README.md）
+  主按钮青绿 #1AC3A6 · 舞台深青 #095F6C · 答错粉 #EB8694 · 奖励金 #FFE283 · 宝石紫 #B45FFA
+  与 Kotlin 侧的 Lobby / Arena 令牌（ui/design/MintTheme.kt）保持一致。
+-->
 <resources>
+    <!-- 系统窗口 -->
     <color name="window_background">#F7F7F9</color>
-    <color name="ic_launcher_background">#2F6BFF</color>
+    <color name="ic_launcher_background">#DDF8F1</color>
+
+    <!-- 主题色 -->
+    <color name="color_primary">#1AC3A6</color>
+    <color name="color_primary_light">#2ED5C3</color>
+    <color name="color_primary_dark">#0E8C7A</color>
+
+    <!-- 舞台（深色答题页） -->
+    <color name="color_stage_deep">#095F6C</color>
+    <color name="color_stage_teal">#187374</color>
+
+    <!-- 表面 -->
+    <color name="color_background_mint">#E8FAF5</color>
+    <color name="color_surface">#FFFFFF</color>
+
+    <!-- 语义 -->
+    <color name="color_wrong_pink">#EB8694</color>
+    <color name="color_wrong_pink_light">#FDE7EC</color>
+    <color name="color_reward_gold">#F5B921</color>
+    <color name="color_reward_gold_light">#FFE283</color>
+    <color name="color_gem_purple">#B45FFA</color>
+    <color name="color_correct_green">#1DB954</color>
+
+    <!-- 文字 -->
+    <color name="color_text_primary">#0B3B3F</color>
+    <color name="color_text_secondary">#5F7A76</color>
+    <color name="color_text_on_primary">#FFFFFF</color>
 </resources>

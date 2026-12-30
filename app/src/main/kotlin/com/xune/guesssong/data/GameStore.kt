@@ -15,6 +15,14 @@ data class GameStats(
     val correct: Int = 0,
     val answered: Int = 0,
     val bestRun: Int = 0,
+    /** 单局最高连对数（成就用） */
+    val bestStreak: Int = 0,
+    /** 完成过的「每日挑战」次数 */
+    val dailyRuns: Int = 0,
+    /** 无尽模式单局答对最多题数 */
+    val endlessBest: Int = 0,
+    /** 复习局累计移出错题本的题数 */
+    val movedOut: Int = 0,
 )
 
 @Serializable
@@ -97,7 +105,16 @@ class GameStore(context: Context) {
 
     fun resetSeen() = update { it.copy(seen = emptyList()) }
 
-    fun recordRun(label: String, difficulty: String, score: Int, correct: Int, total: Int): PersistedGame = update { current ->
+    fun recordRun(
+        label: String,
+        difficulty: String,
+        score: Int,
+        correct: Int,
+        total: Int,
+        streak: Int = 0,
+        daily: Boolean = false,
+        endless: Boolean = false,
+    ): PersistedGame = update { current ->
         val stats = current.stats
         val entry = HistoryEntry(System.currentTimeMillis(), label, difficulty, score, correct, total)
         current.copy(
@@ -107,9 +124,17 @@ class GameStore(context: Context) {
                 correct = stats.correct + correct,
                 answered = stats.answered + total,
                 bestRun = maxOf(stats.bestRun, score),
+                bestStreak = maxOf(stats.bestStreak, streak),
+                dailyRuns = stats.dailyRuns + if (daily) 1 else 0,
+                endlessBest = if (endless) maxOf(stats.endlessBest, correct) else stats.endlessBest,
             ),
             history = (listOf(entry) + current.history).take(HISTORY_MAX),
         )
+    }
+
+    /** 复习局把错题从错题本移出时累计一次（成就用） */
+    fun recordMovedOut() = update { current ->
+        current.copy(stats = current.stats.copy(movedOut = current.stats.movedOut + 1))
     }
 
     // ---------- 错题本 / 收藏 ----------

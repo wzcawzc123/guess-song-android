@@ -1,0 +1,308 @@
+﻿文件名,所在文件夹,中文名称/说明,来源图号,尺寸(px),方法,透明底,尺寸达标
+screen_01_home_v1.png,01_screens,首页屏 v1,图1,832x1792,AI重绘,否,是
+screen_02_quiz_v1.png,01_screens,答题屏 v1,图1,832x1792,AI重绘,否,是
+screen_03_correct_v1.png,01_screens,答对屏 v1,图1,832x1792,AI重绘,否,是
+screen_04_wrong_pink_v1.png,01_screens,答错屏 粉色 v1,图1,832x1792,AI重绘,否,是
+screen_05_result_dark_v1.png,01_screens,结算屏 深色 v1,图1,832x1792,AI重绘,否,是
+screen_06_home_v2.png,01_screens,首页屏 v2,图4,832x1792,AI重绘,否,是
+screen_07_mode_select_v1.png,01_screens,选择模式屏 v1,图4,832x1792,AI重绘,否,是
+screen_08_quiz_v2.png,01_screens,答题屏 v2,图4,832x1792,AI重绘,否,是
+screen_09_correct_v2.png,01_screens,答对屏 v2,图4,832x1792,AI重绘,否,是
+screen_10_result_v2.png,01_screens,结算屏 v2,图4,832x1792,AI重绘,否,是
+screen_11_home_v3.png,01_screens,首页屏 v3,图5,832x1792,AI重绘,否,是
+screen_12_quiz_v3.png,01_screens,答题屏 v3,图5,832x1792,AI重绘,否,是
+screen_13_correct_v3.png,01_screens,答对屏 v3,图5,832x1792,AI重绘,否,是
+screen_14_wrong_v2.png,01_screens,答错屏 v2,图5,832x1792,AI重绘,否,是
+screen_15_result_v3.png,01_screens,结算屏 v3,图5,832x1792,AI重绘,否,是
+screen_16_home_v4.png,01_screens,首页屏 v4,图6,832x1792,AI重绘,否,是
+screen_17_mode_select_v2.png,01_screens,选择模式屏 v2,图6,832x1792,AI重绘,否,是
+screen_18_quiz_v4.png,01_screens,答题屏 v4,图6,832x1792,AI重绘,否,是
+screen_19_correct_v4.png,01_screens,答对屏 v4,图6,832x1792,AI重绘,否,是
+screen_20_result_v4.png,01_screens,结算屏 v4,图6,832x1792,AI重绘,否,是
+character_01_fullbody_girl.png,02_characters,角色全身立绘,图1,768x1536,AI重绘,否,是
+character_02_bust_a.png,02_characters,角色半身像 A,图1,1024x1024,AI重绘,否,是
+character_03_bust_b.png,02_characters,角色半身像 B,图1,1024x1024,AI重绘,否,是
+character_04_bust_c.png,02_characters,角色半身像 C,图1,1024x1024,AI重绘,否,是
+character_05_chibi_cat_star.png,02_characters,Q版猫耳抱星,图1,1024x1024,AI重绘,否,是
+character_06_main_girl_eyes_closed.png,02_characters,主角色闭眼听歌,图2,1024x1024,AI重绘,否,是
+character_07_chibi_sitting.png,02_characters,Q版抱膝坐,图2,1024x1024,AI重绘,否,是
+character_08_chibi_cat_sleeping.png,02_characters,Q版猫耳趴枕睡,图2,1024x1024,AI重绘,否,是
+character_09_main_girl_chin_hands.png,02_characters,主角色托腮,图3,1024x1024,AI重绘,否,是
+character_10_chibi_cheer_sticks.png,02_characters,Q版挥应援棒,图3,1024x1024,AI重绘,否,是
+character_11_chibi_encourage.png,02_characters,Q版加油小头像,图3,1024x1024,AI重绘,否,是
+character_12_main_girl_side.png,02_characters,主角色侧脸听歌,图4,1024x1024,AI重绘,否,是
+character_13_chibi_wave.png,02_characters,Q版挥手,图4,1024x1024,AI重绘,否,是
+character_14_state_chibi_cheer.png,02_characters,状态Q版 欢呼,图4,1024x1024,AI重绘,否,是
+character_15_state_chibi_sing.png,02_characters,状态Q版 唱歌,图4,1024x1024,AI重绘,否,是
+character_16_state_chibi_confused.png,02_characters,状态Q版 疑惑,图4,1024x1024,AI重绘,否,是
+character_17_state_chibi_sleep.png,02_characters,状态Q版 睡觉,图4,1024x1024,AI重绘,否,是
+character_18_cat_mascot.png,02_characters,猫咪吉祥物,图4,1024x1024,AI重绘,否,是
+character_19_main_girl_recline.png,02_characters,主角色托腮侧卧感立绘,图5,1024x1024,AI重绘,否,是
+character_20_chibi_peek_top.png,02_characters,Q版探头 上,图5,1024x1024,AI重绘,否,是
+character_21_chibi_headphones_mid.png,02_characters,Q版戴耳机 中,图5,1024x1024,AI重绘,否,是
+character_22_cat_headphones.png,02_characters,猫戴耳机听歌,图5,1024x1024,AI重绘,否,是
+character_23_cat_star.png,02_characters,猫抱星星,图5,1024x1024,AI重绘,否,是
+character_24_cat_sleep.png,02_characters,猫睡觉,图5,1024x1024,AI重绘,否,是
+character_25_main_girl_bow.png,02_characters,主角色紫蝴蝶结,图6,1024x1024,AI重绘,否,是
+character_26_chibi_cheer_bow.png,02_characters,Q版蝴蝶结欢呼,图6,1024x1024,AI重绘,否,是
+character_27_chibi_sleep_pillow.png,02_characters,Q版趴枕睡 蝴蝶结,图6,1024x1024,AI重绘,否,是
+character_28_chibi_sleep_small.png,02_characters,Q版睡觉小图,图6,1024x1024,AI重绘,否,是
+icon_01_home.png,03_icons,首页,图2,512x512,矢量重绘,是,是
+icon_02_play.png,03_icons,播放,图2,512x512,矢量重绘,是,是
+icon_03_pause.png,03_icons,暂停,图2,512x512,矢量重绘,是,是
+icon_04_settings.png,03_icons,设置,图2,512x512,矢量重绘,是,是
+icon_05_trophy.png,03_icons,奖杯,图2,512x512,矢量重绘,是,是
+icon_06_chart.png,03_icons,排行榜图表,图2,512x512,矢量重绘,是,是
+icon_07_star.png,03_icons,星星,图2,512x512,矢量重绘,是,是
+icon_08_heart.png,03_icons,爱心,图2,512x512,矢量重绘,是,是
+icon_09_music_note.png,03_icons,音符,图2,512x512,矢量重绘,是,是
+icon_10_list.png,03_icons,列表,图2,512x512,矢量重绘,是,是
+icon_11_back.png,03_icons,返回,图2,512x512,矢量重绘,是,是
+icon_12_refresh.png,03_icons,刷新,图2,512x512,矢量重绘,是,是
+icon_13_crown.png,03_icons,皇冠,图2,512x512,矢量重绘,是,是
+icon_14_gift.png,03_icons,礼物,图2,512x512,矢量重绘,是,是
+icon_15_calendar.png,03_icons,日历,图2,512x512,矢量重绘,是,是
+icon_16_question.png,03_icons,问号,图2,512x512,矢量重绘,是,是
+icon_17_exclaim.png,03_icons,感叹号,图2,512x512,矢量重绘,是,是
+icon_18_check.png,03_icons,对勾,图2,512x512,矢量重绘,是,是
+icon_19_volume.png,03_icons,音量,图2,512x512,矢量重绘,是,是
+icon_20_mute.png,03_icons,静音,图2,512x512,矢量重绘,是,是
+icon_21_headphones.png,03_icons,耳机,图2,512x512,矢量重绘,是,是
+icon_22_share.png,03_icons,分享,图2,512x512,矢量重绘,是,是
+icon_23_close.png,03_icons,关闭,图2,512x512,矢量重绘,是,是
+icon_24_fullscreen.png,03_icons,全屏,图2,512x512,矢量重绘,是,是
+icon_25_play_v2.png,03_icons,播放 v2,图3,512x512,矢量重绘,是,是
+icon_26_pause_v2.png,03_icons,暂停 v2,图3,512x512,矢量重绘,是,是
+icon_27_back_v2.png,03_icons,返回 v2,图3,512x512,矢量重绘,是,是
+icon_28_settings_v2.png,03_icons,设置 v2,图3,512x512,矢量重绘,是,是
+icon_29_trophy_v2.png,03_icons,奖杯 v2,图3,512x512,矢量重绘,是,是
+icon_30_gift_v2.png,03_icons,礼物 v2,图3,512x512,矢量重绘,是,是
+icon_31_crown_v2.png,03_icons,皇冠 v2,图3,512x512,矢量重绘,是,是
+icon_32_music_note_v2.png,03_icons,音符 v2,图3,512x512,矢量重绘,是,是
+icon_33_search.png,03_icons,搜索,图3,512x512,矢量重绘,是,是
+icon_34_star_yellow.png,03_icons,黄星,图3,512x512,矢量重绘,是,是
+icon_35_heart_pink.png,03_icons,粉心,图3,512x512,矢量重绘,是,是
+icon_36_list_v2.png,03_icons,列表 v2,图3,512x512,矢量重绘,是,是
+icon_37_chart_v2.png,03_icons,图表 v2,图3,512x512,矢量重绘,是,是
+icon_38_question_v2.png,03_icons,问号 v2,图3,512x512,矢量重绘,是,是
+icon_39_volume_v2.png,03_icons,音量 v2,图3,512x512,矢量重绘,是,是
+icon_40_volume_low.png,03_icons,小音量,图3,512x512,矢量重绘,是,是
+icon_41_shuffle.png,03_icons,随机,图3,512x512,矢量重绘,是,是
+icon_42_rewind.png,03_icons,重听,图3,512x512,矢量重绘,是,是
+icon_43_info.png,03_icons,信息,图3,512x512,矢量重绘,是,是
+icon_44_close_v2.png,03_icons,关闭 v2,图3,512x512,矢量重绘,是,是
+icon_45_check_v2.png,03_icons,对勾 v2,图3,512x512,矢量重绘,是,是
+icon_46_play_v3.png,03_icons,播放 v3,图4,512x512,矢量重绘,是,是
+icon_47_pause_v3.png,03_icons,暂停 v3,图4,512x512,矢量重绘,是,是
+icon_48_back_v3.png,03_icons,返回 v3,图4,512x512,矢量重绘,是,是
+icon_49_settings_v3.png,03_icons,设置 v3,图4,512x512,矢量重绘,是,是
+icon_50_trophy_v3.png,03_icons,奖杯 v3,图4,512x512,矢量重绘,是,是
+icon_51_music_note_v3.png,03_icons,音符 v3,图4,512x512,矢量重绘,是,是
+icon_52_settings_heart.png,03_icons,设置爱心,图4,512x512,矢量重绘,是,是
+icon_53_crown_small.png,03_icons,小皇冠图标,图4,512x512,矢量重绘,是,是
+icon_54_shield.png,03_icons,盾牌,图4,512x512,矢量重绘,是,是
+icon_55_paw.png,03_icons,爪印,图4,512x512,矢量重绘,是,是
+icon_56_music_note_v4.png,03_icons,音符 v4,图4,512x512,矢量重绘,是,是
+icon_57_cat.png,03_icons,猫图标,图4,512x512,矢量重绘,是,是
+icon_58_search_v2.png,03_icons,搜索 v2,图4,512x512,矢量重绘,是,是
+icon_59_sparkle.png,03_icons,闪光图标,图4,512x512,矢量重绘,是,是
+icon_60_megaphone.png,03_icons,喇叭,图4,512x512,矢量重绘,是,是
+icon_61_cat_face.png,03_icons,猫脸图标,图5,512x512,矢量重绘,是,是
+icon_62_key.png,03_icons,钥匙,图5,512x512,矢量重绘,是,是
+icon_63_mail.png,03_icons,邮件,图5,512x512,矢量重绘,是,是
+icon_64_location.png,03_icons,定位,图6,512x512,矢量重绘,是,是
+icon_65_calendar_v2.png,03_icons,日历 v2,图6,512x512,矢量重绘,是,是
+banner_42_correct.png,04_buttons_components,横幅 答对了,图3,1344x512,代码重绘,是,是
+banner_43_wrong.png,04_buttons_components,横幅 答错了,图3,1200x400,代码重绘,是,是
+button_01_start_challenge.png,04_buttons_components,开始挑战按钮,图2,1200x330,代码重绘,是,是
+button_02_play_again.png,04_buttons_components,再来一局按钮,图2,1200x330,代码重绘,是,是
+button_03_back_home.png,04_buttons_components,返回大厅按钮,图2,1200x330,代码重绘,是,是
+button_21_prev_track.png,04_buttons_components,上一首按钮,图2,512x512,代码重绘,是,是
+button_22_play_round.png,04_buttons_components,圆形播放按钮,图2,512x512,代码重绘,是,是
+button_23_next_track.png,04_buttons_components,下一首按钮,图2,512x512,代码重绘,是,是
+button_24_start_challenge_v2.png,04_buttons_components,开始挑战按钮 v2,图3,1200x330,代码重绘,是,是
+button_25_view_detail.png,04_buttons_components,查看详情按钮,图3,1200x330,代码重绘,是,是
+button_26_back.png,04_buttons_components,返回按钮,图3,1200x330,代码重绘,是,是
+button_27_selected_disabled.png,04_buttons_components,已选择禁用按钮,图3,1200x330,代码重绘,是,是
+card_18_song_result.png,04_buttons_components,歌曲结果卡片,图2,1200x860,代码重绘,是,是
+chip_04_difficulty_easy.png,04_buttons_components,难度 简单,图2,1024x420,代码重绘,是,是
+chip_05_difficulty_normal.png,04_buttons_components,难度 普通,图2,1024x420,代码重绘,是,是
+chip_06_difficulty_hard.png,04_buttons_components,难度 困难,图2,1024x420,代码重绘,是,是
+chip_28_category_all.png,04_buttons_components,分类 全部,图3,1024x420,代码重绘,是,是
+chip_29_category_pop.png,04_buttons_components,分类 流行,图3,1024x420,代码重绘,是,是
+chip_30_category_anime.png,04_buttons_components,分类 动漫,图3,1024x420,代码重绘,是,是
+chip_31_category_classic.png,04_buttons_components,分类 经典,图3,1024x420,代码重绘,是,是
+chip_32_difficulty_easy_v2.png,04_buttons_components,难度 简单 v2,图3,1024x420,代码重绘,是,是
+chip_33_difficulty_normal_v2.png,04_buttons_components,难度 普通 v2,图3,1024x420,代码重绘,是,是
+chip_34_difficulty_hard_v2.png,04_buttons_components,难度 困难 v2,图3,1024x420,代码重绘,是,是
+chip_39_points_plus20.png,04_buttons_components,积分 +20,图3,1024x400,代码重绘,是,是
+chip_40_music_plus3.png,04_buttons_components,音符 +3,图3,1024x400,代码重绘,是,是
+chip_41_time_plus5.png,04_buttons_components,时间 +5s,图3,1024x400,代码重绘,是,是
+chip_44_score_plus20.png,04_buttons_components,得分 +20分,图3,1024x400,代码重绘,是,是
+chip_67_daily_challenge.png,04_buttons_components,标签 每日挑战,图5,1024x400,代码重绘,是,是
+chip_68_streak_x5.png,04_buttons_components,标签 连击x5,图5,1024x400,代码重绘,是,是
+chip_69_level_lv5.png,04_buttons_components,标签 Lv.5,图5,1024x400,代码重绘,是,是
+component_19_waveform.png,04_buttons_components,声波条,图2,1200x440,代码重绘,是,是
+component_20_progress_slider.png,04_buttons_components,播放进度条,图2,1200x320,代码重绘,是,是
+component_52_pill_button_teal.png,04_buttons_components,胶囊按钮 青绿,图1,1024x400,代码重绘,是,是
+component_53_toggle_pair.png,04_buttons_components,开关组,图1,1100x400,代码重绘,是,是
+component_54_pill_button_white.png,04_buttons_components,胶囊按钮 白,图1,1024x400,代码重绘,是,是
+component_55_toggle_pair_v2.png,04_buttons_components,开关组 v2,图1,1100x400,代码重绘,是,是
+component_56_pill_button_white_v2.png,04_buttons_components,胶囊按钮 白 v2,图1,1024x400,代码重绘,是,是
+component_57_sliders_pair.png,04_buttons_components,滑动条组,图1,1024x560,代码重绘,是,是
+component_58_stars_row.png,04_buttons_components,星星行,图1,1100x460,代码重绘,是,是
+component_59_vinyl_disc.png,04_buttons_components,唱片组件,图1,768x640,代码重绘,是,是
+component_60_hearts_row.png,04_buttons_components,爱心音符行,图1,1100x400,代码重绘,是,是
+component_61_progress_bars.png,04_buttons_components,进度条组,图4,1260x600,代码重绘,是,是
+component_62_level_bar_lv5.png,04_buttons_components,等级条 Lv.5,图4,1200x340,代码重绘,是,是
+component_63_prop_icons_row.png,04_buttons_components,道具图标行,图4,1200x360,代码重绘,是,是
+component_64_toggles_panel.png,04_buttons_components,开关滑动面板,图5,1260x560,代码重绘,是,是
+component_65_buttons_panel.png,04_buttons_components,按钮面板,图5,1024x900,代码重绘,是,是
+component_66_stars_checks.png,04_buttons_components,星星对勾组,图5,640x800,代码重绘,是,是
+component_70_toggles_v2.png,04_buttons_components,开关组 v2,图6,1100x400,代码重绘,是,是
+component_71_slider_wide.png,04_buttons_components,宽滑动条,图6,1250x340,代码重绘,是,是
+component_72_toggle_star_clock.png,04_buttons_components,开关星星时钟行,图6,1250x360,代码重绘,是,是
+feedback_11_correct.png,04_buttons_components,反馈条 答对了,图2,1200x400,代码重绘,是,是
+feedback_12_wrong.png,04_buttons_components,反馈条 答错了,图2,1200x400,代码重绘,是,是
+feedback_13_perfect_streak.png,04_buttons_components,反馈条 完美连击,图2,1200x400,代码重绘,是,是
+hud_07_timer_15.png,04_buttons_components,HUD 倒计时15,图2,1024x420,代码重绘,是,是
+hud_08_streak_x3.png,04_buttons_components,HUD 连击x3,图2,1024x420,代码重绘,是,是
+hud_09_score_plus20.png,04_buttons_components,HUD +20分,图2,1024x420,代码重绘,是,是
+hud_10_progress_bar.png,04_buttons_components,HUD 题号进度条,图2,1320x340,代码重绘,是,是
+level_17_progress_bar_lv5.png,04_buttons_components,等级进度条 Lv.5,图2,1200x340,代码重绘,是,是
+level_47_badge_lv3.png,04_buttons_components,等级徽章 Lv.3,图3,640x560,代码重绘,是,是
+prop_48_5050.png,04_buttons_components,道具 50:50,图3,640x800,代码重绘,是,是
+prop_49_singer_year.png,04_buttons_components,道具 歌手年份,图3,640x800,代码重绘,是,是
+prop_50_extend_time.png,04_buttons_components,道具 延长时间,图3,640x800,代码重绘,是,是
+prop_51_replay.png,04_buttons_components,道具 重听,图3,640x800,代码重绘,是,是
+radio_37_empty.png,04_buttons_components,单选 未选,图3,512x512,代码重绘,是,是
+radio_38_checked.png,04_buttons_components,单选 已选,图3,512x512,代码重绘,是,是
+ribbon_14_level_success.png,04_buttons_components,丝带 闯关成功,图2,1200x360,代码重绘,是,是
+ribbon_15_challenge_fail.png,04_buttons_components,丝带 挑战失败,图2,1200x360,代码重绘,是,是
+ribbon_16_daily_challenge.png,04_buttons_components,丝带 每日挑战,图2,1200x360,代码重绘,是,是
+speech_45_bubble_encourage.png,04_buttons_components,鼓励气泡 太棒了,图3,1100x440,代码重绘,是,是
+star_46_progress_bar.png,04_buttons_components,星级进度条,图3,1220x360,代码重绘,是,是
+toggle_35_switch_on.png,04_buttons_components,开关 开,图3,640x400,代码重绘,是,是
+toggle_36_switch_off.png,04_buttons_components,开关 关,图3,640x400,代码重绘,是,是
+badge_01_crown_gold.png,05_badges_rewards,金皇冠,图1,640x640,AI重绘,是,是
+badge_02_crown_purple.png,05_badges_rewards,紫皇冠,图1,640x640,AI重绘,是,是
+badge_03_medal_gold.png,05_badges_rewards,金奖牌,图1,640x640,AI重绘,是,是
+badge_04_medal_blue.png,05_badges_rewards,蓝奖牌,图1,640x640,AI重绘,是,是
+badge_05_star_gold.png,05_badges_rewards,金星徽章,图1,640x640,AI重绘,是,是
+badge_06_star_silver.png,05_badges_rewards,银星徽章,图1,640x640,AI重绘,是,是
+badge_07_star_bronze.png,05_badges_rewards,铜星徽章,图1,640x640,AI重绘,是,是
+badge_08_star_small_a.png,05_badges_rewards,小金星 A,图1,640x640,AI重绘,是,是
+badge_09_star_small_b.png,05_badges_rewards,小金星 B,图1,640x640,AI重绘,是,是
+badge_10_gem_purple.png,05_badges_rewards,紫宝石,图1,640x640,AI重绘,是,是
+badge_11_gift_green.png,05_badges_rewards,绿礼盒,图1,640x640,AI重绘,是,是
+badge_12_gift_pink.png,05_badges_rewards,粉礼盒,图1,640x640,AI重绘,是,是
+badge_13_treasure_chest.png,05_badges_rewards,宝箱,图1,640x640,AI重绘,是,是
+badge_14_gift_purple.png,05_badges_rewards,紫礼盒,图1,640x640,AI重绘,是,是
+badge_15_crown_gold_big.png,05_badges_rewards,大金皇冠徽章,图2,640x640,AI重绘,是,是
+badge_16_star_purple_big.png,05_badges_rewards,大紫星徽章,图2,640x640,AI重绘,是,是
+badge_17_music_blue_big.png,05_badges_rewards,大蓝音符徽章,图2,640x640,AI重绘,是,是
+badge_18_star_wings.png,05_badges_rewards,翅膀星徽章,图2,640x640,AI重绘,是,是
+badge_19_heart_red.png,05_badges_rewards,红心徽章,图2,640x640,AI重绘,是,是
+badge_20_gem_purple_big.png,05_badges_rewards,大紫宝石,图2,640x640,AI重绘,是,是
+badge_21_trophy_gold.png,05_badges_rewards,金奖杯,图3,640x640,AI重绘,是,是
+badge_22_medal_silver_v2.png,05_badges_rewards,银奖牌 v2,图3,640x640,AI重绘,是,是
+badge_23_medal_bronze_v2.png,05_badges_rewards,铜奖牌 v2,图3,640x640,AI重绘,是,是
+badge_24_treasure_chest_v2.png,05_badges_rewards,宝箱 v2,图3,640x640,AI重绘,是,是
+badge_25_gift_pastel.png,05_badges_rewards,粉彩礼盒,图3,640x640,AI重绘,是,是
+badge_26_star_gold_big.png,05_badges_rewards,大金星,图3,640x640,AI重绘,是,是
+badge_27_music_note.png,05_badges_rewards,音符徽章,图3,640x640,AI重绘,是,是
+badge_28_crown_gold_v2.png,05_badges_rewards,金皇冠 v2,图3,640x640,AI重绘,是,是
+badge_29_gem_blue.png,05_badges_rewards,蓝宝石,图3,640x640,AI重绘,是,是
+badge_30_crown_gold_v3.png,05_badges_rewards,金皇冠 v3,图4,640x640,AI重绘,是,是
+badge_31_medal_silver_v3.png,05_badges_rewards,银奖牌 v3,图4,640x640,AI重绘,是,是
+badge_32_medal_gold_v3.png,05_badges_rewards,金奖牌 v3,图4,640x640,AI重绘,是,是
+badge_33_star_purple_v2.png,05_badges_rewards,紫星徽章 v2,图4,640x640,AI重绘,是,是
+badge_34_star_wings_v2.png,05_badges_rewards,翅膀星徽章 v2,图4,640x640,AI重绘,是,是
+badge_35_star_blue.png,05_badges_rewards,蓝星徽章,图4,640x640,AI重绘,是,是
+badge_36_crown_small.png,05_badges_rewards,小金皇冠,图5,640x640,AI重绘,是,是
+badge_37_star_purple_small.png,05_badges_rewards,小紫星徽章,图5,640x640,AI重绘,是,是
+badge_38_gem_purple_small.png,05_badges_rewards,小紫宝石,图5,640x640,AI重绘,是,是
+badge_39_gem_pink_small.png,05_badges_rewards,小粉宝石,图5,640x640,AI重绘,是,是
+badge_40_treasure_chest_small.png,05_badges_rewards,小宝箱,图5,640x640,AI重绘,是,是
+badge_41_gift_pink_small.png,05_badges_rewards,小粉礼盒,图5,640x640,AI重绘,是,是
+badge_42_star_reward.png,05_badges_rewards,奖励金星,图5,640x640,AI重绘,是,是
+badge_43_music_teal.png,05_badges_rewards,青绿音符徽章,图5,640x640,AI重绘,是,是
+badge_44_crown_reward.png,05_badges_rewards,奖励皇冠,图5,640x640,AI重绘,是,是
+badge_45_gem_purple_reward.png,05_badges_rewards,奖励紫宝石,图5,640x640,AI重绘,是,是
+badge_46_star_coin.png,05_badges_rewards,星星币,图6,720x452,AI重绘,是,"是(宽条形,长边≥512)"
+badge_47_crown_gold_v4.png,05_badges_rewards,金皇冠 v4,图6,640x640,AI重绘,是,是
+badge_48_medal_star_blue.png,05_badges_rewards,蓝星奖牌,图6,640x640,AI重绘,是,是
+badge_49_star_purple_v3.png,05_badges_rewards,紫星徽章 v3,图6,640x640,AI重绘,是,是
+badge_50_gift_pink_v2.png,05_badges_rewards,粉礼盒 v2,图6,640x640,AI重绘,是,是
+badge_51_star_teal.png,05_badges_rewards,青绿星徽章,图6,640x640,AI重绘,是,是
+badge_52_star_gold_v2.png,05_badges_rewards,金星徽章 v2,图6,640x640,AI重绘,是,是
+badge_53_star_pink.png,05_badges_rewards,粉星徽章,图6,640x640,AI重绘,是,是
+badge_54_gem_purple_v2.png,05_badges_rewards,紫宝石 v2,图6,640x640,AI重绘,是,是
+bg_01_sky_city_v1.png,06_backgrounds,天空城市背景 v1,图1,1190x1600,AI重绘+放大,否,是
+bg_02_concert_purple.png,06_backgrounds,紫色演唱会背景,图1,1190x1600,AI重绘+放大,否,是
+bg_03_vinyl_player.png,06_backgrounds,唱片机背景,图1,1190x1600,AI重绘+放大,否,是
+bg_04_sky_city_v2.png,06_backgrounds,天空城市背景 v2,图1,1190x1600,AI重绘+放大,否,是
+bg_05_mint_waves.png,06_backgrounds,薄荷波浪背景,图2,1190x1600,AI重绘+放大,否,是
+bg_06_night_silhouette.png,06_backgrounds,夜空剪影背景,图2,1190x1600,AI重绘+放大,否,是
+bg_07_concert_purple_v2.png,06_backgrounds,紫色演唱会背景 v2,图2,960x2400,AI重绘+放大,否,是
+bg_08_vinyl_player_v2.png,06_backgrounds,唱片机背景 v2,图2,960x2398,AI重绘+放大,否,是
+bg_09_sky_city_wide.png,06_backgrounds,天空城市宽背景,图3,1536x640,AI重绘,否,是
+bg_10_teal_waves_wide.png,06_backgrounds,青绿波浪宽背景,图3,1536x640,AI重绘,否,是
+bg_11_vinyl_corner.png,06_backgrounds,唱片角落背景,图3,1536x640,AI重绘,否,是
+bg_12_sky_clouds.png,06_backgrounds,蓝天白云背景,图4,1190x1600,AI重绘+放大,否,是
+bg_13_night_sky.png,06_backgrounds,星空背景,图4,1190x1600,AI重绘+放大,否,是
+bg_14_city_night.png,06_backgrounds,城市夜景背景,图4,1190x1600,AI重绘+放大,否,是
+bg_15_vinyl_city.png,06_backgrounds,唱片城市背景,图4,1190x1600,AI重绘+放大,否,是
+bg_16_sky_clouds_v2.png,06_backgrounds,蓝天白云背景 v2,图5,1190x1600,AI重绘+放大,否,是
+bg_17_city_sky.png,06_backgrounds,城市天空背景,图5,1190x1600,AI重绘+放大,否,是
+bg_18_star_sky.png,06_backgrounds,星空云海背景,图5,1190x1600,AI重绘+放大,否,是
+bg_19_sky_clouds_v3.png,06_backgrounds,蓝天白云背景 v3,图6,1190x1600,AI重绘+放大,否,是
+bg_20_night_girl_sky.png,06_backgrounds,夜空少女背景,图6,1190x1600,AI重绘+放大,否,是
+bg_21_concert_purple_v3.png,06_backgrounds,紫色演唱会背景 v3,图6,1190x1600,AI重绘+放大,否,是
+bg_22_vinyl_sky.png,06_backgrounds,唱片天空背景,图6,1190x1600,AI重绘+放大,否,是
+element_01_bubble_ring.png,07_elements_effects,泡泡光环,图1,700x600,代码重绘,是,是
+element_02_star_sparkle_pink.png,07_elements_effects,粉色星光,图1,512x512,代码重绘,是,是
+element_03_music_note_pink.png,07_elements_effects,粉色音符,图1,512x560,代码重绘,是,是
+element_04_waveform_mint.png,07_elements_effects,薄荷声波,图1,1200x420,代码重绘,是,是
+element_05_vinyl_record_big.png,07_elements_effects,大黑胶唱片,图2,1024x1024,代码重绘,是,是
+element_06_star_white.png,07_elements_effects,白星特效,图2,512x512,代码重绘,是,是
+element_07_star_yellow.png,07_elements_effects,黄星特效,图2,512x512,代码重绘,是,是
+element_08_music_note_teal.png,07_elements_effects,青绿音符,图2,512x560,代码重绘,是,是
+element_09_sparkle_teal.png,07_elements_effects,青绿闪光,图2,512x512,代码重绘,是,是
+element_10_ring_bubble.png,07_elements_effects,光环泡泡,图2,640x640,代码重绘,是,是
+element_11_vinyl_record_v2.png,07_elements_effects,黑胶唱片 v2,图3,900x900,代码重绘,是,是
+element_12_equalizer_bars.png,07_elements_effects,均衡器柱,图3,1100x640,代码重绘,是,是
+element_13_headphones_teal.png,07_elements_effects,青绿耳机,图3,900x860,代码重绘,是,是
+element_14_vinyl_record_v3.png,07_elements_effects,黑胶唱片 v3,图3,960x960,代码重绘,是,是
+element_15_countdown_ring.png,07_elements_effects,倒计时圆环,图3,720x760,代码重绘,是,是
+element_16_play_button_big.png,07_elements_effects,大播放按钮,图3,720x720,代码重绘,是,是
+element_17_waveform_v2.png,07_elements_effects,声波 v2,图3,1200x420,代码重绘,是,是
+element_18_progress_bar_music.png,07_elements_effects,音乐进度条,图3,1400x340,代码重绘,是,是
+element_19_vinyl_record_v4.png,07_elements_effects,黑胶唱片 v4,图4,820x820,代码重绘,是,是
+element_20_headphones_v2.png,07_elements_effects,耳机 v2,图4,900x860,代码重绘,是,是
+element_21_gift_small.png,07_elements_effects,小礼盒元素,图4,560x680,代码重绘,是,是
+element_22_treasure_chest.png,07_elements_effects,宝箱元素,图4,1024x760,代码重绘,是,是
+element_23_effects_strip.png,07_elements_effects,特效音符声波条,图4,1400x440,代码重绘,是,是
+element_24_waveform_header.png,07_elements_effects,页眉声波,图5,1200x420,代码重绘,是,是
+element_25_headphones_header.png,07_elements_effects,页眉耳机,图5,900x860,代码重绘,是,是
+element_26_vinyl_record_v5.png,07_elements_effects,黑胶唱片 v5,图5,860x860,代码重绘,是,是
+element_27_vinyl_record_v6.png,07_elements_effects,黑胶唱片 v6,图5,820x820,代码重绘,是,是
+element_28_music_note_teal_v2.png,07_elements_effects,青绿音符 v2,图5,512x560,代码重绘,是,是
+element_29_waveform_v3.png,07_elements_effects,声波 v3,图5,1200x420,代码重绘,是,是
+element_30_headphones_v3.png,07_elements_effects,耳机 v3,图5,900x860,代码重绘,是,是
+element_31_vinyl_record_v7.png,07_elements_effects,黑胶唱片 v7,图6,900x900,代码重绘,是,是
+element_32_countdown_ring_v2.png,07_elements_effects,倒计时圆环 v2,图6,720x760,代码重绘,是,是
+element_33_effects_panel.png,07_elements_effects,特效素材面板,图6,900x1100,代码重绘,是,是
+banner_06_footer_features.png,08_logo,底部特性横幅,图6,2048x174,AI重绘底图+程序排字,否,是
+logo_01_music_quiz_main.png,08_logo,主Logo 听歌猜歌名,图2,1536x832,AI重绘,否,是
+logo_02_music_quiz_v2.png,08_logo,主Logo v2,图3,1792x1024,AI重绘,否,是
+logo_03_music_quiz_header.png,08_logo,页眉Logo,图5,2048x640,AI重绘,否,是
+logo_04_slogan_text.png,08_logo,标语 听歌挑战成为音乐达人,图5,1600x200,程序排字(渐变底),否,是
+logo_05_music_quiz_script.png,08_logo,手写体 Music Quiz,图4,1280x788,程序排字(渐变底),否,是
+bg_07_concert_purple_v2_hd.png,09_hd_redrawn,紫色演唱会背景 AI高清重绘版（AI高清重绘版，替代提取版用于原生工程）,图2,640x1600,AI重绘,否,是
+bg_08_vinyl_player_v2_hd.png,09_hd_redrawn,唱片机背景 AI高清重绘版（AI高清重绘版，替代提取版用于原生工程）,图2,602x1504,AI重绘,否,是
+bg_09_sky_city_wide_hd.png,09_hd_redrawn,天空城市宽背景 AI高清重绘版（AI高清重绘版，替代提取版用于原生工程）,图3,1536x640,AI重绘,否,是
+character_01_fullbody_girl_hd.png,09_hd_redrawn,主角色全身立绘 AI高清重绘版（AI高清重绘版，替代提取版用于原生工程）,图1,768x1536,AI重绘,否,是
+character_06_main_girl_eyes_closed_hd.png,09_hd_redrawn,主角色半身立绘 AI高清重绘版（AI高清重绘版，替代提取版用于原生工程）,图2,1024x1024,AI重绘,否,是
+character_07_chibi_sitting_hd.png,09_hd_redrawn,Q版抱膝坐 AI高清重绘版（AI高清重绘版，替代提取版用于原生工程）,图2,1024x1024,AI重绘,否,是
+logo_01_music_quiz_main_hd.png,09_hd_redrawn,主Logo AI高清重绘版（AI高清重绘版，替代提取版用于原生工程）,图2,1536x832,AI重绘,否,是

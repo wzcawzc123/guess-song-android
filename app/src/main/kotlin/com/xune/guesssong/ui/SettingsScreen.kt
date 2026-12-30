@@ -1,5 +1,7 @@
 package com.xune.guesssong.ui
 
+import androidx.compose.ui.res.painterResource
+import com.xune.guesssong.R
 import android.Manifest
 import android.content.pm.PackageManager
 import android.os.Build
@@ -100,7 +102,7 @@ fun SettingsScreen(vm: GameViewModel) {
                 navigationIcon = {
                     IconButton(onClick = { vm.navigate(Screen.Home) }) {
                         Icon(
-                            painter = rememberSymbolPainter(MiuixIcons.Symbol.Back),
+                            painter = painterResource(R.drawable.icon_11_back),
                             contentDescription = "返回",
                             tint = MiuixTheme.colorScheme.onSurface,
                         )

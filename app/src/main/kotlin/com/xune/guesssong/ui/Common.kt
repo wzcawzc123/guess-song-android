@@ -362,11 +362,17 @@ val AppCardPadding = PaddingValues(horizontal = 16.dp, vertical = 14.dp)
 
 /** 分区标题：左侧标题 + 右侧说明 */
 @Composable
-fun SectionHeader(text: String, note: String = "", modifier: Modifier = Modifier) {
+fun SectionHeader(
+    text: String,
+    note: String = "",
+    modifier: Modifier = Modifier,
+    ink: Color = Palette.TextPrimary,
+    noteColor: Color = Palette.TextSecondary,
+) {
     Row(modifier = modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-        Text(text = text, style = MiuixTheme.textStyles.title4, color = Palette.TextPrimary, modifier = Modifier.weight(1f))
+        Text(text = text, style = MiuixTheme.textStyles.title4, color = ink, modifier = Modifier.weight(1f))
         if (note.isNotEmpty()) {
-            Text(text = note, style = MiuixTheme.textStyles.footnote2, color = Palette.TextSecondary, maxLines = 1)
+            Text(text = note, style = MiuixTheme.textStyles.footnote2, color = noteColor, maxLines = 1)
         }
     }
 }

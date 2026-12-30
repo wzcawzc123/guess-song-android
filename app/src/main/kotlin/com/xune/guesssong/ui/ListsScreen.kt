@@ -1,5 +1,7 @@
 package com.xune.guesssong.ui
 
+import androidx.compose.ui.res.painterResource
+import com.xune.guesssong.R
 import com.xune.guesssong.ui.design.Palette
 
 import androidx.compose.foundation.background
@@ -81,7 +83,7 @@ fun ListsScreen(vm: GameViewModel) {
             item(key = "header") {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     IconButton(onClick = { vm.navigate(Screen.Home) }) {
-                        Icon(painter = rememberSymbolPainter(MiuixIcons.Symbol.Back), contentDescription = "返回首页", tint = Palette.TextPrimary)
+                        Icon(painter = painterResource(R.drawable.icon_11_back), contentDescription = "返回首页", tint = Palette.TextPrimary)
                     }
                     Column(modifier = Modifier.weight(1f).padding(start = 4.dp)) {
                         Text("错题本 · 收藏", color = Palette.TextPrimary, fontSize = 26.sp, fontWeight = FontWeight.Black)

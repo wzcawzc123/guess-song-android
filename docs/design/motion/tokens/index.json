@@ -1,0 +1,253 @@
+{
+  "package": "ting-ge-cai-ge-ming-motion",
+  "version": "1.0",
+  "pairsWith": "ting-ge-cai-ge-ming-assets-hd",
+  "lottie": [
+    {
+      "file": "01_lottie/lottie_01_correct_crown_stars.json",
+      "usage": "答对揭晓：皇冠弹跳+星星洒落，叠在封面上方播放一次"
+    },
+    {
+      "file": "01_lottie/lottie_02_wrong_shake_cross.json",
+      "usage": "答错反馈：粉盘叉号左右轻震"
+    },
+    {
+      "file": "01_lottie/lottie_03_streak_flame.json",
+      "usage": "连对火焰循环（连对>=2 显示，大小随连对缩放）"
+    },
+    {
+      "file": "01_lottie/lottie_04_score_float_star.json",
+      "usage": "加分飘字配套星星上浮"
+    },
+    {
+      "file": "01_lottie/lottie_05_achievement_stamp.json",
+      "usage": "成就解锁印章砸下+光芒旋转"
+    },
+    {
+      "file": "01_lottie/lottie_06_loading_notes.json",
+      "usage": "备歌/加载等待音符跳动循环"
+    },
+    {
+      "file": "01_lottie/lottie_07_waveform_bars.json",
+      "usage": "声波律动循环（无真实振幅时的占位律动）"
+    },
+    {
+      "file": "01_lottie/lottie_08_vinyl_rotate_glow.json",
+      "usage": "唱片旋转+呼吸光晕循环"
+    },
+    {
+      "file": "01_lottie/lottie_09_daily_checkin_flame.json",
+      "usage": "每日挑战打卡成功火焰+对勾"
+    },
+    {
+      "file": "01_lottie/lottie_10_favorite_heart_burst.json",
+      "usage": "收藏爱心爆开+星星四散"
+    }
+  ],
+  "compose": [
+    {
+      "file": "02_compose/AchievementStamp.kt",
+      "usage": "Jetpack Compose 组件，见 02_compose/README.md"
+    },
+    {
+      "file": "02_compose/ConfettiStars.kt",
+      "usage": "Jetpack Compose 组件，见 02_compose/README.md"
+    },
+    {
+      "file": "02_compose/CountdownRing.kt",
+      "usage": "Jetpack Compose 组件，见 02_compose/README.md"
+    },
+    {
+      "file": "02_compose/GameButton.kt",
+      "usage": "Jetpack Compose 组件，见 02_compose/README.md"
+    },
+    {
+      "file": "02_compose/MotionSpec.kt",
+      "usage": "Jetpack Compose 组件，见 02_compose/README.md"
+    },
+    {
+      "file": "02_compose/MusicQuizTheme.kt",
+      "usage": "Jetpack Compose 组件，见 02_compose/README.md"
+    },
+    {
+      "file": "02_compose/OptionCard.kt",
+      "usage": "Jetpack Compose 组件，见 02_compose/README.md"
+    },
+    {
+      "file": "02_compose/ParallaxBackground.kt",
+      "usage": "Jetpack Compose 组件，见 02_compose/README.md"
+    },
+    {
+      "file": "02_compose/ScoreFloatText.kt",
+      "usage": "Jetpack Compose 组件，见 02_compose/README.md"
+    },
+    {
+      "file": "02_compose/StreakFlame.kt",
+      "usage": "Jetpack Compose 组件，见 02_compose/README.md"
+    },
+    {
+      "file": "02_compose/VinylPlayer.kt",
+      "usage": "Jetpack Compose 组件，见 02_compose/README.md"
+    },
+    {
+      "file": "02_compose/WaveformBars.kt",
+      "usage": "Jetpack Compose 组件，见 02_compose/README.md"
+    }
+  ],
+  "layeredAssets": [
+    {
+      "file": "03_layered_assets/badge_layer_01_base_star.png",
+      "usage": ""
+    },
+    {
+      "file": "03_layered_assets/badge_layer_01_glow_star.png",
+      "usage": ""
+    },
+    {
+      "file": "03_layered_assets/badge_layer_01_icon_star.png",
+      "usage": ""
+    },
+    {
+      "file": "03_layered_assets/badge_layer_02_base_crown.png",
+      "usage": ""
+    },
+    {
+      "file": "03_layered_assets/badge_layer_02_glow_crown.png",
+      "usage": ""
+    },
+    {
+      "file": "03_layered_assets/badge_layer_02_icon_crown.png",
+      "usage": ""
+    },
+    {
+      "file": "03_layered_assets/expression_01_eyes_closed_blink.png",
+      "usage": ""
+    },
+    {
+      "file": "03_layered_assets/expression_02_happy_chin_hands.png",
+      "usage": ""
+    },
+    {
+      "file": "03_layered_assets/expression_03_cheer.png",
+      "usage": ""
+    },
+    {
+      "file": "03_layered_assets/expression_04_confused.png",
+      "usage": ""
+    },
+    {
+      "file": "03_layered_assets/parallax_01_far_sky.png",
+      "usage": ""
+    },
+    {
+      "file": "03_layered_assets/parallax_01_front_clouds_notes.png",
+      "usage": ""
+    },
+    {
+      "file": "03_layered_assets/parallax_01_mid_city.png",
+      "usage": ""
+    },
+    {
+      "file": "03_layered_assets/parallax_02_far_concert_sky.png",
+      "usage": ""
+    },
+    {
+      "file": "03_layered_assets/parallax_02_front_light_beams.png",
+      "usage": ""
+    },
+    {
+      "file": "03_layered_assets/parallax_02_mid_crowd.png",
+      "usage": ""
+    }
+  ],
+  "sounds": [
+    {
+      "file": "04_sounds/sound_01_click.ogg",
+      "usage": ""
+    },
+    {
+      "file": "04_sounds/sound_01_click.wav",
+      "usage": "按钮点击"
+    },
+    {
+      "file": "04_sounds/sound_02_correct.ogg",
+      "usage": ""
+    },
+    {
+      "file": "04_sounds/sound_02_correct.wav",
+      "usage": "答对三音上行"
+    },
+    {
+      "file": "04_sounds/sound_03_wrong.ogg",
+      "usage": ""
+    },
+    {
+      "file": "04_sounds/sound_03_wrong.wav",
+      "usage": "答错下行"
+    },
+    {
+      "file": "04_sounds/sound_04_streak_up.ogg",
+      "usage": ""
+    },
+    {
+      "file": "04_sounds/sound_04_streak_up.wav",
+      "usage": "连对升调"
+    },
+    {
+      "file": "04_sounds/sound_05_countdown_tick.ogg",
+      "usage": ""
+    },
+    {
+      "file": "04_sounds/sound_05_countdown_tick.wav",
+      "usage": "倒计时最后5秒滴答"
+    },
+    {
+      "file": "04_sounds/sound_06_settlement_fanfare.ogg",
+      "usage": ""
+    },
+    {
+      "file": "04_sounds/sound_06_settlement_fanfare.wav",
+      "usage": "结算/成就欢呼"
+    },
+    {
+      "file": "04_sounds/sound_07_card_flip.ogg",
+      "usage": ""
+    },
+    {
+      "file": "04_sounds/sound_07_card_flip.wav",
+      "usage": "选项翻牌/切题"
+    },
+    {
+      "file": "04_sounds/sound_08_favorite_sparkle.ogg",
+      "usage": ""
+    },
+    {
+      "file": "04_sounds/sound_08_favorite_sparkle.wav",
+      "usage": "收藏闪光"
+    }
+  ],
+  "tokens": [
+    {
+      "file": "05_tokens/design-tokens.json",
+      "usage": "颜色/圆角/间距/字号/动效令牌，与 MusicQuizTheme.kt、colors.xml 同源"
+    }
+  ],
+  "preview": [
+    {
+      "file": "preview/preview_01_correct_crown.gif",
+      "usage": ""
+    },
+    {
+      "file": "preview/preview_02_streak_flame.gif",
+      "usage": ""
+    },
+    {
+      "file": "preview/preview_03_achievement_stamp.gif",
+      "usage": ""
+    },
+    {
+      "file": "preview/preview_04_waveform.gif",
+      "usage": ""
+    }
+  ]
+}

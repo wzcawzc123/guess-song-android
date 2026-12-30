@@ -1,0 +1,24 @@
+// 听歌猜歌名动效包 · 依赖片段（粘贴到 app/build.gradle.kts 对应位置）
+// 插件区（与项目现有版本对齐即可）：
+//   id("com.android.application")
+//   id("org.jetbrains.kotlin.android")
+//   id("org.jetbrains.kotlin.plugin.compose")  // Kotlin 2.0+
+
+android {
+    buildFeatures {
+        compose = true
+    }
+}
+
+dependencies {
+    val composeBom = platform("androidx.compose:compose-bom:2024.12.01")
+    implementation(composeBom)
+    implementation("androidx.compose.ui:ui")
+    implementation("androidx.compose.ui:ui-graphics")
+    implementation("androidx.compose.ui:ui-tooling-preview")
+    implementation("androidx.compose.material3:material3")
+    implementation("androidx.activity:activity-compose:1.9.3")
+    // Lottie 动效（01_lottie/*.json 放到 src/main/assets/lottie/）
+    implementation("com.airbnb.android:lottie-compose:6.6.0")
+    debugImplementation("androidx.compose.ui:ui-tooling")
+}

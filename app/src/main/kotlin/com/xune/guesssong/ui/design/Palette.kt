@@ -19,55 +19,55 @@ object Palette {
 
     // ---------- 主题色：薄荷青绿 ----------
     /** 主强调色：主按钮、选中态、关键数字 */
-    val Mint = Color(0xFF3ECFAF)
+    val Mint = Color(0xFF1FBFA7)
 
     /** 按下态：比主题色深一档，做按钮「底边」用 */
-    val MintPressed = Color(0xFF2FB89A)
+    val MintPressed = Color(0xFF17A58F)
 
     /** 高亮态：比主题色亮一档，用于焦点 */
-    val MintBright = Color(0xFF5FE0C3)
+    val MintBright = Color(0xFF3FD9BF)
 
     /** 浅填充：chip 选中背景、卡片高亮底（约 12% 透明度） */
-    val MintSoft = Color(0x1F3ECFAF)
+    val MintSoft = Color(0x261AC3A6)
 
     /** 极浅填充：几乎不可见的一层，用于大面积铺底 */
-    val MintFaint = Color(0x0D3ECFAF)
+    val MintFaint = Color(0x121AC3A6)
 
     /** 主题色上的文字：深墨绿，不用纯黑 */
-    val OnMint = Color(0xFF062B24)
+    val OnMint = Color(0xFF04332C)
 
     // ---------- 背景与表面 ----------
     /** 背景渐变顶（偏青灰） */
-    val BgTop = Color(0xFF131C26)
+    val BgTop = Color(0xFFE7FBF4)
 
     /** 背景渐变底 */
-    val BgBottom = Color(0xFF0B1118)
+    val BgBottom = Color(0xFFF5FDFB)
 
     /** 卡片底面 */
-    val Surface = Color(0xFF18222E)
+    val Surface = Color(0xFFF3FCFA)
 
     /** 卡片高亮面（选中、悬浮） */
-    val SurfaceHigh = Color(0xFF1F2B38)
+    val SurfaceHigh = Color(0xFFDCF7EF)
 
     /** 更深一层的凹陷面（输入框、进度槽） */
-    val SurfaceSunken = Color(0xFF121A24)
+    val SurfaceSunken = Color(0xFFE4F7F2)
 
     // ---------- 文字 ----------
     /** 主文字：带一点青的米白 */
-    val TextPrimary = Color(0xFFEAF2F0)
+    val TextPrimary = Color(0xFF0E3B36)
 
     /** 次要文字 */
-    val TextSecondary = Color(0xFF93A6A6)
+    val TextSecondary = Color(0xFF5A8A83)
 
     /** 弱化文字：提示、路径、版权 */
-    val TextTertiary = Color(0xFF5F7078)
+    val TextTertiary = Color(0xFF7DA9A2)
 
     // ---------- 描边 ----------
     /** 常规描边（8% 白） */
-    val Stroke = Color(0x14FFFFFF)
+    val Stroke = Color(0xFFCFEDE5)
 
     /** 强调描边 */
-    val StrokeStrong = Color(0x33FFFFFF)
+    val StrokeStrong = Color(0x80A6DED1)
 
     // ---------- 语义色（固定，不随主题） ----------
     /** 答对 */
@@ -96,11 +96,11 @@ object Palette {
 
     /** 卡片表面渐变（顶部略亮，模拟环境光） */
     val surfaceBrush: Brush
-        get() = Brush.verticalGradient(listOf(Color(0x14FFFFFF), Color(0x08FFFFFF)))
+        get() = Brush.verticalGradient(listOf(Color(0xFFFFFFFF), Color(0xFFF3FCFA)))
 
     /** 主视觉光晕：唱片背后的柔光 */
     val glowBrush: Brush
         get() = Brush.radialGradient(
-            listOf(Mint.copy(alpha = 0.20f), Mint.copy(alpha = 0.06f), Color.Transparent),
+            listOf(Mint.copy(alpha = 0.28f), Mint.copy(alpha = 0.10f), Color.Transparent),
         )
 }
