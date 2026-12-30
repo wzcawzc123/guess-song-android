@@ -1,5 +1,17 @@
 package com.xune.guesssong.ui
 
+import com.xune.guesssong.ui.design.CategoryChip
+import com.xune.guesssong.ui.design.Dimens
+import com.xune.guesssong.ui.design.MintButton
+import com.xune.guesssong.ui.design.Palette
+import com.xune.guesssong.ui.design.SegmentCell
+import com.xune.guesssong.ui.design.StageBorder
+import com.xune.guesssong.ui.design.StageShape
+import com.xune.guesssong.ui.design.StageSize
+import com.xune.guesssong.ui.design.StageType
+import com.xune.guesssong.ui.design.visualOf
+
+
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
@@ -112,7 +124,7 @@ fun HomeScreen(vm: GameViewModel) {
     BoxWithConstraints(
         modifier = Modifier
             .fillMaxSize()
-            .background(Brush.verticalGradient(0f to Stage.BgCenter, 0.5f to Stage.Bg, 1f to Color(0xFF07070B))),
+            .background(Brush.verticalGradient(0f to Palette.BgTop, 0.5f to Palette.BgBottom, 1f to Color(0xFF07070B))),
     ) {
         val boxW = maxWidth
         val boxH = maxHeight
@@ -143,31 +155,54 @@ fun HomeScreen(vm: GameViewModel) {
             }
         } else {
             val pad = if (boxW >= 600.dp) 24.dp else 16.dp
+            // 结构：可滚动内容（weight 1f）+ 固定底栏（开始闯关）。
+            // 之前「开始闯关」长在滚动内容里，要滑三屏才够得到——最高频的动作不该藏在下面。
             Column(
                 modifier = Modifier
                     .fillMaxSize()
-                    .windowInsetsPadding(WindowInsets.safeDrawing)
-                    .overScrollVertical()
-                    .scrollEndHaptic()
-                    .verticalScroll(rememberScrollState())
-                    .padding(horizontal = pad)
-                    .padding(top = 10.dp, bottom = 28.dp),
+                    .windowInsetsPadding(WindowInsets.safeDrawing),
             ) {
-                BrandStage(
-                    vm = vm,
-                    state = state,
-                    compact = boxW < 600.dp,
-                    showVinyl = boxW >= 600.dp,
-                    wide = false,
-                    modifier = Modifier.fillMaxWidth(),
-                )
-                Spacer(Modifier.height(6.dp))
-                HomeSetup(vm)
-                Spacer(Modifier.height(2.dp))
-                HomeCta(vm)
-                Spacer(Modifier.height(14.dp))
-                HomeExtra(vm, state, endpoint)
-                Spacer(Modifier.height(12.dp))
+                Column(
+                    modifier = Modifier
+                        .weight(1f)
+                        .overScrollVertical()
+                        .scrollEndHaptic()
+                        .verticalScroll(rememberScrollState())
+                        .padding(horizontal = pad)
+                        .padding(top = 10.dp),
+                ) {
+                    BrandStage(
+                        vm = vm,
+                        state = state,
+                        compact = boxW < 600.dp,
+                        showVinyl = boxW >= 600.dp,
+                        wide = false,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                    Spacer(Modifier.height(6.dp))
+                    HomeSetup(vm)
+                    Spacer(Modifier.height(Dimens.md))
+                    HomeExtra(vm, state, endpoint)
+                    Spacer(Modifier.height(Dimens.lg))
+                }
+                // 固定底栏：不随内容滚动，任何时候都能直接开局。
+                // 背景用「上透明→下实色」的渐变：滚动内容滑到按钮后面会自然淡出，
+                // 而不是被一条硬边切断。
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .background(
+                            Brush.verticalGradient(
+                                0f to Palette.BgBottom.copy(alpha = 0f),
+                                0.35f to Palette.BgBottom.copy(alpha = 0.85f),
+                                1f to Palette.BgBottom,
+                            ),
+                        )
+                        .padding(horizontal = pad)
+                        .padding(top = 28.dp, bottom = 12.dp),
+                ) {
+                    HomeCta(vm)
+                }
             }
         }
         ToastHost(vm.toastMessage) { vm.consumeToast() }
@@ -190,7 +225,7 @@ private fun BrandStage(
             Column(modifier = Modifier.weight(1f)) {
                 Text(
                     text = "MUSIC QUIZ · 10 题一局",
-                    color = Stage.Gold,
+                    color = Palette.Mint,
                     fontSize = 11.sp,
                     letterSpacing = 2.4.sp,
                     fontWeight = FontWeight.Bold,
@@ -198,19 +233,19 @@ private fun BrandStage(
                 Spacer(Modifier.height(4.dp))
                 Text(
                     text = "听歌猜歌名",
-                    color = Stage.Text,
+                    color = Palette.TextPrimary,
                     fontSize = if (wide) 52.sp else if (compact) 36.sp else 44.sp,
                     fontWeight = FontWeight.Black,
                     lineHeight = (if (wide) 54.sp else if (compact) 40.sp else 48.sp),
                 )
                 Spacer(Modifier.height(4.dp))
-                Text("听片段 · 猜歌名 · 越听越懂你的歌单", color = Stage.Text2, fontSize = 14.sp)
+                Text("听片段 · 猜歌名 · 越听越懂你的歌单", color = Palette.TextSecondary, fontSize = 14.sp)
             }
             IconButton(onClick = { vm.navigate(Screen.History) }) {
-                Icon(painter = rememberSymbolPainter(MiuixIcons.Symbol.Stopwatch), contentDescription = "战绩", tint = Stage.Text)
+                Icon(painter = rememberSymbolPainter(MiuixIcons.Symbol.Stopwatch), contentDescription = "战绩", tint = Palette.TextPrimary)
             }
             IconButton(onClick = { vm.navigate(Screen.Settings) }) {
-                Icon(painter = rememberSymbolPainter(MiuixIcons.Symbol.Settings), contentDescription = "设置", tint = Stage.Text)
+                Icon(painter = rememberSymbolPainter(MiuixIcons.Symbol.Settings), contentDescription = "设置", tint = Palette.TextPrimary)
             }
         }
         if (showVinyl) {
@@ -219,7 +254,7 @@ private fun BrandStage(
                     modifier = Modifier
                         .size(if (wide) 236.dp else 180.dp)
                         .background(
-                            Brush.radialGradient(listOf(Stage.Gold.copy(alpha = 0.16f), Color.Transparent)),
+                            Brush.radialGradient(listOf(Palette.Mint.copy(alpha = 0.16f), Color.Transparent)),
                             CircleShape,
                         ),
                     contentAlignment = Alignment.Center,
@@ -232,42 +267,39 @@ private fun BrandStage(
     }
 }
 
+/**
+ * 统计条：把 5 个统计格压成一行小字。
+ *
+ * 原来 5 个卡片占首屏近 1/3——「正确率」「已玩局数」这类低频数据
+ * 和「累计总分」同等大小，把最该看到的曲库选择挤到了第二屏。
+ * 现在只保留一行摘要，点它进战绩页看详情。
+ */
 @Composable
 private fun StatStrip(state: PersistedGame) {
     val stats = state.stats
-    val items = listOf(
-        Triple("等级", Scoring.levelOf(stats.totalScore), true),
-        Triple("累计总分", stats.totalScore.toString(), false),
-        Triple("最佳单局", stats.bestRun.toString(), false),
-        Triple("正确率", Scoring.accuracy(stats.correct, stats.answered).toString() + "%", false),
-        Triple("已玩局数", stats.runs.toString(), false),
-    )
-    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        items.chunked(3).forEach { row ->
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
-                row.forEach { (label, value, accent) ->
-                    Column(
-                        modifier = Modifier
-                            .weight(1f)
-                            .clip(RoundedCornerShape(14.dp))
-                            .background(Color.White.copy(alpha = 0.045f))
-                            .border(1.dp, Stage.StrokeHi, RoundedCornerShape(14.dp))
-                            .padding(horizontal = 10.dp, vertical = 8.dp),
-                    ) {
-                        Text(label, color = Stage.Text2, fontSize = 11.sp, maxLines = 1)
-                        Text(
-                            value,
-                            color = if (accent) Stage.Gold else Stage.Text,
-                            fontSize = 16.sp,
-                            fontWeight = FontWeight.ExtraBold,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                    }
-                }
-                repeat(3 - row.size) { Spacer(Modifier.weight(1f)) }
-            }
-        }
+    val accuracy = Scoring.accuracy(stats.correct, stats.answered)
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(StageShape.pill)
+            .background(Palette.MintFaint)
+            .border(StageBorder.hairline, Palette.Stroke, StageShape.pill)
+            .padding(horizontal = Dimens.md, vertical = Dimens.sm),
+    ) {
+        // 等级是唯一用主题色的文字：它是最有价值的信息（代表整体水平）
+        Text(
+            text = Scoring.levelOf(stats.totalScore),
+            style = StageType.label,
+            color = Palette.Mint,
+        )
+        Text(
+            text = " · ${stats.totalScore} 分 · 正确率 $accuracy%",
+            style = StageType.label,
+            color = Palette.TextSecondary,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
     }
 }
 
@@ -276,60 +308,106 @@ private fun HomeSetup(vm: GameViewModel) {
     val tiles = remember(vm.categories) {
         buildList {
             add(ModeTile(Categories.MIX, "全曲库混搭", MiuixIcons.Symbol.Cycle))
-            vm.categories.forEach { c ->
-                val icon = when (c.key) {
-                    "cantonese" -> MiuixIcons.Symbol.Mic
-                    "mandopop" -> MiuixIcons.Symbol.Album1
-                    "westpop" -> MiuixIcons.Symbol.Music1
-                    "jpop" -> MiuixIcons.Symbol.SoundWave
-                    "kpop" -> MiuixIcons.Symbol.Music2
-                    else -> MiuixIcons.Symbol.Music1
-                }
-                add(ModeTile(c.key, c.label, icon))
-            }
+            vm.categories.forEach { c -> add(ModeTile(c.key, c.label, MiuixIcons.Symbol.Music1)) }
             add(ModeTile(Categories.CUSTOM, "自选歌手", MiuixIcons.Symbol.Add))
         }
     }
-    val selectedDesc = remember(vm.selectedCategory, tiles) {
-        tiles.firstOrNull { it.key == vm.selectedCategory }?.let { "${it.label} · ${Categories.descOf(it.key)}" } ?: ""
-    }
     Column {
-        SectionHeader("选曲库", selectedDesc)
-        Spacer(Modifier.height(10.dp))
-        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            tiles.chunked(2).forEach { row ->
-                Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
-                    row.forEach { tile ->
-                        ModeCard(
-                            tile = tile,
-                            selected = vm.selectedCategory == tile.key,
-                            modifier = Modifier.weight(1f),
-                            onClick = { vm.selectCategory(tile.key) },
-                        )
-                    }
-                    if (row.size == 1) Spacer(Modifier.weight(1f))
-                }
+        // ── 当前曲库：大卡片，一眼看到选了什么 ──
+        val current = tiles.firstOrNull { it.key == vm.selectedCategory }
+        CurrentCategoryCard(
+            categoryKey = vm.selectedCategory,
+            label = current?.label ?: vm.selectedCategory,
+            desc = Categories.descOf(vm.selectedCategory),
+            modifier = Modifier.fillMaxWidth(),
+        )
+
+        Spacer(Modifier.height(Dimens.lg))
+
+        // ── 换个曲库：横向 chip，13 个曲库两下滑完 ──
+        SectionHeader("换个曲库")
+        Spacer(Modifier.height(Dimens.sm))
+        androidx.compose.foundation.lazy.LazyRow(
+            horizontalArrangement = Arrangement.spacedBy(Dimens.sm),
+            contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 0.dp),
+            modifier = Modifier.fillMaxWidth(),
+        ) {
+            items(tiles.size, key = { tiles[it].key }) { i ->
+                val tile = tiles[i]
+                CategoryChip(
+                    categoryKey = tile.key,
+                    label = tile.label,
+                    selected = vm.selectedCategory == tile.key,
+                    onClick = { vm.selectCategory(tile.key) },
+                )
             }
         }
+
         if (vm.selectedCategory == Categories.CUSTOM) {
-            Spacer(Modifier.height(10.dp))
+            Spacer(Modifier.height(Dimens.md))
             CustomSection(vm)
         }
-        Spacer(Modifier.height(18.dp))
-        SectionHeader("选玩法")
-        Spacer(Modifier.height(10.dp))
+
+        Spacer(Modifier.height(Dimens.xxl))
+
+        // ── 玩法：一行三个分段 ──
+        SectionHeader("怎么玩")
+        Spacer(Modifier.height(Dimens.sm))
         GameModeRow(vm)
-        Spacer(Modifier.height(18.dp))
-        SectionHeader("选难度")
-        Spacer(Modifier.height(10.dp))
+
+        Spacer(Modifier.height(Dimens.lg))
+
+        // ── 难度：一行三个分段 ──
+        SectionHeader("听多久")
+        Spacer(Modifier.height(Dimens.sm))
         DifficultyRow(vm)
-        Spacer(Modifier.height(8.dp))
-        Text(
-            text = "每局 10 题；点播放开始 40 秒倒计时，剩 8 秒自动亮出选项；越往后片段越短。重听 -15 分/次，道具另计，答对最低保底 10 分。",
-            color = Stage.Text2,
-            fontSize = 12.sp,
-            lineHeight = 17.sp,
-        )
+    }
+}
+
+/**
+ * 当前曲库主卡片：占满宽度，显示选中的曲库与一句话说明。
+ *
+ * 为什么单独做一张大卡：chip 条是"选择器"，需要一个地方回显"你现在选的是什么"。
+ * 否则选中态只在滑动条里高亮，用户滑动后容易忘记。
+ */
+@Composable
+private fun CurrentCategoryCard(
+    categoryKey: String,
+    label: String,
+    desc: String,
+    modifier: Modifier = Modifier,
+) {
+    val visual = visualOf(categoryKey)
+    StagePanel(modifier = modifier) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Box(
+                modifier = Modifier
+                    .size(StageSize.iconBox + 12.dp)
+                    .clip(StageShape.md)
+                    .background(visual.tint.copy(alpha = 0.15f)),
+                contentAlignment = Alignment.Center,
+            ) {
+                androidx.compose.material3.Icon(
+                    imageVector = visual.icon,
+                    contentDescription = null,
+                    tint = visual.tint,
+                    modifier = Modifier.size(StageSize.iconLg),
+                )
+            }
+            Spacer(Modifier.width(Dimens.md))
+            Column(Modifier.weight(1f)) {
+                androidx.compose.material3.Text(
+                    text = label,
+                    style = StageType.subtitle,
+                    color = Palette.TextPrimary,
+                )
+                androidx.compose.material3.Text(
+                    text = desc,
+                    style = StageType.caption,
+                    color = Palette.TextSecondary,
+                )
+            }
+        }
     }
 }
 
@@ -337,13 +415,13 @@ private fun HomeSetup(vm: GameViewModel) {
 private fun ModeCard(tile: ModeTile, selected: Boolean, modifier: Modifier, onClick: () -> Unit) {
     val haptics = rememberStageHaptics()
     val shape = RoundedCornerShape(20.dp)
-    val bg = if (selected) Brush.verticalGradient(listOf(Stage.Gold.copy(alpha = 0.22f), Stage.Gold.copy(alpha = 0.06f)))
+    val bg = if (selected) Brush.verticalGradient(listOf(Palette.Mint.copy(alpha = 0.22f), Palette.Mint.copy(alpha = 0.06f)))
     else Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.06f), Color.White.copy(alpha = 0.03f)))
     Row(
         modifier = modifier
             .clip(shape)
             .background(bg, shape)
-            .border(1.dp, if (selected) Stage.Gold.copy(alpha = 0.85f) else Stage.Stroke, shape)
+            .border(1.dp, if (selected) Palette.Mint.copy(alpha = 0.85f) else Palette.Stroke, shape)
             .stageClickable(scaleTo = 0.97f) { haptics.select(); onClick() }
             .padding(horizontal = 14.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -352,7 +430,7 @@ private fun ModeCard(tile: ModeTile, selected: Boolean, modifier: Modifier, onCl
             Icon(
                 painter = rememberSymbolPainter(tile.icon),
                 contentDescription = null,
-                tint = if (selected) Stage.Gold else Stage.Text2,
+                tint = if (selected) Palette.Mint else Palette.TextSecondary,
                 modifier = Modifier.size(24.dp),
             )
         }
@@ -360,7 +438,7 @@ private fun ModeCard(tile: ModeTile, selected: Boolean, modifier: Modifier, onCl
         Column(modifier = Modifier.weight(1f)) {
             Text(
                 tile.label,
-                color = if (selected) Stage.GoldHi else Stage.Text,
+                color = if (selected) Palette.MintBright else Palette.TextPrimary,
                 fontSize = 16.sp,
                 fontWeight = FontWeight.Bold,
                 maxLines = 1,
@@ -368,7 +446,7 @@ private fun ModeCard(tile: ModeTile, selected: Boolean, modifier: Modifier, onCl
             )
             Text(
                 Categories.descOf(tile.key),
-                color = if (selected) Stage.Gold.copy(alpha = 0.8f) else Stage.Text2,
+                color = if (selected) Palette.Mint.copy(alpha = 0.8f) else Palette.TextSecondary,
                 fontSize = 11.sp,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
@@ -379,80 +457,34 @@ private fun ModeCard(tile: ModeTile, selected: Boolean, modifier: Modifier, onCl
 
 @Composable
 private fun GameModeRow(vm: GameViewModel) {
-    val haptics = rememberStageHaptics()
-    Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
+    Row(horizontalArrangement = Arrangement.spacedBy(Dimens.sm), modifier = Modifier.fillMaxWidth()) {
         GameMode.entries.forEach { m ->
-            val selected = vm.gameMode == m
-            val shape = RoundedCornerShape(20.dp)
-            Column(
-                modifier = Modifier
-                    .weight(1f)
-                    .clip(shape)
-                    .background(
-                        if (selected) Brush.verticalGradient(listOf(Stage.GoldHi, Stage.Gold))
-                        else Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.05f), Color.White.copy(alpha = 0.025f))),
-                        shape,
-                    )
-                    .border(1.dp, if (selected) Stage.GoldHi else Stage.Stroke, shape)
-                    .stageClickable(scaleTo = 0.95f) { haptics.select(); vm.selectGameMode(m) }
-                    .padding(horizontal = 6.dp, vertical = 10.dp),
-                horizontalAlignment = Alignment.CenterHorizontally,
-            ) {
-                Text(
-                    m.label,
-                    color = if (selected) Stage.GoldInk else Stage.Text,
-                    fontSize = 16.sp,
-                    fontWeight = FontWeight.ExtraBold,
-                )
-                Text(
-                    when (m) {
-                        GameMode.TITLE -> "四个歌名"
-                        GameMode.ARTIST -> "四位歌手"
-                        GameMode.ERA -> "四个年代"
-                    },
-                    color = if (selected) Stage.GoldInk.copy(alpha = 0.78f) else Stage.Text2,
-                    fontSize = 11.sp,
-                    maxLines = 1,
-                )
-            }
+            SegmentCell(
+                text = m.label,
+                subtitle = when (m) {
+                    GameMode.TITLE -> "四个歌名"
+                    GameMode.ARTIST -> "四位歌手"
+                    GameMode.ERA -> "四个年代"
+                },
+                selected = vm.gameMode == m,
+                onClick = { vm.selectGameMode(m) },
+                modifier = Modifier.weight(1f),
+            )
         }
     }
 }
 
 @Composable
 private fun DifficultyRow(vm: GameViewModel) {
-    val haptics = rememberStageHaptics()
-    Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
+    Row(horizontalArrangement = Arrangement.spacedBy(Dimens.sm), modifier = Modifier.fillMaxWidth()) {
         Difficulty.entries.forEach { d ->
-            val selected = vm.difficulty == d
-            val shape = RoundedCornerShape(20.dp)
-            Column(
-                modifier = Modifier
-                    .weight(1f)
-                    .clip(shape)
-                    .background(
-                        if (selected) Brush.verticalGradient(listOf(Stage.GoldHi, Stage.Gold))
-                        else Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.05f), Color.White.copy(alpha = 0.025f))),
-                        shape,
-                    )
-                    .border(1.dp, if (selected) Stage.GoldHi else Stage.Stroke, shape)
-                    .stageClickable(scaleTo = 0.95f) { haptics.select(); vm.selectDifficulty(d) }
-                    .padding(horizontal = 6.dp, vertical = 10.dp),
-                horizontalAlignment = Alignment.CenterHorizontally,
-            ) {
-                Text(
-                    d.label,
-                    color = if (selected) Stage.GoldInk else Stage.Text,
-                    fontSize = 16.sp,
-                    fontWeight = FontWeight.ExtraBold,
-                )
-                Text(
-                    "听${d.clipSeconds}秒 · ${d.baseScore}分",
-                    color = if (selected) Stage.GoldInk.copy(alpha = 0.78f) else Stage.Text2,
-                    fontSize = 11.sp,
-                    maxLines = 1,
-                )
-            }
+            SegmentCell(
+                text = d.label,
+                subtitle = "听${d.clipSeconds}秒 · ${d.baseScore}分",
+                selected = vm.difficulty == d,
+                onClick = { vm.selectDifficulty(d) },
+                modifier = Modifier.weight(1f),
+            )
         }
     }
 }
@@ -491,7 +523,7 @@ private fun CustomSection(vm: GameViewModel) {
         SectionHeader("自选歌手", "回车添加 · 粘贴多个自动拆分")
         Spacer(Modifier.height(8.dp))
         if (vm.customArtists.isEmpty()) {
-            Text("还没有添加歌手。输入「周杰伦」「陈奕迅」等，回车或点添加；粘贴一串名字会自动拆分。", color = Stage.Text2, fontSize = 12.sp, lineHeight = 17.sp)
+            Text("还没有添加歌手。输入「周杰伦」「陈奕迅」等，回车或点添加；粘贴一串名字会自动拆分。", color = Palette.TextSecondary, fontSize = 12.sp, lineHeight = 17.sp)
         } else {
             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 vm.customArtists.chunked(3).forEach { row ->
@@ -501,14 +533,14 @@ private fun CustomSection(vm: GameViewModel) {
                                 modifier = Modifier
                                     .weight(1f)
                                     .clip(RoundedCornerShape(50))
-                                    .background(Stage.GoldSoft)
-                                    .border(1.dp, Stage.GoldLine, RoundedCornerShape(50))
+                                    .background(Palette.MintSoft)
+                                    .border(1.dp, Palette.Mint.copy(alpha = 0.35f), RoundedCornerShape(50))
                                     .padding(start = 12.dp, end = 2.dp, top = 4.dp, bottom = 4.dp),
                                 verticalAlignment = Alignment.CenterVertically,
                             ) {
-                                Text(name, color = Stage.GoldHi, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+                                Text(name, color = Palette.MintBright, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
                                 IconButton(onClick = { vm.removeCustomArtist(name) }, modifier = Modifier.size(28.dp)) {
-                                    Icon(painter = rememberSymbolPainter(MiuixIcons.Symbol.Close1), contentDescription = "移除 $name", tint = Stage.Gold, modifier = Modifier.size(14.dp))
+                                    Icon(painter = rememberSymbolPainter(MiuixIcons.Symbol.Close1), contentDescription = "移除 $name", tint = Palette.Mint, modifier = Modifier.size(14.dp))
                                 }
                             }
                         }
@@ -534,7 +566,7 @@ private fun CustomSection(vm: GameViewModel) {
             TextButton(
                 text = "添加",
                 onClick = {
-                    haptics.confirm()
+                    haptics.submit()
                     if (vm.addCustomArtists(inputState.text.toString()) >= 0) inputState.replaceAllText("")
                 },
             )
@@ -565,25 +597,25 @@ private fun CustomSection(vm: GameViewModel) {
         Spacer(Modifier.height(10.dp))
         if (state.combos.isEmpty()) {
             Spacer(Modifier.height(6.dp))
-            Text("暂无已存组合。开始一局自选歌手后会自动存档，也可以点「保存组合」手动保存。", color = Stage.Text3, fontSize = 12.sp)
+            Text("暂无已存组合。开始一局自选歌手后会自动存档，也可以点「保存组合」手动保存。", color = Palette.TextTertiary, fontSize = 12.sp)
         } else {
             Spacer(Modifier.height(10.dp))
-            Text("已存组合（${state.combos.size}/10）", color = Stage.Text2, fontSize = 12.sp)
+            Text("已存组合（${state.combos.size}/10）", color = Palette.TextSecondary, fontSize = 12.sp)
             Spacer(Modifier.height(4.dp))
             state.combos.forEach { combo ->
                 Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth().padding(vertical = 2.dp)) {
                     Column(modifier = Modifier.weight(1f)) {
-                        Text(combo.name, color = Stage.Text, fontSize = 14.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        Text(combo.artists.joinToString("、"), color = Stage.Text2, fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Text(combo.name, color = Palette.TextPrimary, fontSize = 14.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Text(combo.artists.joinToString("、"), color = Palette.TextSecondary, fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
                     IconButton(onClick = { vm.applyCombo(combo) }, modifier = Modifier.size(36.dp)) {
-                        Icon(painter = rememberSymbolPainter(MiuixIcons.Symbol.Cycle), contentDescription = "复用 ${combo.name}", tint = Stage.Gold, modifier = Modifier.size(18.dp))
+                        Icon(painter = rememberSymbolPainter(MiuixIcons.Symbol.Cycle), contentDescription = "复用 ${combo.name}", tint = Palette.Mint, modifier = Modifier.size(18.dp))
                     }
                     IconButton(onClick = { renaming = combo }, modifier = Modifier.size(36.dp)) {
-                        Icon(painter = rememberSymbolPainter(MiuixIcons.Symbol.Edit), contentDescription = "重命名 ${combo.name}", tint = Stage.Text2, modifier = Modifier.size(18.dp))
+                        Icon(painter = rememberSymbolPainter(MiuixIcons.Symbol.Edit), contentDescription = "重命名 ${combo.name}", tint = Palette.TextSecondary, modifier = Modifier.size(18.dp))
                     }
                     IconButton(onClick = { deleting = combo }, modifier = Modifier.size(36.dp)) {
-                        Icon(painter = rememberSymbolPainter(MiuixIcons.Symbol.Delete), contentDescription = "删除 ${combo.name}", tint = Stage.Text2, modifier = Modifier.size(18.dp))
+                        Icon(painter = rememberSymbolPainter(MiuixIcons.Symbol.Delete), contentDescription = "删除 ${combo.name}", tint = Palette.TextSecondary, modifier = Modifier.size(18.dp))
                     }
                 }
             }
@@ -623,21 +655,22 @@ private fun HomeCta(vm: GameViewModel) {
                     .fillMaxWidth()
                     .padding(bottom = 8.dp)
                     .clip(RoundedCornerShape(14.dp))
-                    .background(Stage.RedSoft)
-                    .border(1.dp, Stage.Red.copy(alpha = 0.35f), RoundedCornerShape(14.dp))
+                    .background(Palette.DangerSoft)
+                    .border(1.dp, Palette.Danger.copy(alpha = 0.35f), RoundedCornerShape(14.dp))
                     .padding(horizontal = 12.dp, vertical = 8.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Text(err, color = Stage.Red, fontSize = 13.sp, modifier = Modifier.weight(1f))
+                Text(err, color = Palette.Danger, fontSize = 13.sp, modifier = Modifier.weight(1f))
                 TextButton(text = "重试", onClick = { vm.clearStartError(); vm.startRun() })
             }
         }
-        GoldButton(
+        MintButton(
             text = if (vm.preparing) "正在备题…" else "开始闯关",
             onClick = { vm.startRun() },
             enabled = !vm.preparing,
+            loading = vm.preparing,
             modifier = Modifier.fillMaxWidth(),
-            height = 64,
+            height = StageSize.buttonPrimary + 4.dp,
         )
     }
 }
@@ -649,7 +682,7 @@ private fun HomeExtra(vm: GameViewModel, state: PersistedGame, endpoint: Endpoin
         // 错题本与收藏
         StagePanel(modifier = Modifier.fillMaxWidth()) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Text("错题本与收藏", style = MiuixTheme.textStyles.title4, color = Stage.Text, modifier = Modifier.weight(1f))
+                Text("错题本与收藏", style = MiuixTheme.textStyles.title4, color = Palette.TextPrimary, modifier = Modifier.weight(1f))
                 TextButton(text = "查看全部", onClick = { vm.openLists() })
             }
             Spacer(Modifier.height(6.dp))
@@ -667,7 +700,7 @@ private fun HomeExtra(vm: GameViewModel, state: PersistedGame, endpoint: Endpoin
                 if (state.wrongBook.isEmpty() && state.favorites.isEmpty())
                     "答错或超时的歌会自动进入错题本；在揭晓或结算页点 ♥ 收藏。复习局不计分、不写战绩，答对错题会把它移出错题本。"
                 else "错题 ${state.wrongBook.size} 首 · 收藏 ${state.favorites.size} 首 · 复习局不计分、不写战绩；答对错题会自动移出错题本。",
-                color = Stage.Text2,
+                color = Palette.TextSecondary,
                 fontSize = 12.sp,
                 lineHeight = 17.sp,
             )
@@ -677,10 +710,10 @@ private fun HomeExtra(vm: GameViewModel, state: PersistedGame, endpoint: Endpoin
         StagePanel(modifier = Modifier.fillMaxWidth()) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(modifier = Modifier.weight(1f)) {
-                    Text("出歌记录", style = MiuixTheme.textStyles.title4, color = Stage.Text)
-                    Text("已出 ${state.seen.size} 首 · 出过的歌不会重复，直到重置", color = Stage.Text2, fontSize = 12.sp)
+                    Text("出歌记录", style = MiuixTheme.textStyles.title4, color = Palette.TextPrimary)
+                    Text("已出 ${state.seen.size} 首 · 出过的歌不会重复，直到重置", color = Palette.TextSecondary, fontSize = 12.sp)
                 }
-                TextButton(text = "重置", onClick = { confirmReset = true }, colors = top.yukonga.miuix.kmp.basic.ButtonDefaults.textButtonColors(textColor = Stage.Red))
+                TextButton(text = "重置", onClick = { confirmReset = true }, colors = top.yukonga.miuix.kmp.basic.ButtonDefaults.textButtonColors(textColor = Palette.Danger))
             }
             Spacer(Modifier.height(6.dp))
             val status = vm.gatewayStatus
@@ -702,39 +735,39 @@ private fun HomeExtra(vm: GameViewModel, state: PersistedGame, endpoint: Endpoin
                     modifier = Modifier
                         .size(8.dp)
                         .background(
-                            if (status?.reachable == true) Stage.Green else if (status == null) Stage.Text3 else Stage.Red,
+                            if (status?.reachable == true) Palette.Success else if (status == null) Palette.TextTertiary else Palette.Danger,
                             CircleShape,
                         ),
                 )
                 Spacer(Modifier.width(8.dp))
                 Column(modifier = Modifier.weight(1f)) {
-                    Text(endpoint.baseUrl, color = Stage.Text, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    Text(statusText, color = Stage.Text2, fontSize = 11.sp, maxLines = 2)
+                    Text(endpoint.baseUrl, color = Palette.TextPrimary, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text(statusText, color = Palette.TextSecondary, fontSize = 11.sp, maxLines = 2)
                 }
-                Text("设置 ›", color = Stage.Gold, fontSize = 12.sp)
+                Text("设置 ›", color = Palette.Mint, fontSize = 12.sp)
             }
         }
 
         // 历史战绩
         StagePanel(modifier = Modifier.fillMaxWidth()) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Text("历史战绩", style = MiuixTheme.textStyles.title4, color = Stage.Text, modifier = Modifier.weight(1f))
+                Text("历史战绩", style = MiuixTheme.textStyles.title4, color = Palette.TextPrimary, modifier = Modifier.weight(1f))
                 TextButton(text = "全部", onClick = { vm.navigate(Screen.History) })
             }
             if (state.history.isEmpty()) {
                 Spacer(Modifier.height(4.dp))
-                Text("还没有战绩，开始第一局吧", color = Stage.Text3, fontSize = 13.sp)
+                Text("还没有战绩，开始第一局吧", color = Palette.TextTertiary, fontSize = 13.sp)
             } else {
                 state.history.take(5).forEachIndexed { i, h ->
                     if (i > 0) Spacer(Modifier.height(6.dp))
                     Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth().padding(vertical = 3.dp)) {
                         Column(modifier = Modifier.weight(1f)) {
-                            Text("${h.label} · ${h.difficulty}", color = Stage.Text, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                            Text(formatHistoryTime(h.at), color = Stage.Text2, fontSize = 11.sp)
+                            Text("${h.label} · ${h.difficulty}", color = Palette.TextPrimary, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            Text(formatHistoryTime(h.at), color = Palette.TextSecondary, fontSize = 11.sp)
                         }
                         Column(horizontalAlignment = Alignment.End) {
-                            Text("${h.score} 分", color = Stage.Gold, fontSize = 15.sp, fontWeight = FontWeight.ExtraBold)
-                            Text("对 ${h.correct}/${h.total}", color = Stage.Text2, fontSize = 11.sp)
+                            Text("${h.score} 分", color = Palette.Mint, fontSize = 15.sp, fontWeight = FontWeight.ExtraBold)
+                            Text("对 ${h.correct}/${h.total}", color = Palette.TextSecondary, fontSize = 11.sp)
                         }
                     }
                 }
@@ -761,15 +794,15 @@ private fun ReviewEntry(label: String, count: Int, modifier: Modifier = Modifier
         modifier = modifier
             .clip(shape)
             .background(if (enabled) Color.White.copy(alpha = 0.045f) else Color.White.copy(alpha = 0.02f))
-            .border(1.dp, Stage.Stroke, shape)
+            .border(1.dp, Palette.Stroke, shape)
             .clickable(enabled = enabled, onClick = onClick)
             .padding(vertical = 8.dp, horizontal = 10.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        Text(label, color = if (enabled) Stage.Text else Stage.Text3, fontSize = 13.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+        Text(label, color = if (enabled) Palette.TextPrimary else Palette.TextTertiary, fontSize = 13.sp, fontWeight = FontWeight.Bold, maxLines = 1)
         Text(
             if (enabled) "$count 题" else "暂无可复习",
-            color = if (enabled) Stage.Gold else Stage.Text3,
+            color = if (enabled) Palette.Mint else Palette.TextTertiary,
             fontSize = 11.sp,
             maxLines = 1,
         )
@@ -828,7 +861,7 @@ fun PrepOverlay(text: String) {
                     modifier = Modifier
                         .size(132.dp)
                         .background(
-                            Brush.radialGradient(listOf(Stage.Gold.copy(alpha = 0.20f), Color.Transparent)),
+                            Brush.radialGradient(listOf(Palette.Mint.copy(alpha = 0.20f), Color.Transparent)),
                             CircleShape,
                         ),
                     contentAlignment = Alignment.Center,
@@ -839,12 +872,12 @@ fun PrepOverlay(text: String) {
             Spacer(Modifier.height(30.dp))
             PrepOptionCards(phase = beatT)
             Spacer(Modifier.height(26.dp))
-            Text(text.ifEmpty { "正在备题…" }, color = Stage.Text, fontSize = 20.sp, fontWeight = FontWeight.Bold)
+            Text(text.ifEmpty { "正在备题…" }, color = Palette.TextPrimary, fontSize = 20.sp, fontWeight = FontWeight.Bold)
             Spacer(Modifier.height(6.dp))
             Row(verticalAlignment = Alignment.CenterVertically) {
                 InfiniteProgressIndicator(modifier = Modifier.size(16.dp))
                 Spacer(Modifier.width(8.dp))
-                Text("查曲库、核实音源，马上开始", color = Stage.Text2, fontSize = 13.sp)
+                Text("查曲库、核实音源，马上开始", color = Palette.TextSecondary, fontSize = 13.sp)
             }
         }
     }
@@ -873,7 +906,7 @@ private fun PrepWaveArc(phase: Float, modifier: Modifier = Modifier) {
             val hot = (i * 7 + 3) % 9 == 0
             drawLine(
                 brush = Brush.linearGradient(
-                    listOf(Stage.Gold.copy(alpha = 0.35f), if (hot) Stage.GoldHi else Stage.Gold.copy(alpha = 0.9f)),
+                    listOf(Palette.Mint.copy(alpha = 0.35f), if (hot) Palette.MintBright else Palette.Mint.copy(alpha = 0.9f)),
                     start = p0, end = p1,
                 ),
                 start = p0, end = p1,
@@ -889,7 +922,7 @@ private fun PrepWaveArc(phase: Float, modifier: Modifier = Modifier) {
         stars.forEachIndexed { idx, (fx, fy) ->
             val tw = ((sin(phase * 2f * Math.PI + idx * 1.7).toFloat() + 1f) / 2f)
             drawCircle(
-                color = if (idx % 3 == 0) Stage.Orange.copy(alpha = 0.5f + 0.4f * tw) else Stage.Gold.copy(alpha = 0.25f + 0.45f * tw),
+                color = if (idx % 3 == 0) Palette.Warning.copy(alpha = 0.5f + 0.4f * tw) else Palette.Mint.copy(alpha = 0.25f + 0.45f * tw),
                 radius = size.minDimension * (if (idx % 3 == 0) 0.008f else 0.005f) * (0.8f + 0.5f * tw),
                 center = Offset(size.width * fx, size.height * fy),
             )
@@ -914,13 +947,13 @@ private fun PrepOptionCards(phase: Float) {
                         .graphicsLayer { translationY = -lift }
                         .size(56.dp)
                         .clip(shape)
-                        .background(if (highlight) Stage.Gold else Color(0xFF20202C))
-                        .border(1.dp, if (highlight) Stage.GoldHi else Stage.Stroke, shape),
+                        .background(if (highlight) Palette.Mint else Color(0xFF20202C))
+                        .border(1.dp, if (highlight) Palette.MintBright else Palette.Stroke, shape),
                     contentAlignment = Alignment.Center,
                 ) {
                     Text(
                         label,
-                        color = if (highlight) Stage.GoldInk else Stage.Text2,
+                        color = if (highlight) Palette.OnMint else Palette.TextSecondary,
                         fontSize = 22.sp,
                         fontWeight = FontWeight.Bold,
                     )
@@ -930,7 +963,7 @@ private fun PrepOptionCards(phase: Float) {
                 Box(modifier = Modifier.height(14.dp), contentAlignment = Alignment.Center) {
                     Text(
                         "✦",
-                        color = if (highlight) Stage.GoldHi else Stage.Text3,
+                        color = if (highlight) Palette.MintBright else Palette.TextTertiary,
                         fontSize = 12.sp,
                         modifier = Modifier.graphicsLayer { alpha = ((w - 0.72f) / 0.28f).coerceIn(0f, 1f) },
                     )

@@ -1,5 +1,7 @@
 package com.xune.guesssong.ui
 
+import com.xune.guesssong.ui.design.Palette
+
 import android.graphics.Paint
 import com.xune.guesssong.data.LyricLine
 import android.graphics.Typeface
@@ -103,7 +105,7 @@ fun VinylDisc(angleDeg: Float, modifier: Modifier = Modifier) {
         // 标贴：金底 + 压边 + 一圈内环，中心只留 ♪，不再叠中心孔圆点
         drawCircle(
             brush = Brush.radialGradient(
-                listOf(Stage.GoldHi, Stage.Gold, Color(0xFFB78528)),
+                listOf(Palette.MintBright, Palette.Mint, Color(0xFFB78528)),
                 center = Offset(c.x - r * 0.08f, c.y - r * 0.1f),
                 radius = r * 0.44f,
             ),
@@ -111,7 +113,7 @@ fun VinylDisc(angleDeg: Float, modifier: Modifier = Modifier) {
             center = c,
         )
         drawCircle(color = Color(0xFF8A6218).copy(alpha = 0.55f), radius = r * 0.34f, center = c, style = Stroke(width = r * 0.016f))
-        drawCircle(color = Stage.GoldInk.copy(alpha = 0.16f), radius = r * 0.265f, center = c, style = Stroke(width = r * 0.008f))
+        drawCircle(color = Palette.OnMint.copy(alpha = 0.16f), radius = r * 0.265f, center = c, style = Stroke(width = r * 0.008f))
         // 旋转高光点
         val a = Math.toRadians(angleDeg.toDouble())
         drawCircle(
@@ -122,7 +124,7 @@ fun VinylDisc(angleDeg: Float, modifier: Modifier = Modifier) {
         // ♪ 标贴字：占满内环，视觉居中
         drawIntoCanvas { canvas ->
             val paint = Paint().apply {
-                color = Stage.GoldInk.toArgb()
+                color = Palette.OnMint.toArgb()
                 textAlign = Paint.Align.CENTER
                 typeface = Typeface.DEFAULT_BOLD
                 textSize = r * 0.28f
@@ -154,7 +156,7 @@ fun CountdownRing(progress: Float, color: Color, modifier: Modifier = Modifier, 
 
 /** 声波条：播放时随相位律动，暂停时落回低位 */
 @Composable
-fun WaveformBars(active: Boolean, modifier: Modifier = Modifier, barCount: Int = 28, color: Color = Stage.Gold) {
+fun WaveformBars(active: Boolean, modifier: Modifier = Modifier, barCount: Int = 28, color: Color = Palette.Mint) {
     val reduce = LocalReduceMotion.current
     val transition = rememberInfiniteTransition(label = "wave")
     val phase by transition.animateFloat(
@@ -224,7 +226,7 @@ fun VinylFlipCard(
 
 /** 结算评级印章：盖下动画只播一次 */
 @Composable
-fun StampSeal(letter: String, word: String, color: Color = Stage.Gold, modifier: Modifier = Modifier, animated: Boolean = true) {
+fun StampSeal(letter: String, word: String, color: Color = Palette.Mint, modifier: Modifier = Modifier, animated: Boolean = true) {
     val reduce = LocalReduceMotion.current
     val scale = remember { Animatable(if (animated && !reduce) 2.4f else 1f) }
     val alpha = remember { Animatable(if (animated && !reduce) 0f else 1f) }
@@ -262,7 +264,7 @@ fun StampSeal(letter: String, word: String, color: Color = Stage.Gold, modifier:
 
 /** 数字滚动计数 */
 @Composable
-fun CountUpScore(target: Int, modifier: Modifier = Modifier, color: Color = Stage.Gold, fontSize: androidx.compose.ui.unit.TextUnit = 72.sp, suffix: String? = null) {
+fun CountUpScore(target: Int, modifier: Modifier = Modifier, color: Color = Palette.Mint, fontSize: androidx.compose.ui.unit.TextUnit = 72.sp, suffix: String? = null) {
     val reduce = LocalReduceMotion.current
     val anim = remember(target) { Animatable(0f) }
     LaunchedEffect(target) {
@@ -283,7 +285,7 @@ private data class BurstSeed(val angle: Float, val dist: Float, val size: Float)
 
 /** 连对里程碑粒子（持续 < 1 秒） */
 @Composable
-fun ParticleBurst(trigger: Int, modifier: Modifier = Modifier, color: Color = Stage.GoldHi) {
+fun ParticleBurst(trigger: Int, modifier: Modifier = Modifier, color: Color = Palette.MintBright) {
     val reduce = LocalReduceMotion.current
     if (reduce || trigger <= 0) return
     val progress = remember(trigger) { Animatable(0f) }
@@ -362,13 +364,13 @@ fun MiniVinyl(coverUrl: String, angleDeg: Float, modifier: Modifier = Modifier, 
                 .size(size * 0.46f)
                 .clip(CircleShape)
                 .background(Color(0xFF17171F))
-                .border(1.dp, Stage.GoldLine, CircleShape),
+                .border(1.dp, Palette.Mint.copy(alpha = 0.35f), CircleShape),
             contentAlignment = Alignment.Center,
         ) {
             if (coverUrl.isNotBlank()) {
                 RemoteImage(url = coverUrl, modifier = Modifier.fillMaxSize(), contentDescription = "歌曲封面")
             } else {
-                Text("♪", color = Stage.Gold, fontSize = 14.sp)
+                Text("♪", color = Palette.Mint, fontSize = 14.sp)
             }
         }
     }
@@ -381,7 +383,7 @@ fun StageSeekBar(
     onSeek: (Float) -> Unit,
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
-    color: Color = Stage.Gold,
+    color: Color = Palette.Mint,
 ) {
     val haptics = rememberStageHaptics()
     val onSeekState = rememberUpdatedState(onSeek)
@@ -443,8 +445,8 @@ fun StageSeekBar(
                 )
             }
             drawCircle(color = Color.Black.copy(alpha = 0.35f), radius = thumbR + 1.5.dp.toPx(), center = Offset(x, cy + 1.dp.toPx()))
-            drawCircle(color = if (enabled) Stage.GoldHi else Stage.Text3, radius = thumbR, center = Offset(x, cy))
-            drawCircle(color = Stage.GoldInk.copy(alpha = 0.82f), radius = thumbR * 0.38f, center = Offset(x, cy))
+            drawCircle(color = if (enabled) Palette.MintBright else Palette.TextTertiary, radius = thumbR, center = Offset(x, cy))
+            drawCircle(color = Palette.OnMint.copy(alpha = 0.82f), radius = thumbR * 0.38f, center = Offset(x, cy))
         }
     }
 }
@@ -467,7 +469,7 @@ fun LyricRoller(
             .height(lineHeight * visibleRows)
             .clip(RoundedCornerShape(14.dp))
             .background(Color.White.copy(alpha = 0.045f))
-            .border(1.dp, Stage.StrokeHi, RoundedCornerShape(14.dp)),
+            .border(1.dp, Palette.Stroke, RoundedCornerShape(14.dp)),
     ) {
         Column(Modifier.fillMaxWidth()) {
             for (row in 0 until visibleRows) {
@@ -484,7 +486,7 @@ fun LyricRoller(
                     if (line != null) {
                         Text(
                             text = line.text,
-                            color = (if (current) Stage.GoldHi else Stage.Text3).copy(alpha = alpha),
+                            color = (if (current) Palette.MintBright else Palette.TextTertiary).copy(alpha = alpha),
                             fontSize = if (current) 15.sp else 12.sp,
                             fontWeight = if (current) FontWeight.Bold else FontWeight.Normal,
                             maxLines = 1,

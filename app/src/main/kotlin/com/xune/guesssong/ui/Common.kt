@@ -1,5 +1,7 @@
 package com.xune.guesssong.ui
 
+import com.xune.guesssong.ui.design.Palette
+
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.util.LruCache
@@ -122,7 +124,7 @@ fun RemoteImage(url: String, modifier: Modifier = Modifier, contentDescription: 
             contentScale = ContentScale.Crop,
         )
     } else {
-        Box(modifier.background(Brush.verticalGradient(listOf(Color(0xFF20202B), Color(0xFF14141C)))))
+        Box(modifier.background(Brush.verticalGradient(listOf(Palette.SurfaceHigh, Palette.Surface))))
     }
 }
 
@@ -138,8 +140,8 @@ fun StagePanel(
     val shape = RoundedCornerShape(radius.dp)
     val base = modifier
         .clip(shape)
-        .background(Stage.panelBrush, shape)
-        .border(1.dp, Stage.Stroke, shape)
+        .background(Palette.surfaceBrush, shape)
+        .border(1.dp, Palette.Stroke, shape)
     val inner: @Composable () -> Unit = {
         Column(modifier = Modifier.fillMaxWidth().padding(padding), content = content)
     }
@@ -148,7 +150,7 @@ fun StagePanel(
             modifier = base,
             cornerRadius = radius.dp,
             insideMargin = PaddingValues(0.dp),
-            colors = CardDefaults.defaultColors(color = Color.Transparent, contentColor = Stage.Text),
+            colors = CardDefaults.defaultColors(color = Color.Transparent, contentColor = Palette.TextPrimary),
             pressFeedbackType = PressFeedbackType.Sink,
             showIndication = true,
             onClick = onClick,
@@ -158,7 +160,7 @@ fun StagePanel(
             modifier = base,
             cornerRadius = radius.dp,
             insideMargin = PaddingValues(0.dp),
-            colors = CardDefaults.defaultColors(color = Color.Transparent, contentColor = Stage.Text),
+            colors = CardDefaults.defaultColors(color = Color.Transparent, contentColor = Palette.TextPrimary),
         ) { inner() }
     }
 }
@@ -186,7 +188,7 @@ fun GoldButton(
         cornerRadius = cornerRadius.dp,
         insideMargin = PaddingValues(horizontal = insideH.dp, vertical = insideV.dp),
     ) {
-        Text(text = text, style = MiuixTheme.textStyles.title4, color = if (enabled) Stage.GoldInk else Stage.GoldInk.copy(alpha = 0.55f), maxLines = 1, softWrap = false)
+        Text(text = text, style = MiuixTheme.textStyles.title4, color = if (enabled) Palette.OnMint else Palette.OnMint.copy(alpha = 0.55f), maxLines = 1, softWrap = false)
         if (trailing != null) { Spacer(Modifier.width(8.dp)); trailing() }
     }
 }
@@ -207,16 +209,16 @@ fun GhostButton(
     trailingIcon: VariableSymbol? = null,
 ) {
     val haptics = rememberStageHaptics()
-    val contentColor = if (enabled) (if (active) Stage.GoldHi else Stage.Text) else Stage.Text3
+    val contentColor = if (enabled) (if (active) Palette.MintBright else Palette.TextPrimary) else Palette.TextTertiary
     Button(
         onClick = { haptics.tick(); onClick() },
         modifier = modifier,
         enabled = enabled,
         colors = ButtonDefaults.buttonColors(
-            color = if (active) Stage.GoldSoft else Color.White.copy(alpha = 0.06f),
-            contentColor = if (active) Stage.GoldHi else Stage.Text,
+            color = if (active) Palette.MintSoft else Color.White.copy(alpha = 0.06f),
+            contentColor = if (active) Palette.MintBright else Palette.TextPrimary,
             disabledColor = Color.White.copy(alpha = 0.03f),
-            disabledContentColor = Stage.Text3,
+            disabledContentColor = Palette.TextTertiary,
         ),
         minHeight = height.dp,
         cornerRadius = cornerRadius.dp,
@@ -241,8 +243,8 @@ private fun DialogSurface(modifier: Modifier = Modifier, content: @Composable Co
     Column(
         modifier = modifier
             .clip(shape)
-            .background(Color(0xFF171720))
-            .border(1.dp, Stage.Stroke, shape)
+            .background(Palette.Surface)
+            .border(1.dp, Palette.Stroke, shape)
             .padding(22.dp),
         content = content,
     )
@@ -261,9 +263,9 @@ fun ConfirmDialog(
 ) {
     Dialog(onDismissRequest = onDismiss) {
         DialogSurface(modifier = Modifier.fillMaxWidth()) {
-            Text(text = title, style = MiuixTheme.textStyles.title4, color = Stage.Text)
+            Text(text = title, style = MiuixTheme.textStyles.title4, color = Palette.TextPrimary)
             Spacer(Modifier.height(8.dp))
-            Text(text = message, style = MiuixTheme.textStyles.body2, color = Stage.Text2)
+            Text(text = message, style = MiuixTheme.textStyles.body2, color = Palette.TextSecondary)
             Spacer(Modifier.height(16.dp))
             Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 GhostButton(text = dismissText, onClick = onDismiss, modifier = Modifier.weight(1f), height = 48)
@@ -272,15 +274,15 @@ fun ConfirmDialog(
                     onClick = onConfirm,
                     modifier = Modifier.weight(1f),
                     colors = ButtonDefaults.buttonColorsPrimary(
-                        color = if (danger) Stage.Red else Stage.Gold,
-                        contentColor = if (danger) Color.White else Stage.GoldInk,
+                        color = if (danger) Palette.Danger else Palette.Mint,
+                        contentColor = if (danger) Color.White else Palette.OnMint,
                     ),
                     minHeight = 48.dp,
                     cornerRadius = 24.dp,
                     insideMargin = PaddingValues(0.dp),
                 ) {
                     Box(Modifier.fillMaxWidth().padding(vertical = 8.dp), contentAlignment = Alignment.Center) {
-                        Text(text = confirmText, style = MiuixTheme.textStyles.button, color = if (danger) Color.White else Stage.GoldInk, maxLines = 1, softWrap = false)
+                        Text(text = confirmText, style = MiuixTheme.textStyles.button, color = if (danger) Color.White else Palette.OnMint, maxLines = 1, softWrap = false)
                     }
                 }
             }
@@ -301,7 +303,7 @@ fun PromptDialog(
     val state = androidx.compose.foundation.text.input.rememberTextFieldState(initial)
     Dialog(onDismissRequest = onDismiss) {
         DialogSurface(modifier = Modifier.fillMaxWidth()) {
-            Text(text = title, style = MiuixTheme.textStyles.title4, color = Stage.Text)
+            Text(text = title, style = MiuixTheme.textStyles.title4, color = Palette.TextPrimary)
             Spacer(Modifier.height(12.dp))
             TextField(
                 state = state,
@@ -339,11 +341,11 @@ fun BoxScope.ToastHost(message: String?, onConsumed: () -> Unit) {
             .navigationBarsPadding()
             .padding(bottom = 96.dp, start = 24.dp, end = 24.dp)
             .clip(RoundedCornerShape(24.dp))
-            .background(Color(0xF21C1C26))
-            .border(1.dp, Stage.Stroke, RoundedCornerShape(24.dp))
+            .background(Palette.SurfaceHigh)
+            .border(1.dp, Palette.Stroke, RoundedCornerShape(24.dp))
             .padding(horizontal = 18.dp, vertical = 10.dp),
     ) {
-        Text(text = message, style = MiuixTheme.textStyles.body2, color = Stage.Text)
+        Text(text = message, style = MiuixTheme.textStyles.body2, color = Palette.TextPrimary)
     }
 }
 
@@ -362,36 +364,25 @@ val AppCardPadding = PaddingValues(horizontal = 16.dp, vertical = 14.dp)
 @Composable
 fun SectionHeader(text: String, note: String = "", modifier: Modifier = Modifier) {
     Row(modifier = modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-        Text(text = text, style = MiuixTheme.textStyles.title4, color = Stage.Text, modifier = Modifier.weight(1f))
+        Text(text = text, style = MiuixTheme.textStyles.title4, color = Palette.TextPrimary, modifier = Modifier.weight(1f))
         if (note.isNotEmpty()) {
-            Text(text = note, style = MiuixTheme.textStyles.footnote2, color = Stage.Text2, maxLines = 1)
+            Text(text = note, style = MiuixTheme.textStyles.footnote2, color = Palette.TextSecondary, maxLines = 1)
         }
     }
 }
 
-/** miuix / 系统触感反馈的口径封装：同一种交互在全 App 里保持同一种震感 */
-class StageHaptics(private val feedback: HapticFeedback) {
-    /** 拖动滑条、翻到边界等轻刻度 */
-    fun tick() { feedback.performHapticFeedback(HapticFeedbackType.SegmentTick) }
-
-    /** 选中卡片、切换开关 */
-    fun select() { feedback.performHapticFeedback(HapticFeedbackType.ContextClick) }
-
-    /** 答对、提交成功 */
-    fun confirm() { feedback.performHapticFeedback(HapticFeedbackType.Confirm) }
-
-    /** 答错、失败 */
-    fun reject() { feedback.performHapticFeedback(HapticFeedbackType.Reject) }
-
-    /** 到达阈值（倒计时紧迫、里程碑） */
-    fun threshold() { feedback.performHapticFeedback(HapticFeedbackType.GestureThresholdActivate) }
-}
+/**
+ * 触感反馈：统一指向设计系统里的实现（ui/design/StageHaptics.kt）。
+ *
+ * 之所以在这里留一个别名：UI 层分散着 10 多处 rememberStageHaptics() 调用，
+ * 逐个改 import 没意义；让它们继续解析到同一个类型，同时获得新的语义化震动
+ * （correct / wrong / timeout / combo —— 用波形而不是系统抽象类型，
+ * 保证「答对」和「答错」在任何 ROM 上都能摸出区别）。
+ */
+typealias StageHaptics = com.xune.guesssong.ui.design.StageHaptics
 
 @Composable
-fun rememberStageHaptics(): StageHaptics {
-    val feedback = LocalHapticFeedback.current
-    return remember(feedback) { StageHaptics(feedback) }
-}
+fun rememberStageHaptics(): StageHaptics = com.xune.guesssong.ui.design.rememberStageHaptics()
 
 /** 按下轻微回弹 + miuix 水波纹的点击修饰符（替代裸 clickable） */
 fun Modifier.stageClickable(

@@ -1,5 +1,7 @@
 package com.xune.guesssong.ui
 
+import com.xune.guesssong.ui.design.Palette
+
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -69,7 +71,7 @@ fun ListsScreen(vm: GameViewModel) {
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(Brush.verticalGradient(0f to Stage.BgCenter, 0.45f to Stage.Bg, 1f to Color(0xFF07070B))),
+            .background(Brush.verticalGradient(0f to Palette.BgTop, 0.45f to Palette.BgBottom, 1f to Color(0xFF07070B))),
     ) {
         LazyColumn(
             modifier = Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing).scrollEndHaptic(),
@@ -79,17 +81,17 @@ fun ListsScreen(vm: GameViewModel) {
             item(key = "header") {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     IconButton(onClick = { vm.navigate(Screen.Home) }) {
-                        Icon(painter = rememberSymbolPainter(MiuixIcons.Symbol.Back), contentDescription = "返回首页", tint = Stage.Text)
+                        Icon(painter = rememberSymbolPainter(MiuixIcons.Symbol.Back), contentDescription = "返回首页", tint = Palette.TextPrimary)
                     }
                     Column(modifier = Modifier.weight(1f).padding(start = 4.dp)) {
-                        Text("错题本 · 收藏", color = Stage.Text, fontSize = 26.sp, fontWeight = FontWeight.Black)
-                        Text("错题 ${state.wrongBook.size} 首 · 收藏 ${state.favorites.size} 首", color = Stage.Text2, fontSize = 12.sp)
+                        Text("错题本 · 收藏", color = Palette.TextPrimary, fontSize = 26.sp, fontWeight = FontWeight.Black)
+                        Text("错题 ${state.wrongBook.size} 首 · 收藏 ${state.favorites.size} 首", color = Palette.TextSecondary, fontSize = 12.sp)
                     }
                 }
             }
             item(key = "review") {
                 StagePanel(modifier = Modifier.fillMaxWidth()) {
-                    Text("复习入口", style = MiuixTheme.textStyles.title4, color = Stage.Text)
+                    Text("复习入口", style = MiuixTheme.textStyles.title4, color = Palette.TextPrimary)
                     Spacer(Modifier.height(8.dp))
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
                         ReviewEntryCard("错题复习", state.wrongBook.size, Modifier.weight(1f)) { vm.startReview(ReviewMode.WRONG) }
@@ -99,7 +101,7 @@ fun ListsScreen(vm: GameViewModel) {
                     Spacer(Modifier.height(8.dp))
                     Text(
                         "复习局与普通局玩法一致，但 HUD 会标注「复习局 · 不计分」：不计分、不写战绩；答对错题会把它移出错题本。",
-                        color = Stage.Text2, fontSize = 12.sp, lineHeight = 17.sp,
+                        color = Palette.TextSecondary, fontSize = 12.sp, lineHeight = 17.sp,
                     )
                 }
             }
@@ -124,8 +126,8 @@ fun ListsScreen(vm: GameViewModel) {
                         loading = vm.previewLoadingKey == song.songKey,
                         favorite = state.favorites.any { it.key == song.songKey },
                         tagText = if (tab == ListTab.WRONG) "错题 ×${saved.missCount}" else "收藏",
-                        tagColor = if (tab == ListTab.WRONG) Stage.Orange else Stage.GoldHi,
-                        tagBg = if (tab == ListTab.WRONG) Stage.OrangeSoft else Stage.GoldSoft,
+                        tagColor = if (tab == ListTab.WRONG) Palette.Warning else Palette.MintBright,
+                        tagBg = if (tab == ListTab.WRONG) Palette.WarningSoft else Palette.MintSoft,
                         onPreview = { vm.togglePreview(song, null) },
                         onFavorite = { vm.toggleFavorite(song) },
                         onOpen = song.externalUrl.takeIf { it.isNotBlank() }?.let { url -> { runCatching { uriHandler.openUri(url) } } },
@@ -147,13 +149,13 @@ private fun ReviewEntryCard(label: String, count: Int, modifier: Modifier = Modi
         modifier = modifier
             .clip(shape)
             .background(if (enabled) Color.White.copy(alpha = 0.05f) else Color.White.copy(alpha = 0.02f))
-            .border(1.dp, if (enabled) Stage.Stroke else Stage.StrokeHi, shape)
+            .border(1.dp, if (enabled) Palette.Stroke else Palette.Stroke, shape)
             .clickable(enabled = enabled, onClick = onClick)
             .padding(vertical = 10.dp, horizontal = 8.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        Text(label, color = if (enabled) Stage.Text else Stage.Text3, fontSize = 13.sp, fontWeight = FontWeight.Bold, maxLines = 1)
-        Text(if (enabled) "$count 题" else "暂无可复习", color = if (enabled) Stage.Gold else Stage.Text3, fontSize = 11.sp, maxLines = 1)
+        Text(label, color = if (enabled) Palette.TextPrimary else Palette.TextTertiary, fontSize = 13.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+        Text(if (enabled) "$count 题" else "暂无可复习", color = if (enabled) Palette.Mint else Palette.TextTertiary, fontSize = 11.sp, maxLines = 1)
     }
 }
 
@@ -168,18 +170,18 @@ private fun EmptyListState(isWrong: Boolean) {
                 .size(92.dp)
                 .clip(CircleShape)
                 .background(Brush.radialGradient(listOf(Color.White.copy(alpha = 0.08f), Color.Transparent)))
-                .border(1.dp, Stage.Stroke, CircleShape),
+                .border(1.dp, Palette.Stroke, CircleShape),
             contentAlignment = Alignment.Center,
         ) {
-            Text(if (isWrong) "♪" else "♥", color = Stage.Text3, fontSize = 34.sp)
+            Text(if (isWrong) "♪" else "♥", color = Palette.TextTertiary, fontSize = 34.sp)
         }
         Spacer(Modifier.height(12.dp))
-        Text(if (isWrong) "错题本还是空的" else "还没有收藏", color = Stage.Text, fontSize = 17.sp, fontWeight = FontWeight.Bold)
+        Text(if (isWrong) "错题本还是空的" else "还没有收藏", color = Palette.TextPrimary, fontSize = 17.sp, fontWeight = FontWeight.Bold)
         Spacer(Modifier.height(4.dp))
         Text(
             if (isWrong) "答题时答错或超时的歌会自动收进这里，之后可以开一局「错题复习」把它们逐首清出去。"
             else "在揭晓页、结算页或列表里点 ♥ 就能收藏喜欢的歌，收藏可以单独开「收藏复习」。",
-            color = Stage.Text2, fontSize = 13.sp, lineHeight = 19.sp, textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+            color = Palette.TextSecondary, fontSize = 13.sp, lineHeight = 19.sp, textAlign = androidx.compose.ui.text.style.TextAlign.Center,
             modifier = Modifier.padding(horizontal = 24.dp),
         )
     }
@@ -187,7 +189,7 @@ private fun EmptyListState(isWrong: Boolean) {
 
 /** 小号胶囊按钮（行内次级操作：试听 / 完整版） */
 @Composable
-private fun MiniPill(text: String, onClick: () -> Unit, color: Color = Stage.Text, bg: Color = Color.White.copy(alpha = 0.07f)) {
+private fun MiniPill(text: String, onClick: () -> Unit, color: Color = Palette.TextPrimary, bg: Color = Color.White.copy(alpha = 0.07f)) {
     Text(
         text = text,
         color = color,
@@ -210,8 +212,8 @@ fun SongRow(
     loading: Boolean,
     favorite: Boolean,
     tagText: String? = null,
-    tagColor: Color = Stage.GoldHi,
-    tagBg: Color = Stage.GoldSoft,
+    tagColor: Color = Palette.MintBright,
+    tagBg: Color = Palette.MintSoft,
     verdict: Boolean? = null,
     onPreview: () -> Unit,
     onFavorite: () -> Unit,
@@ -223,8 +225,8 @@ fun SongRow(
         modifier = Modifier
             .fillMaxWidth()
             .clip(shape)
-            .background(Stage.panelBrush, shape)
-            .border(1.dp, Stage.Stroke, shape)
+            .background(Palette.surfaceBrush, shape)
+            .border(1.dp, Palette.Stroke, shape)
             .padding(start = 10.dp, end = 4.dp, top = 10.dp, bottom = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -233,10 +235,10 @@ fun SongRow(
                 modifier = Modifier
                     .size(24.dp)
                     .clip(CircleShape)
-                    .background(if (verdict) Stage.GreenSoft else Stage.RedSoft),
+                    .background(if (verdict) Palette.SuccessSoft else Palette.DangerSoft),
                 contentAlignment = Alignment.Center,
             ) {
-                Text(if (verdict) "✓" else "✕", color = if (verdict) Stage.Green else Stage.Red, fontSize = 12.sp, fontWeight = FontWeight.Black)
+                Text(if (verdict) "✓" else "✕", color = if (verdict) Palette.Success else Palette.Danger, fontSize = 12.sp, fontWeight = FontWeight.Black)
             }
             Spacer(Modifier.width(8.dp))
         }
@@ -247,10 +249,10 @@ fun SongRow(
         )
         Spacer(Modifier.width(10.dp))
         Column(modifier = Modifier.weight(1f)) {
-            Text(song.title, color = Stage.Text, fontSize = 15.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(song.title, color = Palette.TextPrimary, fontSize = 15.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
             Text(
                 listOfNotNull(song.artist, song.album.takeIf { it.isNotBlank() }).joinToString(" · "),
-                color = Stage.Text2, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                color = Palette.TextSecondary, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis,
             )
             Spacer(Modifier.height(5.dp))
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -270,11 +272,11 @@ fun SongRow(
                 MiniPill(
                     text = if (playing) "停止" else if (loading) "加载…" else "▶ 试听",
                     onClick = onPreview,
-                    color = if (playing) Stage.GoldHi else Stage.Text,
-                    bg = if (playing) Stage.GoldSoft else Color.White.copy(alpha = 0.07f),
+                    color = if (playing) Palette.MintBright else Palette.TextPrimary,
+                    bg = if (playing) Palette.MintSoft else Color.White.copy(alpha = 0.07f),
                 )
                 if (onOpen != null) {
-                    MiniPill(text = "↗ 完整版", onClick = onOpen, color = Stage.Text2, bg = Color.Transparent)
+                    MiniPill(text = "↗ 完整版", onClick = onOpen, color = Palette.TextSecondary, bg = Color.Transparent)
                 }
             }
         }
@@ -283,13 +285,13 @@ fun SongRow(
                 Icon(
                     painter = rememberSymbolPainter(if (favorite) MiuixIcons.Symbol.FavoritesFill else MiuixIcons.Symbol.Favorites),
                     contentDescription = if (favorite) "取消收藏" else "收藏",
-                    tint = if (favorite) Stage.Red else Stage.Text2,
+                    tint = if (favorite) Palette.Danger else Palette.TextSecondary,
                     modifier = Modifier.size(19.dp),
                 )
             }
             if (onRemove != null) {
                 IconButton(onClick = onRemove, modifier = Modifier.size(38.dp)) {
-                    Icon(painter = rememberSymbolPainter(MiuixIcons.Symbol.Close1), contentDescription = "移出列表", tint = Stage.Text2, modifier = Modifier.size(16.dp))
+                    Icon(painter = rememberSymbolPainter(MiuixIcons.Symbol.Close1), contentDescription = "移出列表", tint = Palette.TextSecondary, modifier = Modifier.size(16.dp))
                 }
             }
         }

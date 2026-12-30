@@ -363,6 +363,9 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
     /** 连对里程碑（3/5/8/10）触发一次粒子爆发的序号 */
     var streakBurst by mutableIntStateOf(0)
         private set
+    /** 超时信号：每次超时递增，UI 层监听它触发「时间到」震动 */
+    var timeoutSignal by mutableIntStateOf(0)
+        private set
     var quitDialog by mutableStateOf(false)
         private set
 
@@ -681,6 +684,7 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
         run = result.run
         if (result.summary != null) summary = result.summary
         if (result.correct && !result.review && result.run.streak in STREAK_MILESTONES) streakBurst++
+        if (result.timedOut) timeoutSignal++
         stageHint = when {
             result.correct -> "答对了，可回放高潮片段"
             result.timedOut -> "时间到，答案已揭晓"

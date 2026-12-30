@@ -30,13 +30,13 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.core.content.ContextCompat
 import com.xune.guesssong.ui.GameScreen
+import com.xune.guesssong.ui.design.Palette
 import com.xune.guesssong.ui.GuessSongTheme
 import com.xune.guesssong.ui.HistoryScreen
 import com.xune.guesssong.ui.HomeScreen
 import com.xune.guesssong.ui.ListsScreen
 import com.xune.guesssong.ui.LocalReduceMotion
 import com.xune.guesssong.ui.SettingsScreen
-import com.xune.guesssong.ui.Stage
 
 class MainActivity : ComponentActivity() {
     private val vm: GameViewModel by viewModels()
@@ -80,7 +80,7 @@ private fun GuessSongApp(vm: GameViewModel) {
         }
     }
 
-    Box(modifier = Modifier.fillMaxSize().background(Stage.Bg)) {
+    Box(modifier = Modifier.fillMaxSize().background(Palette.backgroundBrush)) {
         val reduce = vm.reduceMotion || LocalReduceMotion.current
         AnimatedContent(
             targetState = vm.screen,

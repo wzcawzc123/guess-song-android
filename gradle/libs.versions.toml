@@ -11,6 +11,13 @@ kotlinxCoroutines = "1.11.0"
 junit = "4.13.2"
 navigationevent = "1.2.0"
 lottie = "6.7.1"
+coil = "3.7.0"
+material3 = "1.5.0"
+materialIcons = "1.7.8"
+palette = "1.1.0"
+graphicsShapes = "1.1.0"
+dynamicanimation = "1.1.0"
+constraintlayout = "1.1.2"
 
 [libraries]
 lottie-compose = { group = "com.airbnb.android", name = "lottie-compose", version.ref = "lottie" }
@@ -26,6 +33,19 @@ kotlinx-serialization-json = { group = "org.jetbrains.kotlinx", name = "kotlinx-
 kotlinx-coroutines-android = { group = "org.jetbrains.kotlinx", name = "kotlinx-coroutines-android", version.ref = "kotlinxCoroutines" }
 junit = { group = "junit", name = "junit", version.ref = "junit" }
 androidx-navigationevent = { group = "androidx.navigationevent", name = "navigationevent-compose", version.ref = "navigationevent" }
+# 专辑封面加载：内存+磁盘缓存、占位图、淡入、圆角裁切（原先裸加载，滑动会闪）
+coil-compose = { group = "io.coil-kt.coil3", name = "coil-compose", version.ref = "coil" }
+coil-network-okhttp = { group = "io.coil-kt.coil3", name = "coil-network-okhttp", version.ref = "coil" }
+# 从封面提取主色，让每首歌的界面跟着封面变色
+palette-ktx = { group = "androidx.palette", name = "palette-ktx", version.ref = "palette" }
+# 圆角多边形/星形等形状，做成就徽章与装饰
+graphics-shapes = { group = "androidx.graphics", name = "graphics-shapes", version.ref = "graphicsShapes" }
+# 弹簧物理动画：按下回弹的“肉感”
+dynamicanimation-ktx = { group = "androidx.dynamicanimation", name = "dynamicanimation-ktx", version.ref = "dynamicanimation" }
+# 补 miuix 缺的组件：Snackbar / BottomSheet / 分段控件 / 进度环
+material3 = { group = "androidx.compose.material3", name = "material3", version.ref = "material3" }
+material-icons-extended = { group = "androidx.compose.material", name = "material-icons-extended", version.ref = "materialIcons" }
+constraintlayout-compose = { group = "androidx.constraintlayout", name = "constraintlayout-compose", version.ref = "constraintlayout" }
 
 [plugins]
 android-application = { id = "com.android.application", version.ref = "agp" }
