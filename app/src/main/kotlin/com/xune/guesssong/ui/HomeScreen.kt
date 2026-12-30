@@ -20,6 +20,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
@@ -41,7 +42,6 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -53,11 +53,13 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ColorFilter
+import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
@@ -78,13 +80,18 @@ import com.xune.guesssong.R
 import com.xune.guesssong.Screen
 import com.xune.guesssong.core.Difficulty
 import com.xune.guesssong.core.GameMode
-import com.xune.guesssong.core.Scoring
 import com.xune.guesssong.data.Combo
 import com.xune.guesssong.data.PersistedGame
 import com.xune.guesssong.game.Categories
+import com.xune.guesssong.ui.design.ChevronGlyph
 import com.xune.guesssong.ui.design.Dimens
+import com.xune.guesssong.ui.design.GlassCircleButton
+import com.xune.guesssong.ui.design.GlassPanel
+import com.xune.guesssong.ui.design.Gloss
+import com.xune.guesssong.ui.design.GlossPillButton
 import com.xune.guesssong.ui.design.Lobby
 import com.xune.guesssong.ui.design.Palette
+import com.xune.guesssong.ui.design.WhiteCard
 import com.xune.guesssong.ui.design.rememberStageHaptics
 import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.IconButton
@@ -104,27 +111,19 @@ import kotlin.math.cos
 import kotlin.math.sin
 
 // ============================================================
-// 大厅（最终效果图 · 流程 C / D）
+// 大厅（对照 01_screens/screen_16_home_v4）
 // ============================================================
 
 @Composable
-private fun LobbyBackdrop() {
+private fun SkyBackdrop(overlay: Brush? = null) {
     Box(Modifier.fillMaxSize()) {
         Image(
-            painter = painterResource(R.drawable.bg_05_mint_waves),
+            painter = painterResource(R.drawable.bg_04_sky_city_v2),
             contentDescription = null,
             contentScale = ContentScale.Crop,
             modifier = Modifier.fillMaxSize(),
         )
-        Box(
-            Modifier
-                .fillMaxSize()
-                .background(
-                    Brush.verticalGradient(
-                        listOf(Color(0x66DFF7F0), Color(0x99F4FCFA), Color(0xCCDEF5EE)),
-                    ),
-                ),
-        )
+        if (overlay != null) Box(Modifier.fillMaxSize().background(overlay))
     }
 }
 
@@ -133,10 +132,8 @@ fun HomeScreen(vm: GameViewModel) {
     val state by vm.gameState.collectAsState()
     LaunchedEffect(Unit) { vm.refreshHome() }
 
-    BoxWithConstraints(Modifier.fillMaxSize()) {
-        LobbyBackdrop()
-        val compact = maxWidth < 600.dp
-        val side = if (compact) 18.dp else 28.dp
+    Box(Modifier.fillMaxSize()) {
+        SkyBackdrop()
         Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing)) {
             Column(
                 modifier = Modifier
@@ -144,8 +141,8 @@ fun HomeScreen(vm: GameViewModel) {
                     .verticalScroll(rememberScrollState())
                     .overScrollVertical(),
             ) {
-                // 英雄区：透明底主视觉 + 左上角字标
-                Box(Modifier.fillMaxWidth().height(if (compact) 292.dp else 372.dp)) {
+                // 英雄区：大立绘（底部渐隐）+ 左上字标 + 右上设置
+                Box(Modifier.fillMaxWidth().height(250.dp)) {
                     Image(
                         painter = painterResource(R.drawable.character_06_main_girl_eyes_closed_transparent),
                         contentDescription = "音乐向导",
@@ -153,62 +150,85 @@ fun HomeScreen(vm: GameViewModel) {
                         alignment = Alignment.TopEnd,
                         modifier = Modifier
                             .align(Alignment.TopEnd)
-                            .fillMaxHeight()
-                            .fillMaxWidth(0.68f)
-                            // 立绘下缘渐隐：透明 PNG 底部是硬切的，直接在图片自身 alpha 上做渐变遮罩
+                            .fillMaxWidth(0.78f)
+                            .height(336.dp)
                             .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
                             .drawWithContent {
                                 drawContent()
                                 drawRect(
                                     brush = Brush.verticalGradient(
                                         0f to Color.Black,
-                                        0.62f to Color.Black,
+                                        0.60f to Color.Black,
                                         1f to Color.Transparent,
                                     ),
                                     blendMode = BlendMode.DstIn,
                                 )
                             },
                     )
-                    Row(
-                        modifier = Modifier.fillMaxWidth().padding(horizontal = side, vertical = 8.dp),
-                        verticalAlignment = Alignment.Top,
+                    Image(
+                        painter = painterResource(R.drawable.logo_01_music_quiz_main),
+                        contentDescription = "听歌猜歌名",
+                        contentScale = ContentScale.Fit,
+                        modifier = Modifier
+                            .align(Alignment.TopStart)
+                            .padding(start = 10.dp, top = 14.dp)
+                            .width(162.dp),
+                    )
+                    GlassCircleButton(
+                        size = 42.dp,
+                        background = Color(0x8CFFFFFF),
+                        borderColor = Color(0xCCFFFFFF),
+                        onClick = { vm.navigate(Screen.Settings) },
+                        modifier = Modifier.align(Alignment.TopEnd).padding(end = 12.dp, top = 12.dp),
                     ) {
                         Image(
-                            painter = painterResource(R.drawable.logo_01_music_quiz_main),
-                            contentDescription = "听歌猜歌名",
-                            contentScale = ContentScale.Fit,
-                            modifier = Modifier.width(if (compact) 172.dp else 214.dp),
+                            painter = painterResource(R.drawable.icon_04_settings),
+                            contentDescription = "设置",
+                            colorFilter = ColorFilter.tint(Color(0xFF0B4450)),
+                            modifier = Modifier.size(22.dp),
                         )
-                        Spacer(Modifier.weight(1f))
-                        LobbyCircleIcon(R.drawable.icon_04_settings, "设置") { vm.navigate(Screen.Settings) }
                     }
                 }
 
-                Column(
-                    modifier = Modifier.padding(horizontal = side),
-                    verticalArrangement = Arrangement.spacedBy(14.dp),
-                ) {
-                    BigCapsuleButton(
-                        title = "开始挑战",
-                        subtitle = "让音乐点燃你的记忆",
-                        onClick = { vm.navigate(Screen.Setup) },
-                    )
-                    ModeGrid(vm)
-                    StatsCard(state = state, onClick = { vm.navigate(Screen.History) })
+                Column(Modifier.padding(horizontal = 16.dp)) {
+                    StartHeroCard { vm.navigate(Screen.Setup) }
+                    Spacer(Modifier.height(12.dp))
+                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
+                        LobbyMode.entries.take(3).forEach { mode ->
+                            HomeModeCard(
+                                mode = mode,
+                                modifier = Modifier.weight(1f),
+                                onClick = {
+                                    when (mode) {
+                                        LobbyMode.DAILY -> vm.startDaily()
+                                        LobbyMode.CAMPAIGN -> vm.navigate(Screen.Setup)
+                                        LobbyMode.ENDLESS -> vm.startEndless()
+                                        LobbyMode.PRACTICE -> vm.navigate(Screen.Setup)
+                                    }
+                                },
+                            )
+                        }
+                    }
+                    Spacer(Modifier.height(14.dp))
+                    Text("更多玩法", color = Color(0xFF0B4A55), fontSize = 20.sp, fontWeight = FontWeight.Black)
+                    Spacer(Modifier.height(8.dp))
+                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
+                        MoreTile("排行榜", R.drawable.icon_05_trophy, Modifier.weight(1f)) { vm.navigate(Screen.Leaderboard) }
+                        MoreTile("成就", R.drawable.icon_13_crown, Modifier.weight(1f)) { vm.navigate(Screen.Achievements) }
+                        MoreTile("错题本", R.drawable.icon_10_list, Modifier.weight(1f)) { vm.navigate(Screen.Lists) }
+                        MoreTile("个人中心", R.drawable.icon_04_settings, Modifier.weight(1f)) { vm.navigate(Screen.Settings) }
+                    }
                     Spacer(Modifier.height(4.dp))
+                    Box(Modifier.fillMaxWidth().height(128.dp), contentAlignment = Alignment.BottomCenter) {
+                        Image(
+                            painter = painterResource(R.drawable.character_10_chibi_cheer_sticks_transparent),
+                            contentDescription = null,
+                            contentScale = ContentScale.Fit,
+                            modifier = Modifier.height(156.dp),
+                        )
+                    }
                 }
             }
-            LobbyBottomBar(
-                current = LobbyTab.HOME,
-                onSelect = { tab ->
-                    when (tab) {
-                        LobbyTab.HOME -> Unit
-                        LobbyTab.RANK -> vm.navigate(Screen.Leaderboard)
-                        LobbyTab.ACHIEVE -> vm.navigate(Screen.Achievements)
-                        LobbyTab.MINE -> vm.navigate(Screen.Settings)
-                    }
-                },
-            )
         }
         ToastHost(vm.toastMessage) { vm.consumeToast() }
         if (vm.preparing) PrepOverlay(vm.prepText)
@@ -216,265 +236,126 @@ fun HomeScreen(vm: GameViewModel) {
 }
 
 @Composable
-private fun LobbyCircleIcon(iconRes: Int, label: String, onClick: () -> Unit) {
-    Box(
-        modifier = Modifier
-            .size(44.dp)
-            .clip(CircleShape)
-            .background(Color.White.copy(alpha = 0.82f))
-            .border(1.dp, Color.White, CircleShape)
-            .stageClickable { onClick() },
-        contentAlignment = Alignment.Center,
-    ) {
-        Image(
-            painter = painterResource(iconRes),
-            contentDescription = label,
-            contentScale = ContentScale.Fit,
-            modifier = Modifier.size(24.dp),
-        )
-    }
-}
-
-/** 青绿渐变大胶囊按钮（开始挑战 / 开始游戏 共用） */
-@Composable
-private fun BigCapsuleButton(
-    title: String,
-    subtitle: String,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier,
-    loading: Boolean = false,
-) {
+private fun StartHeroCard(onClick: () -> Unit) {
     val haptics = rememberStageHaptics()
+    val shape = RoundedCornerShape(28.dp)
     Row(
-        modifier = modifier
+        modifier = Modifier
             .fillMaxWidth()
-            .height(70.dp)
-            .clip(RoundedCornerShape(50))
-            .background(Brush.horizontalGradient(listOf(Color(0xFF65E0C8), Color(0xFF28C0A4), Color(0xFF139885))))
-            .stageClickable(scaleTo = 0.975f) {
-                haptics.submit()
-                onClick()
-            }
-            .padding(horizontal = 18.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Box(
-            modifier = Modifier
-                .size(42.dp)
-                .clip(CircleShape)
-                .background(Color.White.copy(alpha = 0.24f)),
-            contentAlignment = Alignment.Center,
-        ) {
-            if (loading) {
-                CircularProgressIndicator(modifier = Modifier.size(20.dp), color = Color.White, strokeWidth = 2.dp)
-            } else {
-                Image(
-                    painter = painterResource(R.drawable.icon_02_play),
-                    contentDescription = null,
-                    modifier = Modifier.size(22.dp),
-                )
-            }
-        }
-        Spacer(Modifier.width(14.dp))
-        Column(Modifier.weight(1f)) {
-            Text(title, color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.Black)
-            Text(subtitle, color = Color.White.copy(alpha = 0.86f), fontSize = 11.sp)
-        }
-        Image(
-            painter = painterResource(R.drawable.icon_11_back),
-            contentDescription = null,
-            modifier = Modifier
-                .size(18.dp)
-                .graphicsLayer { rotationZ = 180f },
-        )
-    }
-}
-
-@Composable
-private fun ModeGrid(vm: GameViewModel) {
-    val rows = LobbyMode.entries.chunked(2)
-    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        rows.forEach { row ->
-            Row(horizontalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.fillMaxWidth()) {
-                row.forEach { mode ->
-                    LobbyModeCard(
-                        mode = mode,
-                        modifier = Modifier.weight(1f),
-                        onClick = {
-                            when (mode) {
-                                LobbyMode.DAILY -> vm.startDaily()
-                                LobbyMode.CAMPAIGN -> vm.navigate(Screen.Setup)
-                                LobbyMode.ENDLESS -> vm.startEndless()
-                                LobbyMode.PRACTICE -> vm.navigate(Screen.Setup)
-                            }
-                        },
-                    )
-                }
-                if (row.size == 1) Spacer(Modifier.weight(1f))
-            }
-        }
-    }
-}
-
-@Composable
-private fun LobbyModeCard(mode: LobbyMode, modifier: Modifier = Modifier, onClick: () -> Unit) {
-    val shape = RoundedCornerShape(22.dp)
-    Row(
-        modifier = modifier
+            .height(104.dp)
+            .shadow(10.dp, shape, clip = false, ambientColor = Color(0x44105E6E), spotColor = Color(0x44105E6E))
             .clip(shape)
-            .background(Brush.verticalGradient(listOf(Color.White, Color(0xFFF4FBF8))), shape)
-            .border(1.dp, Color(0xFFD7EFE8), shape)
-            .stageClickable(scaleTo = 0.97f) { onClick() }
-            .padding(horizontal = 12.dp, vertical = 13.dp),
+            .background(Brush.verticalGradient(listOf(Color(0xF5FFFFFF), Color(0xE8EEFBF8))), shape)
+            .border(1.5.dp, Color.White, shape)
+            .stageClickable(scaleTo = 0.98f) { haptics.submit(); onClick() }
+            .padding(start = 10.dp, end = 14.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
+        Image(
+            painter = painterResource(R.drawable.element_05_vinyl_record_big),
+            contentDescription = null,
+            contentScale = ContentScale.Fit,
+            modifier = Modifier.size(86.dp),
+        )
+        Spacer(Modifier.width(8.dp))
+        Column(Modifier.weight(1f)) {
+            Text("开始挑战", color = Color(0xFF0B4450), fontSize = 24.sp, fontWeight = FontWeight.Black)
+            Spacer(Modifier.height(2.dp))
+            Text("开启你的音乐之旅", color = Color(0xFF4E8089), fontSize = 12.sp)
+        }
         Box(
             modifier = Modifier
-                .size(42.dp)
+                .size(40.dp)
                 .clip(CircleShape)
-                .background(Color(0xFFE1F7F0)),
+                .background(Brush.verticalGradient(listOf(Color(0xFF7DEFDA), Color(0xFF20B69E))))
+                .border(1.5.dp, Color.White.copy(alpha = 0.85f), CircleShape),
             contentAlignment = Alignment.Center,
         ) {
+            ChevronGlyph(color = Color.White, modifier = Modifier.size(18.dp), pointLeft = false)
+        }
+    }
+}
+
+@Composable
+private fun HomeModeCard(mode: LobbyMode, modifier: Modifier = Modifier, onClick: () -> Unit) {
+    WhiteCard(
+        modifier = modifier.height(102.dp),
+        radius = 22,
+        padding = PaddingValues(horizontal = 10.dp, vertical = 10.dp),
+        onClick = onClick,
+    ) {
+        Image(
+            painter = painterResource(mode.iconRes),
+            contentDescription = null,
+            contentScale = ContentScale.Fit,
+            modifier = Modifier.size(34.dp),
+        )
+        Spacer(Modifier.height(5.dp))
+        Text(mode.title, color = Gloss.Ink, fontSize = 14.sp, fontWeight = FontWeight.ExtraBold, maxLines = 1)
+        Spacer(Modifier.height(1.dp))
+        Text(mode.subtitle, color = Gloss.InkSoft, fontSize = 10.sp, maxLines = 1)
+    }
+}
+
+@Composable
+private fun MoreTile(label: String, iconRes: Int, modifier: Modifier = Modifier, onClick: () -> Unit) {
+    WhiteCard(
+        modifier = modifier.height(82.dp),
+        radius = 20,
+        padding = PaddingValues(vertical = 8.dp, horizontal = 4.dp),
+        onClick = onClick,
+    ) {
+        Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
             Image(
-                painter = painterResource(mode.iconRes),
+                painter = painterResource(iconRes),
                 contentDescription = null,
                 contentScale = ContentScale.Fit,
-                modifier = Modifier.size(26.dp),
+                modifier = Modifier.size(28.dp),
             )
+            Spacer(Modifier.height(4.dp))
+            Text(label, color = Gloss.Ink, fontSize = 11.sp, fontWeight = FontWeight.Bold, maxLines = 1)
         }
-        Spacer(Modifier.width(10.dp))
-        Column(Modifier.weight(1f)) {
-            Text(mode.title, color = Color(0xFF174B46), fontSize = 14.sp, fontWeight = FontWeight.ExtraBold, maxLines = 1)
-            Spacer(Modifier.height(1.dp))
-            Text(mode.subtitle, color = Color(0xFF78938D), fontSize = 10.sp, maxLines = 1)
-        }
-        Image(
-            painter = painterResource(R.drawable.icon_11_back),
-            contentDescription = null,
-            modifier = Modifier
-                .size(14.dp)
-                .graphicsLayer { rotationZ = 180f; alpha = 0.55f },
-        )
-    }
-}
-
-@Composable
-private fun StatsCard(state: PersistedGame, onClick: () -> Unit) {
-    val stats = state.stats
-    val score = stats.totalScore
-    val level = Scoring.levelNumber(score)
-    val nextAt = Scoring.nextLevel(score)?.first ?: score
-    val progress = Scoring.levelProgress(score)
-    val shape = RoundedCornerShape(22.dp)
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clip(shape)
-            .background(Brush.verticalGradient(listOf(Color.White, Color(0xFFF4FBF8))), shape)
-            .border(1.dp, Color(0xFFD7EFE8), shape)
-            .stageClickable(scaleTo = 0.985f) { onClick() }
-            .padding(horizontal = 14.dp, vertical = 12.dp),
-    ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Box(
-                modifier = Modifier
-                    .size(46.dp)
-                    .clip(CircleShape)
-                    .background(Color(0xFFE1F7F0))
-                    .border(2.dp, Color.White, CircleShape),
-                contentAlignment = Alignment.Center,
-            ) {
-                Image(
-                    painter = painterResource(R.drawable.character_07_chibi_sitting_transparent),
-                    contentDescription = null,
-                    contentScale = ContentScale.Crop,
-                    modifier = Modifier.fillMaxSize().clip(CircleShape),
-                )
-            }
-            Spacer(Modifier.width(12.dp))
-            Column(Modifier.weight(1f)) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text("我的战绩", color = Color(0xFF174B46), fontSize = 15.sp, fontWeight = FontWeight.Black)
-                    Spacer(Modifier.width(8.dp))
-                    Text(
-                        "Lv.$level",
-                        color = Color(0xFF0F9E88),
-                        fontSize = 11.sp,
-                        fontWeight = FontWeight.ExtraBold,
-                        modifier = Modifier
-                            .clip(RoundedCornerShape(50))
-                            .background(Color(0xFFDDF6EF))
-                            .padding(horizontal = 8.dp, vertical = 2.dp),
-                    )
-                }
-                Spacer(Modifier.height(6.dp))
-                Box(
-                    Modifier
-                        .fillMaxWidth()
-                        .height(6.dp)
-                        .clip(RoundedCornerShape(50))
-                        .background(Color(0xFFE3F3EF)),
-                ) {
-                    Box(
-                        Modifier
-                            .fillMaxWidth(progress.coerceIn(0f, 1f))
-                            .fillMaxHeight()
-                            .clip(RoundedCornerShape(50))
-                            .background(Brush.horizontalGradient(listOf(Color(0xFF65E0C8), Color(0xFF1AB59C)))),
-                    )
-                }
-                Spacer(Modifier.height(4.dp))
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text("$score / $nextAt", color = Color(0xFF78938D), fontSize = 10.sp, modifier = Modifier.weight(1f))
-                    Text("查看全部 ›", color = Color(0xFF159E8A), fontSize = 10.sp, fontWeight = FontWeight.Bold)
-                }
-            }
-        }
-        Spacer(Modifier.height(10.dp))
-        Box(Modifier.fillMaxWidth().height(1.dp).background(Color(0xFFE2F3EF)))
-        Spacer(Modifier.height(9.dp))
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
-            StatCell("最高连击", "${stats.bestStreak}", Modifier.weight(1f))
-            Box(Modifier.width(1.dp).height(26.dp).background(Color(0xFFE2F3EF)))
-            StatCell("最高得分", "${stats.bestRun}", Modifier.weight(1f))
-        }
-    }
-}
-
-@Composable
-private fun StatCell(label: String, value: String, modifier: Modifier = Modifier) {
-    Column(modifier, horizontalAlignment = Alignment.CenterHorizontally) {
-        Text(value, color = Color(0xFF159E8A), fontSize = 17.sp, fontWeight = FontWeight.Black)
-        Text(label, color = Color(0xFF78938D), fontSize = 10.sp)
     }
 }
 
 // ============================================================
-// 选择模式（最终效果图 · 流程 C 第 2 屏）
+// 选择模式（对照 01_screens/screen_17_mode_select_v2）
 // ============================================================
 
 @Composable
 fun SetupScreen(vm: GameViewModel) {
     var picker by remember { mutableStateOf(false) }
-    BoxWithConstraints(Modifier.fillMaxSize()) {
-        LobbyBackdrop()
-        val compact = maxWidth < 600.dp
-        val side = if (compact) 16.dp else 28.dp
+    Box(Modifier.fillMaxSize()) {
+        SkyBackdrop()
         Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing)) {
             Row(
-                modifier = Modifier.fillMaxWidth().padding(horizontal = side, vertical = 6.dp),
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 6.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                LobbyCircleIcon(R.drawable.icon_11_back, "返回") { vm.navigate(Screen.Home) }
+                GlassCircleButton(
+                    size = 40.dp,
+                    background = Color(0xE6FFFFFF),
+                    borderColor = Color.White,
+                    onClick = { vm.navigate(Screen.Home) },
+                ) {
+                    ChevronGlyph(color = Color(0xFF0E5562), modifier = Modifier.size(18.dp), pointLeft = true)
+                }
                 Text(
                     "选择模式",
-                    color = Color(0xFF174B46),
-                    fontSize = 18.sp,
+                    color = Color(0xFF0B4450),
+                    fontSize = 22.sp,
                     fontWeight = FontWeight.Black,
                     textAlign = TextAlign.Center,
                     modifier = Modifier.weight(1f),
                 )
-                LobbyCircleIcon(R.drawable.icon_01_home, "回首页") { vm.navigate(Screen.Home) }
+                GlassCircleButton(
+                    size = 40.dp,
+                    background = Color(0xE6FFFFFF),
+                    borderColor = Color.White,
+                    onClick = { vm.navigate(Screen.Home) },
+                ) {
+                    Image(painter = painterResource(R.drawable.icon_01_home), contentDescription = "回首页", modifier = Modifier.size(22.dp))
+                }
             }
 
             Column(
@@ -482,11 +363,11 @@ fun SetupScreen(vm: GameViewModel) {
                     .weight(1f)
                     .verticalScroll(rememberScrollState())
                     .overScrollVertical()
-                    .padding(horizontal = side, vertical = 6.dp),
-                verticalArrangement = Arrangement.spacedBy(16.dp),
+                    .padding(horizontal = 16.dp, vertical = 4.dp),
+                verticalArrangement = Arrangement.spacedBy(14.dp),
             ) {
                 SetupBanner()
-                SectionHeader("选择玩法", ink = Color(0xFF174B46), noteColor = Color(0xFF78938D))
+                SectionLabel("选择玩法")
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
                     GameMode.entries.forEach { m ->
                         ModeChoiceCard(m, selected = vm.gameMode == m, modifier = Modifier.weight(1f)) {
@@ -494,7 +375,7 @@ fun SetupScreen(vm: GameViewModel) {
                         }
                     }
                 }
-                SectionHeader("难度选择", ink = Color(0xFF174B46), noteColor = Color(0xFF78938D))
+                SectionLabel("难度选择")
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
                     Difficulty.entries.forEach { d ->
                         DifficultyChoiceCard(d, selected = vm.difficulty == d, modifier = Modifier.weight(1f)) {
@@ -502,20 +383,17 @@ fun SetupScreen(vm: GameViewModel) {
                         }
                     }
                 }
-                SectionHeader("选择曲库", ink = Color(0xFF174B46), noteColor = Color(0xFF78938D))
-                CategoryPill(vm) { picker = true }
-                PlayTipCard(vm)
+                Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
+                    Text("选择曲库", color = Color(0xFF0B4450), fontSize = 20.sp, fontWeight = FontWeight.Black, modifier = Modifier.weight(1f))
+                    CategoryPill(vm) { picker = true }
+                }
                 if (vm.selectedCategory == Categories.CUSTOM) {
                     CustomSection(vm)
                 }
                 Spacer(Modifier.height(2.dp))
             }
 
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = side, vertical = 10.dp),
-            ) {
+            Column(modifier = Modifier.padding(horizontal = 18.dp, vertical = 8.dp)) {
                 vm.startError?.let { err ->
                     Row(
                         modifier = Modifier
@@ -531,11 +409,20 @@ fun SetupScreen(vm: GameViewModel) {
                         TextButton(text = "重试", onClick = { vm.clearStartError(); vm.startRun() })
                     }
                 }
-                BigCapsuleButton(
-                    title = if (vm.preparing) "正在备题…" else "开始挑战",
-                    subtitle = "${vm.gameMode.label} · ${vm.difficulty.label} · ${categoryLabel(vm)}",
+                GlossPillButton(
+                    text = if (vm.preparing) "正在备题…" else "开始挑战",
                     onClick = { vm.startRun() },
-                    loading = vm.preparing,
+                    enabled = !vm.preparing,
+                    height = 58.dp,
+                    textSize = 21.sp,
+                    trailing = {
+                        Spacer(Modifier.width(8.dp))
+                        Image(
+                            painter = painterResource(R.drawable.icon_02_play),
+                            contentDescription = null,
+                            modifier = Modifier.size(18.dp),
+                        )
+                    },
                 )
             }
         }
@@ -548,56 +435,69 @@ fun SetupScreen(vm: GameViewModel) {
 }
 
 @Composable
+private fun SectionLabel(text: String) {
+    Text(text, color = Color(0xFF0B4450), fontSize = 19.sp, fontWeight = FontWeight.Black)
+}
+
+@Composable
 private fun SetupBanner() {
-    val shape = RoundedCornerShape(24.dp)
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clip(shape)
-            .background(Brush.horizontalGradient(listOf(Color(0xFFD6F7EE), Color(0xFFEAFBF6))), shape)
-            .border(1.dp, Color(0xFFC9EEE4), shape)
-            .padding(horizontal = 14.dp, vertical = 12.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Box(Modifier.size(76.dp), contentAlignment = Alignment.Center) {
+    Box(Modifier.fillMaxWidth().height(130.dp)) {
+        // 玻璃横卡
+        Box(
+            modifier = Modifier
+                .padding(start = 66.dp, top = 12.dp)
+                .fillMaxWidth()
+                .height(104.dp)
+                .shadow(6.dp, RoundedCornerShape(24.dp), clip = false, ambientColor = Color(0x33126676), spotColor = Color(0x33126676))
+                .clip(RoundedCornerShape(24.dp))
+                .background(Brush.horizontalGradient(listOf(Color(0xD9FFFFFF), Color(0xA6FFFFFF))), RoundedCornerShape(24.dp))
+                .border(1.5.dp, Color.White, RoundedCornerShape(24.dp)),
+        ) {
+            Column(Modifier.padding(start = 76.dp, top = 14.dp, end = 10.dp)) {
+                Text("听歌猜歌名", color = Color(0xFF0B4450), fontSize = 23.sp, fontWeight = FontWeight.Black)
+                Spacer(Modifier.height(1.dp))
+                Text("挑战你的音乐记忆", color = Color(0xFF4D7E88), fontSize = 13.sp)
+                Spacer(Modifier.height(3.dp))
+                Text("选好玩法与难度，开始你的音乐之旅", color = Color(0xFF6C949C), fontSize = 10.sp)
+            }
             Image(
-                painter = painterResource(R.drawable.element_05_vinyl_record_big),
+                painter = painterResource(R.drawable.element_08_music_note_teal),
                 contentDescription = null,
-                contentScale = ContentScale.Fit,
-                modifier = Modifier.fillMaxSize(),
+                modifier = Modifier.align(Alignment.BottomEnd).padding(end = 8.dp, bottom = 8.dp).size(24.dp),
             )
         }
-        Spacer(Modifier.width(12.dp))
-        Column(Modifier.weight(1f)) {
-            Text("听歌猜歌名", color = Color(0xFF174B46), fontSize = 20.sp, fontWeight = FontWeight.Black)
-            Spacer(Modifier.height(2.dp))
-            Text("挑战你的音乐记忆", color = Color(0xFF5E8A83), fontSize = 12.sp)
-            Spacer(Modifier.height(4.dp))
-            Text("选好玩法与难度，开始你的音乐之旅", color = Color(0xFF78938D), fontSize = 10.sp)
-        }
+        // 叠在卡片左端的唱片
         Image(
-            painter = painterResource(R.drawable.element_08_music_note_teal),
+            painter = painterResource(R.drawable.element_05_vinyl_record_big),
             contentDescription = null,
-            modifier = Modifier.size(34.dp),
+            contentScale = ContentScale.Fit,
+            modifier = Modifier
+                .align(Alignment.CenterStart)
+                .padding(start = 2.dp)
+                .size(118.dp)
+                .graphicsLayer { rotationZ = -10f },
         )
     }
 }
 
 @Composable
 private fun ModeChoiceCard(mode: GameMode, selected: Boolean, modifier: Modifier = Modifier, onClick: () -> Unit) {
-    val shape = RoundedCornerShape(20.dp)
+    val shape = RoundedCornerShape(22.dp)
+    val haptics = rememberStageHaptics()
     Column(
         modifier = modifier
+            .height(106.dp)
+            .shadow(if (selected) 8.dp else 4.dp, shape, clip = false, ambientColor = Color(0x33126676), spotColor = Color(0x33126676))
             .clip(shape)
             .background(
-                if (selected) Brush.verticalGradient(listOf(Color(0xFFD5F6EE), Color(0xFFEFFBF8)))
-                else Brush.verticalGradient(listOf(Color.White, Color(0xFFF5FBF9))),
+                if (selected) Brush.verticalGradient(listOf(Color(0xF2E7FEF9), Color(0xE6FFFFFF)))
+                else Brush.verticalGradient(listOf(Color(0xD9FFFFFF), Color(0xC4F4FCFB))),
                 shape,
             )
-            .border(if (selected) 1.5.dp else 1.dp, if (selected) Color(0xFF2AC6AB) else Color(0xFFD7EFE8), shape)
-            .stageClickable(scaleTo = 0.97f) { onClick() }
-            .padding(vertical = 12.dp),
+            .border(if (selected) 2.5.dp else 1.5.dp, if (selected) Color(0xFF1ABBA4) else Color.White, shape)
+            .stageClickable(scaleTo = 0.97f) { haptics.select(); onClick() },
         horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Center,
     ) {
         Image(
             painter = painterResource(
@@ -609,22 +509,23 @@ private fun ModeChoiceCard(mode: GameMode, selected: Boolean, modifier: Modifier
             ),
             contentDescription = null,
             contentScale = ContentScale.Fit,
-            modifier = Modifier.size(30.dp).graphicsLayer { alpha = if (selected) 1f else 0.62f },
+            modifier = Modifier.size(34.dp).graphicsLayer { if (selected) rotationZ = -8f; alpha = if (selected) 1f else 0.85f },
         )
-        Spacer(Modifier.height(5.dp))
+        Spacer(Modifier.height(4.dp))
         Text(
             mode.label,
-            color = if (selected) Color(0xFF0F9E88) else Color(0xFF174B46),
-            fontSize = 14.sp,
+            color = if (selected) Color(0xFF0B8F7E) else Color(0xFF0B4450),
+            fontSize = 16.sp,
             fontWeight = FontWeight.ExtraBold,
         )
+        Spacer(Modifier.height(1.dp))
         Text(
             when (mode) {
                 GameMode.TITLE -> "听歌选歌名"
                 GameMode.ARTIST -> "听歌选歌手"
                 GameMode.ERA -> "听歌猜年代"
             },
-            color = Color(0xFF78938D),
+            color = Color(0xFF5E8A93),
             fontSize = 10.sp,
         )
     }
@@ -633,64 +534,40 @@ private fun ModeChoiceCard(mode: GameMode, selected: Boolean, modifier: Modifier
 @Composable
 private fun DifficultyChoiceCard(d: Difficulty, selected: Boolean, modifier: Modifier = Modifier, onClick: () -> Unit) {
     val shape = RoundedCornerShape(20.dp)
+    val haptics = rememberStageHaptics()
     Column(
         modifier = modifier
+            .height(68.dp)
+            .shadow(if (selected) 8.dp else 3.dp, shape, clip = false, ambientColor = Color(0x33126676), spotColor = Color(0x33126676))
             .clip(shape)
             .background(
-                if (selected) Brush.verticalGradient(listOf(Color(0xFFD5F6EE), Color(0xFFEFFBF8)))
-                else Brush.verticalGradient(listOf(Color.White, Color(0xFFF5FBF9))),
+                if (selected) Gloss.mintButtonBrush
+                else Brush.verticalGradient(listOf(Color(0xD9FFFFFF), Color(0xC4F4FCFB))),
                 shape,
             )
-            .border(if (selected) 1.5.dp else 1.dp, if (selected) Color(0xFF2AC6AB) else Color(0xFFD7EFE8), shape)
-            .stageClickable(scaleTo = 0.97f) { onClick() }
-            .padding(vertical = 11.dp),
+            .border(if (selected) 1.5.dp else 1.dp, if (selected) Color(0xCCFFFFFF) else Color.White, shape)
+            .stageClickable(scaleTo = 0.97f) { haptics.select(); onClick() },
         horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Center,
     ) {
         Text(
             d.label,
-            color = if (selected) Color(0xFF0F9E88) else Color(0xFF174B46),
-            fontSize = 14.sp,
+            color = if (selected) Color.White else Color(0xFF0B4450),
+            fontSize = 16.sp,
             fontWeight = FontWeight.ExtraBold,
         )
-        Spacer(Modifier.height(2.dp))
-        Text("听 ${d.clipSeconds} 秒", color = Color(0xFF78938D), fontSize = 10.sp)
-        Text("每题 ${d.baseScore} 分", color = Color(0xFF78938D), fontSize = 10.sp)
-    }
-}
-
-@Composable
-private fun PlayTipCard(vm: GameViewModel) {
-    val tip = when (vm.gameMode) {
-        GameMode.TITLE -> "听 ${vm.difficulty.clipSeconds} 秒片段，选出正确歌名；答得越快、连对越多，加分越高。"
-        GameMode.ARTIST -> "听 ${vm.difficulty.clipSeconds} 秒片段，选出演唱歌手；答得越快、连对越多，加分越高。"
-        GameMode.ERA -> "听 ${vm.difficulty.clipSeconds} 秒片段，猜它所属的年代。"
-    }
-    val shape = RoundedCornerShape(18.dp)
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clip(shape)
-            .background(Color(0x99FFFFFF), shape)
-            .border(1.dp, Color(0x99D7EFE8), shape)
-            .padding(horizontal = 14.dp, vertical = 10.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Image(
-            painter = painterResource(R.drawable.icon_16_question),
-            contentDescription = null,
-            modifier = Modifier.size(22.dp),
+        Spacer(Modifier.height(1.dp))
+        Text(
+            "听 ${d.clipSeconds} 秒 · ${d.baseScore} 分",
+            color = if (selected) Color.White.copy(alpha = 0.9f) else Color(0xFF5E8A93),
+            fontSize = 10.sp,
         )
-        Spacer(Modifier.width(10.dp))
-        Column {
-            Text("小提示", color = Color(0xFF159E8A), fontSize = 11.sp, fontWeight = FontWeight.Bold)
-            Text(tip, color = Color(0xFF5E8A83), fontSize = 11.sp, lineHeight = 15.sp)
-        }
     }
 }
 
 private fun categoryLabel(vm: GameViewModel): String =
     when (vm.selectedCategory) {
-        Categories.MIX -> "全曲库混搭"
+        Categories.MIX -> "全部曲库"
         Categories.CUSTOM -> "自选歌手"
         else -> vm.categories.firstOrNull { it.key == vm.selectedCategory }?.label ?: vm.selectedCategory
     }
@@ -700,25 +577,16 @@ private fun CategoryPill(vm: GameViewModel, onClick: () -> Unit) {
     val shape = RoundedCornerShape(50)
     Row(
         modifier = Modifier
-            .fillMaxWidth()
             .clip(shape)
-            .background(Brush.verticalGradient(listOf(Color.White, Color(0xFFF4FBF8))), shape)
-            .border(1.dp, Color(0xFFD7EFE8), shape)
-            .stageClickable(scaleTo = 0.985f) { onClick() }
-            .padding(horizontal = 16.dp, vertical = 12.dp),
+            .background(Color(0xD9FFFFFF), shape)
+            .border(1.5.dp, Color.White, shape)
+            .stageClickable(scaleTo = 0.96f) { onClick() }
+            .padding(start = 14.dp, end = 10.dp, top = 8.dp, bottom = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Image(
-            painter = painterResource(R.drawable.icon_10_list),
-            contentDescription = null,
-            modifier = Modifier.size(22.dp),
-        )
-        Spacer(Modifier.width(10.dp))
-        Column(Modifier.weight(1f)) {
-            Text(categoryLabel(vm), color = Color(0xFF174B46), fontSize = 15.sp, fontWeight = FontWeight.Bold, maxLines = 1)
-            Text(Categories.descOf(vm.selectedCategory), color = Color(0xFF78938D), fontSize = 10.sp, maxLines = 1)
-        }
-        Text("更换 ›", color = Color(0xFF159E8A), fontSize = 12.sp, fontWeight = FontWeight.Bold)
+        Text(categoryLabel(vm), color = Color(0xFF0B4450), fontSize = 14.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+        Spacer(Modifier.width(4.dp))
+        ChevronGlyph(color = Color(0xFF0B4450), modifier = Modifier.size(14.dp), pointLeft = false)
     }
 }
 
@@ -740,11 +608,9 @@ private fun CategoryDialog(vm: GameViewModel, onDismiss: () -> Unit) {
                 .background(Color(0xFFF8FEFC))
                 .padding(18.dp),
         ) {
-            Text("选择曲库", color = Color(0xFF174B46), fontSize = 18.sp, fontWeight = FontWeight.Black)
+            Text("选择曲库", color = Color(0xFF0B4450), fontSize = 18.sp, fontWeight = FontWeight.Black)
             Spacer(Modifier.height(12.dp))
-            Column(
-                modifier = Modifier.heightIn(max = 440.dp).verticalScroll(rememberScrollState()),
-            ) {
+            Column(Modifier.heightIn(max = 440.dp).verticalScroll(rememberScrollState())) {
                 FlowRow(
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                     verticalArrangement = Arrangement.spacedBy(8.dp),

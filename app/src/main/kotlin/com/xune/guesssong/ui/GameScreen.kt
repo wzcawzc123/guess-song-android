@@ -1,6 +1,7 @@
 package com.xune.guesssong.ui
 
 import android.content.Context
+import android.content.Intent
 import android.media.MediaPlayer
 import androidx.annotation.RawRes
 import androidx.compose.animation.core.Animatable
@@ -18,17 +19,16 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
@@ -51,12 +51,15 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.BlendMode
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.ColorFilter
+import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
@@ -77,6 +80,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.window.Dialog
 import com.airbnb.lottie.compose.LottieAnimation
 import com.airbnb.lottie.compose.LottieCompositionSpec
 import com.airbnb.lottie.compose.LottieConstants
@@ -87,7 +91,6 @@ import com.xune.guesssong.PlayMode
 import com.xune.guesssong.R
 import com.xune.guesssong.Screen
 import com.xune.guesssong.audio.AudioController
-import com.xune.guesssong.core.Difficulty
 import com.xune.guesssong.core.GameMode
 import com.xune.guesssong.core.Scoring
 import com.xune.guesssong.game.AnswerOutcome
@@ -96,19 +99,21 @@ import com.xune.guesssong.game.Question
 import com.xune.guesssong.game.Run
 import com.xune.guesssong.game.RunSummary
 import com.xune.guesssong.game.SummarySong
-import com.xune.guesssong.ui.design.DarkSummary
-import com.xune.guesssong.ui.design.LightMintPage
-import com.xune.guesssong.ui.design.Palette
-import com.xune.guesssong.ui.design.PinkPage
-import com.xune.guesssong.ui.design.StageDark
+import com.xune.guesssong.ui.design.ChevronGlyph
+import com.xune.guesssong.ui.design.GlassCircleButton
+import com.xune.guesssong.ui.design.GlassPanel
+import com.xune.guesssong.ui.design.Gloss
+import com.xune.guesssong.ui.design.GlossPillButton
+import com.xune.guesssong.ui.design.LightSeekBar
 import com.xune.guesssong.ui.design.rememberStageHaptics
+import top.yukonga.miuix.kmp.basic.InfiniteProgressIndicator
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.basic.TextButton
-import top.yukonga.miuix.kmp.basic.InfiniteProgressIndicator
-import kotlin.math.abs
 
 // ============================================================
 // 入口：答题舞台 / 答对了 / 答错了 / 结算 四个场景
+// 视觉对照 hd 包 01_screens/screen_18_quiz_v4、screen_19_correct_v4、
+// screen_14_wrong_v2、screen_20_result_v4
 // ============================================================
 
 @Composable
@@ -136,7 +141,7 @@ fun GameScreen(vm: GameViewModel) {
 
 private fun formatClock(ms: Long): String {
     val total = (ms.coerceAtLeast(0) / 1000)
-    return "%d:%02d".format(total / 60, total % 60)
+    return "%02d:%02d".format(total / 60, total % 60)
 }
 
 /** 极简音效播放：一次一个实例，播完释放；任何失败都静默（无音效不影响游戏） */
@@ -169,39 +174,109 @@ private fun RawLottie(
     LottieAnimation(composition = composition, progress = { progress }, modifier = modifier, contentScale = ContentScale.Fit)
 }
 
-/** 缎带标题：中间带文字的燕尾缎带（答对了 / 答错了 / 挑战完成） */
+/** 高光缎带标题（答对了 / 答错了 / 挑战成功） */
 @Composable
-private fun RibbonTitle(
+private fun RibbonBanner(
     text: String,
     modifier: Modifier = Modifier,
+    brush: Brush = Brush.horizontalGradient(listOf(Color(0xFF7CF0DC), Color(0xFF20B49C), Color(0xFF0E9885))),
     textColor: Color = Color.White,
     fontSize: Int = 22,
-    brush: Brush = Brush.horizontalGradient(listOf(Color(0xFF3ED7B8), Color(0xFF12A48C))),
 ) {
-    Box(modifier = modifier.width(240.dp).height(56.dp), contentAlignment = Alignment.Center) {
+    Box(modifier.width(214.dp).height(52.dp), contentAlignment = Alignment.Center) {
         Canvas(Modifier.matchParentSize()) {
             val w = size.width
             val h = size.height
-            val band = h * 0.66f
+            val band = h * 0.74f
             val top = (h - band) / 2f
-            val notch = band * 0.30f
-            val path = Path().apply {
-                moveTo(0f, top)
-                lineTo(w, top)
-                lineTo(w - notch, top + band / 2f)
-                lineTo(w, top + band)
-                lineTo(0f, top + band)
-                lineTo(notch, top + band / 2f)
+            val notch = band * 0.32f
+            fun build(dy: Float): Path = Path().apply {
+                moveTo(0f, top + dy)
+                lineTo(w, top + dy)
+                lineTo(w - notch, top + band / 2f + dy)
+                lineTo(w, top + band + dy)
+                lineTo(0f, top + band + dy)
+                lineTo(notch, top + band / 2f + dy)
                 close()
             }
-            drawPath(path, brush)
+            // 阴影
+            drawPath(build(3.dp.toPx()), Color(0x55106B7A))
+            // 缎带主体
+            drawPath(build(0f), brush)
+            // 顶部高光
+            drawRoundRect(
+                color = Color.White.copy(alpha = 0.28f),
+                topLeft = Offset(notch * 0.6f, top + 2.dp.toPx()),
+                size = Size(w - notch * 1.2f, band * 0.42f),
+                cornerRadius = CornerRadius(band * 0.2f),
+            )
         }
         Text(text, color = textColor, fontSize = fontSize.sp, fontWeight = FontWeight.Black)
     }
 }
 
+/** 漫画风大标题：白字 + 彩色投影（答错了 / 超时了） */
+@Composable
+private fun ComicTitle(
+    text: String,
+    modifier: Modifier = Modifier,
+    textColor: Color = Color.White,
+    shadowColor: Color = Color(0xFFE6577E),
+    fontSize: Int = 30,
+) {
+    Box(modifier, contentAlignment = Alignment.Center) {
+        Text(text, color = shadowColor, fontSize = fontSize.sp, fontWeight = FontWeight.Black, modifier = Modifier.padding(top = 3.dp, start = 1.dp))
+        Text(text, color = textColor, fontSize = fontSize.sp, fontWeight = FontWeight.Black)
+    }
+}
+
+/** 播放/暂停小图标（自绘，保证任何尺寸都清晰） */
+@Composable
+private fun PlayPauseGlyph(playing: Boolean, color: Color, modifier: Modifier = Modifier) {
+    Canvas(modifier) {
+        if (playing) {
+            val bw = size.width * 0.22f
+            val gap = size.width * 0.16f
+            val h = size.height * 0.66f
+            val y0 = (size.height - h) / 2f
+            drawRoundRect(color, Offset(size.width / 2f - gap / 2f - bw, y0), Size(bw, h), CornerRadius(bw / 2f))
+            drawRoundRect(color, Offset(size.width / 2f + gap / 2f, y0), Size(bw, h), CornerRadius(bw / 2f))
+        } else {
+            val path = Path().apply {
+                moveTo(size.width * 0.32f, size.height * 0.2f)
+                lineTo(size.width * 0.82f, size.height * 0.5f)
+                lineTo(size.width * 0.32f, size.height * 0.8f)
+                close()
+            }
+            drawPath(path, color)
+        }
+    }
+}
+
+/** 霓虹倒计时圆环：白环轨道 + 彩色进度弧 */
+@Composable
+private fun NeonRing(progress: Float, color: Color, seconds: String, textColor: Color, modifier: Modifier = Modifier) {
+    Box(modifier, contentAlignment = Alignment.Center) {
+        Canvas(Modifier.fillMaxSize()) {
+            val sw = 5.dp.toPx()
+            val r = (size.minDimension - sw) / 2f
+            drawCircle(Color.White.copy(alpha = 0.28f), radius = r, center = center, style = Stroke(sw))
+            drawArc(
+                color = color,
+                startAngle = -90f,
+                sweepAngle = 360f * progress.coerceIn(0f, 1f),
+                useCenter = false,
+                topLeft = Offset(center.x - r, center.y - r),
+                size = Size(r * 2, r * 2),
+                style = Stroke(sw, cap = StrokeCap.Round),
+            )
+        }
+        Text(seconds, color = textColor, fontSize = 26.sp, fontWeight = FontWeight.Black)
+    }
+}
+
 // ============================================================
-// 答题舞台（深青底 · 唱片居中 · 倒计时环）
+// 答题舞台（青绿天空 + 居中大唱片 + 霓虹环 + 大号胶囊选项）
 // ============================================================
 
 @Composable
@@ -211,8 +286,6 @@ private fun QuizStage(
     question: Question,
     audioState: AudioController.State,
 ) {
-    val reduce = vm.reduceMotion || LocalReduceMotion.current
-    val playing = vm.playMode == PlayMode.CLIP && audioState.phase == AudioController.Phase.PLAYING
     val haptics = rememberStageHaptics()
     LaunchedEffect(vm.streakBurst) { if (vm.streakBurst > 0) haptics.combo() }
     LaunchedEffect(vm.timeoutSignal) { if (vm.timeoutSignal > 0) haptics.timeout() }
@@ -232,12 +305,13 @@ private fun QuizStage(
         }
     }
 
+    val playing = vm.playMode == PlayMode.CLIP && audioState.phase == AudioController.Phase.PLAYING
     val urgent = !vm.answered && vm.started && vm.countdownMs <= 5000L
     val warn = !vm.answered && vm.started && vm.countdownMs in 5001L..8000L
     val ringColor = when {
-        urgent -> Color(0xFFFF7C8C)
-        warn -> StageDark.Gold
-        else -> StageDark.Mint
+        urgent -> Color(0xFFFF8FA4)
+        warn -> Gloss.Gold
+        else -> Color.White
     }
     val ringProgress = if (vm.started) (vm.countdownMs.toFloat() / Scoring.QUESTION_TIME_MS).coerceIn(0f, 1f) else 1f
     val angle = rememberVinylAngle(spinning = playing)
@@ -246,7 +320,7 @@ private fun QuizStage(
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(StageDark.background)
+            .background(Gloss.skyBrush)
             .onPreviewKeyEvent { e ->
                 if (e.type == KeyEventType.KeyDown && vm.revealed && !vm.answered && !vm.isPaused && !introActive) {
                     val idx = when (e.key) {
@@ -264,254 +338,267 @@ private fun QuizStage(
                 } else false
             },
     ) {
+        // 背景层次：中心亮光 + 底部声波海 + 星点与音符
+        Box(
+            Modifier.fillMaxSize().background(
+                Brush.radialGradient(
+                    listOf(Color(0x664FE6EA), Color(0x1F5FE6EA), Color.Transparent),
+                ),
+            ),
+        )
+        Image(
+            painter = painterResource(R.drawable.bg_10_teal_waves_wide),
+            contentDescription = null,
+            contentScale = ContentScale.FillBounds,
+            modifier = Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(120.dp).graphicsLayer { alpha = 0.55f },
+        )
+        Image(
+            painter = painterResource(R.drawable.element_09_sparkle_teal),
+            contentDescription = null,
+            modifier = Modifier.align(Alignment.TopStart).padding(start = 22.dp, top = 118.dp).size(26.dp).graphicsLayer { alpha = 0.85f },
+        )
+        Image(
+            painter = painterResource(R.drawable.element_06_star_white),
+            contentDescription = null,
+            modifier = Modifier.align(Alignment.TopEnd).padding(end = 30.dp, top = 150.dp).size(16.dp).graphicsLayer { alpha = 0.7f },
+        )
+        Image(
+            painter = painterResource(R.drawable.element_28_music_note_teal_v2),
+            contentDescription = null,
+            modifier = Modifier.align(Alignment.TopEnd).padding(end = 14.dp, top = 196.dp).size(38.dp).graphicsLayer { alpha = 0.5f; rotationZ = 16f },
+        )
+
         Column(
             modifier = Modifier
                 .fillMaxSize()
                 .windowInsetsPadding(WindowInsets.safeDrawing)
                 .padding(horizontal = 16.dp),
         ) {
-            // ── 顶栏：退出 / 题号 / 暂停 ──
+            // ── 顶栏 ──
             Row(
-                modifier = Modifier.fillMaxWidth().padding(top = 2.dp),
+                modifier = Modifier.fillMaxWidth().height(42.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Box(
-                    modifier = Modifier.size(42.dp).stageClickable(scaleTo = 0.9f) { vm.askQuit() },
+                    modifier = Modifier.size(40.dp).stageClickable(scaleTo = 0.9f) { vm.askQuit() },
                     contentAlignment = Alignment.Center,
                 ) {
-                    Canvas(Modifier.size(22.dp)) {
-                        val w = size.width
-                        val h = size.height
-                        val sw = 3.2.dp.toPx()
-                        drawLine(Color.White.copy(alpha = 0.92f), Offset(w * 0.64f, h * 0.08f), Offset(w * 0.26f, h * 0.5f), sw, cap = StrokeCap.Round)
-                        drawLine(Color.White.copy(alpha = 0.92f), Offset(w * 0.26f, h * 0.5f), Offset(w * 0.64f, h * 0.92f), sw, cap = StrokeCap.Round)
-                    }
+                    ChevronGlyph(color = Color.White, modifier = Modifier.size(20.dp), pointLeft = true, strokeWidth = 3.5.dp)
                 }
                 Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.weight(1f)) {
                     Text(
                         if (run.endless) "第 ${run.index + 1} 题" else "第 ${run.index + 1} / ${run.total} 题",
-                        color = StageDark.Text,
-                        fontSize = 16.sp,
-                        fontWeight = FontWeight.Bold,
+                        color = Color.White,
+                        fontSize = 19.sp,
+                        fontWeight = FontWeight.Black,
                     )
-                    if (run.review) {
-                        Text("复习局 · 不计分", color = StageDark.Gold, fontSize = 10.sp, fontWeight = FontWeight.Bold)
-                    } else if (run.label.isNotBlank() && run.label != "每日挑战" && run.label != "无尽模式") {
-                        Text(run.label, color = StageDark.Faint, fontSize = 10.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    val sub = when {
+                        run.review -> "复习局 · 不计分"
+                        run.label.isNotBlank() -> run.label
+                        else -> ""
+                    }
+                    if (sub.isNotBlank()) {
+                        Text(sub, color = Color.White.copy(alpha = 0.78f), fontSize = 10.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
                 }
-                Box(
-                    modifier = Modifier
-                        .size(42.dp)
-                        .clip(RoundedCornerShape(14.dp))
-                        .background(if (vm.started) Color(0xFF6FE3CC) else Color(0x556FE3CC))
-                        .stageClickable(scaleTo = 0.92f) { if (vm.started && !vm.answered) vm.pauseGame() },
-                    contentAlignment = Alignment.Center,
+                GlassCircleButton(
+                    size = 44.dp,
+                    background = Color(0xCCFFFFFF),
+                    borderColor = Color.White,
+                    onClick = { if (vm.started && !vm.answered) vm.pauseGame() },
                 ) {
                     Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-                        Box(Modifier.width(4.5.dp).height(16.dp).clip(RoundedCornerShape(2.dp)).background(Color(0xFF0A4A52)))
-                        Box(Modifier.width(4.5.dp).height(16.dp).clip(RoundedCornerShape(2.dp)).background(Color(0xFF0A4A52)))
+                        Box(Modifier.width(4.dp).height(15.dp).clip(RoundedCornerShape(2.dp)).background(Gloss.Ink))
+                        Box(Modifier.width(4.dp).height(15.dp).clip(RoundedCornerShape(2.dp)).background(Gloss.Ink))
                     }
                 }
             }
 
-            Column(
-                modifier = Modifier.weight(1f).verticalScroll(rememberScrollState()),
-            ) {
-            // ── HUD：连击 / 倒计时环 / 得分 ──
-            Row(
-                modifier = Modifier.fillMaxWidth().padding(top = 4.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) {
-                    if (run.streak > 0) {
-                        RawLottie(
-                            asset = "lottie/lottie_03_streak_flame.json",
-                            modifier = Modifier.size(30.dp),
-                            iterations = LottieConstants.IterateForever,
-                        )
-                    } else {
-                        Image(
-                            painter = painterResource(R.drawable.badge_36_crown_small),
-                            contentDescription = null,
-                            modifier = Modifier.size(24.dp).graphicsLayer { alpha = 0.45f },
-                        )
-                    }
-                    Spacer(Modifier.width(6.dp))
-                    Column {
-                        Text("连击", color = StageDark.Sub, fontSize = 10.sp)
-                        Text(
-                            "×${run.streak}",
-                            color = if (run.streak > 0) StageDark.Gold else StageDark.Sub,
-                            fontSize = 21.sp,
-                            fontWeight = FontWeight.Black,
-                        )
-                    }
-                }
-                Box(contentAlignment = Alignment.Center) {
-                    CountdownRing(
-                        progress = ringProgress,
-                        color = ringColor,
-                        modifier = Modifier.size(80.dp),
-                        stroke = 5.dp,
-                    )
-                    Text(seconds, color = if (!vm.started) StageDark.Sub else ringColor, fontSize = 28.sp, fontWeight = FontWeight.Black)
-                }
-                Column(Modifier.weight(1f), horizontalAlignment = Alignment.End) {
-                    Text(if (run.review) "复习局" else "得分", color = StageDark.Sub, fontSize = 10.sp)
-                    if (run.review) {
-                        Text("—", color = StageDark.Text, fontSize = 21.sp, fontWeight = FontWeight.Black)
-                    } else {
-                        ScoreBumpText(run.score)
-                    }
-                }
-            }
-
-            // ── 唱片舞台 ──
-            Box(
-                modifier = Modifier.fillMaxWidth().height(250.dp),
-                contentAlignment = Alignment.Center,
-            ) {
-                val vinyl = 198.dp
-                Box(
-                    modifier = Modifier
-                        .size(vinyl * 1.30f)
-                        .clip(CircleShape)
-                        .background(
-                            Brush.radialGradient(
-                                listOf(StageDark.Mint.copy(alpha = 0.20f), StageDark.Mint.copy(alpha = 0.06f), Color.Transparent),
-                            ),
-                        ),
-                )
-                // 唱片外圈光环：薄荷色扫掠渐变描边，像舞台灯打在唱片边缘
-                Canvas(Modifier.size(vinyl * 1.16f)) {
-                    drawCircle(
-                        brush = Brush.sweepGradient(
-                            listOf(
-                                StageDark.Mint.copy(alpha = 0.0f),
-                                StageDark.Mint.copy(alpha = 0.55f),
-                                StageDark.Mint.copy(alpha = 0.06f),
-                                StageDark.Mint.copy(alpha = 0.45f),
-                                StageDark.Mint.copy(alpha = 0.0f),
-                            ),
-                        ),
-                        style = Stroke(width = 2.2.dp.toPx()),
-                    )
-                }
-                Image(
-                    painter = painterResource(R.drawable.element_05_vinyl_record_big),
-                    contentDescription = null,
-                    contentScale = ContentScale.Fit,
-                    modifier = Modifier.size(vinyl).graphicsLayer { rotationZ = angle },
-                )
-                val cover = question.song.coverUrl
-                Box(
-                    modifier = Modifier
-                        .size(vinyl * 0.42f)
-                        .clip(CircleShape)
-                        .background(Color(0xFF0D474F))
-                        .border(2.dp, Color(0x66FFFFFF), CircleShape),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    if (cover.isNotBlank()) {
-                        RemoteImage(url = cover, modifier = Modifier.fillMaxSize().clip(CircleShape), contentDescription = "歌曲封面")
-                    } else {
-                        Text("♪", color = StageDark.Sub, fontSize = 30.sp)
-                    }
-                }
-            }
-
-            WaveformBars(
-                active = playing || (vm.playMode == PlayMode.CHORUS && audioState.phase == AudioController.Phase.PLAYING),
-                modifier = Modifier.fillMaxWidth().padding(horizontal = 60.dp).height(22.dp),
-                barCount = 30,
-                color = StageDark.Mint,
-            )
-            Spacer(Modifier.height(6.dp))
-
-            // ── 舞台操作药丸 ──
-            if (!vm.started) {
-                Box(
-                    modifier = Modifier
-                        .align(Alignment.CenterHorizontally)
-                        .clip(RoundedCornerShape(50))
-                        .background(Brush.horizontalGradient(listOf(Color(0xFF6FE6CF), Color(0xFF22B99F))))
-                        .stageClickable(scaleTo = 0.96f) { if (!introActive) introActive = true }
-                        .padding(horizontal = 30.dp, vertical = 12.dp),
-                ) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Image(painterResource(R.drawable.icon_02_play), null, Modifier.size(18.dp))
-                        Spacer(Modifier.width(8.dp))
-                        Text("开始听歌", color = Color(0xFF043D37), fontSize = 15.sp, fontWeight = FontWeight.Black)
-                    }
-                }
-            } else {
+            // 可滚动内容区（小屏/字体放大时兜底）
+            Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
+                // ── HUD ──
                 Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.Center,
+                    modifier = Modifier.fillMaxWidth().padding(top = 2.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    StagePill(if (vm.replays > 0) "重听 -15 ×${vm.replays}" else "重听 -15") { vm.replayClip() }
-                    if (!vm.revealed) {
-                        Spacer(Modifier.width(8.dp))
-                        StagePill("显示选项") { vm.revealOptions() }
+                    Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) {
+                        if (run.streak > 0) {
+                            RawLottie(
+                                asset = "lottie/lottie_03_streak_flame.json",
+                                modifier = Modifier.size(30.dp),
+                                iterations = LottieConstants.IterateForever,
+                            )
+                        } else {
+                            Image(
+                                painter = painterResource(R.drawable.element_07_star_yellow),
+                                contentDescription = null,
+                                modifier = Modifier.size(22.dp).graphicsLayer { alpha = 0.6f },
+                            )
+                        }
+                        Spacer(Modifier.width(4.dp))
+                        Column {
+                            Text("连对", color = Color.White.copy(alpha = 0.82f), fontSize = 10.sp)
+                            Text(
+                                "×${run.streak}",
+                                color = if (run.streak > 0) Gloss.Gold else Color.White.copy(alpha = 0.78f),
+                                fontSize = 22.sp,
+                                fontWeight = FontWeight.Black,
+                            )
+                        }
                     }
-                    if ((vm.currentQuestion?.sources?.size ?: 0) > 1) {
-                        Spacer(Modifier.width(8.dp))
-                        StagePill("换音源") { vm.switchSource() }
+                    NeonRing(
+                        progress = ringProgress,
+                        color = ringColor,
+                        seconds = seconds,
+                        textColor = if (!vm.started) Color.White.copy(alpha = 0.85f) else ringColor,
+                        modifier = Modifier.size(72.dp),
+                    )
+                    Column(Modifier.weight(1f), horizontalAlignment = Alignment.End) {
+                        Text(if (run.review) "复习局" else "得分", color = Color.White.copy(alpha = 0.82f), fontSize = 10.sp)
+                        if (run.review) {
+                            Text("—", color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.Black)
+                        } else {
+                            Text("+${run.score}", color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.Black)
+                        }
                     }
                 }
-            }
 
-            // 提示 / 音源 / 错误
-            vm.hintInfo?.let { h ->
+                // ── 唱片舞台 ──
+                Box(
+                    modifier = Modifier.fillMaxWidth().height(186.dp),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    // 两侧竖向均衡器剪影
+                    Canvas(Modifier.fillMaxWidth().height(132.dp)) {
+                        val pattern = floatArrayOf(0.34f, 0.58f, 0.85f, 0.62f, 0.42f)
+                        val bw = 4.dp.toPx()
+                        val gap = 4.dp.toPx()
+                        val margin = 9.dp.toPx()
+                        for (side in 0..1) {
+                            for (i in pattern.indices) {
+                                val x = if (side == 0) margin + i * (bw + gap)
+                                else size.width - margin - (i + 1) * bw - i * gap
+                                val h = pattern[i] * size.height
+                                drawRoundRect(
+                                    color = Color(0x552AF0E0),
+                                    topLeft = Offset(x, (size.height - h) / 2f),
+                                    size = Size(bw, h),
+                                    cornerRadius = CornerRadius(bw / 2f),
+                                )
+                            }
+                        }
+                    }
+                    // 光晕
+                    Box(
+                        Modifier.size(196.dp).clip(CircleShape).background(
+                            Brush.radialGradient(
+                                listOf(Color(0x665FF2E6), Color(0x225FF2E6), Color.Transparent),
+                            ),
+                        ),
+                    )
+                    // 霓虹光环
+                    Canvas(Modifier.size(184.dp)) {
+                        drawCircle(Color(0x337DF6EA), style = Stroke(16.dp.toPx()))
+                        drawCircle(Color(0x997DF6EA), style = Stroke(6.dp.toPx()))
+                        drawCircle(Color(0xFFE9FFFD), style = Stroke(1.6.dp.toPx()))
+                    }
+                    Image(
+                        painter = painterResource(R.drawable.element_05_vinyl_record_big),
+                        contentDescription = null,
+                        contentScale = ContentScale.Fit,
+                        modifier = Modifier.size(174.dp).graphicsLayer { rotationZ = angle },
+                    )
+                    // 中心封面
+                    val cover = question.song.coverUrl
+                    Box(
+                        modifier = Modifier
+                            .size(90.dp)
+                            .clip(CircleShape)
+                            .background(Color(0xFF0D4750))
+                            .border(2.dp, Color.White.copy(alpha = 0.65f), CircleShape),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        if (cover.isNotBlank()) {
+                            RemoteImage(url = cover, modifier = Modifier.fillMaxSize().clip(CircleShape), contentDescription = "歌曲封面")
+                        } else {
+                            Text("♪", color = Color.White.copy(alpha = 0.8f), fontSize = 28.sp)
+                        }
+                    }
+                }
+
+                WaveformBars(
+                    active = playing || (vm.playMode == PlayMode.CHORUS && audioState.phase == AudioController.Phase.PLAYING),
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 28.dp).height(30.dp),
+                    barCount = 40,
+                    color = Color.White.copy(alpha = 0.85f),
+                )
                 Spacer(Modifier.height(6.dp))
-                Text(
-                    "提示 · 歌手 ${h.artist} · ${h.year?.let { "$it 年" } ?: "年份未知"}",
-                    color = StageDark.Gold,
-                    fontSize = 11.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    textAlign = TextAlign.Center,
-                    modifier = Modifier
-                        .align(Alignment.CenterHorizontally)
-                        .clip(RoundedCornerShape(50))
-                        .background(Color(0x26F6C453))
-                        .padding(horizontal = 12.dp, vertical = 4.dp),
-                )
-            }
-            if (vm.sourceLine.isNotBlank()) {
-                Spacer(Modifier.height(4.dp))
-                Text(vm.sourceLine, color = StageDark.Faint, fontSize = 10.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
-            }
-            vm.playbackError?.let { err ->
-                Spacer(Modifier.height(4.dp))
-                Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.align(Alignment.CenterHorizontally)) {
-                    Text("音源不可用：$err", color = Color(0xFFFF9AA6), fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    TextButton(text = "重试", onClick = { vm.retryPlayback() })
-                }
-            }
-            if (vm.stageHint.isNotBlank() && vm.started && !vm.revealed) {
-                Spacer(Modifier.height(2.dp))
-                Text(
-                    vm.stageHint,
-                    color = StageDark.Sub,
-                    fontSize = 11.sp,
-                    textAlign = TextAlign.Center,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.fillMaxWidth(),
-                )
-            }
 
-            Spacer(Modifier.height(6.dp))
-            ItemRowDark(vm)
-            Spacer(Modifier.height(6.dp))
-            OptionsDark(vm, question)
+                // ── 操作区：开始按钮 / 操作药丸 ──
+                Box(Modifier.fillMaxWidth().height(40.dp), contentAlignment = Alignment.Center) {
+                    if (!vm.started) {
+                        GlossPillButton(
+                            text = "▶  开始听歌",
+                            onClick = { if (!introActive) introActive = true },
+                            modifier = Modifier.width(196.dp),
+                            height = 40.dp,
+                            textSize = 17.sp,
+                            contentPadding = PaddingValues(horizontal = 16.dp),
+                        )
+                    } else {
+                        Row(
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            StagePill(if (vm.replays > 0) "重听 -15 ×${vm.replays}" else "重听 -15") { vm.replayClip() }
+                            if (!vm.revealed) StagePill("显示选项") { vm.revealOptions() }
+                            if ((vm.currentQuestion?.sources?.size ?: 0) > 1) StagePill("换音源") { vm.switchSource() }
+                        }
+                    }
+                }
+
+                // 提示信息（单行合并）
+                val infoParts = buildList {
+                    if (vm.started && vm.stageHint.isNotBlank() && !vm.revealed) add(vm.stageHint)
+                    if (vm.sourceLine.isNotBlank()) add(vm.sourceLine)
+                }
+                val infoLine = infoParts.joinToString(" · ")
+                Box(Modifier.fillMaxWidth().height(16.dp), contentAlignment = Alignment.Center) {
+                    if (vm.playbackError != null) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text("音源不可用：${vm.playbackError}", color = Color(0xFFFFD3DA), fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            TextButton(text = "重试", onClick = { vm.retryPlayback() })
+                        }
+                    } else if (infoLine.isNotBlank()) {
+                        Text(infoLine, color = Color.White.copy(alpha = 0.72f), fontSize = 10.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center)
+                    }
+                }
+                vm.hintInfo?.let { h ->
+                    Text(
+                        "提示 · 歌手 ${h.artist} · ${h.year?.let { "$it 年" } ?: "年份未知"}",
+                        color = Gloss.Gold,
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        textAlign = TextAlign.Center,
+                        modifier = Modifier
+                            .align(Alignment.CenterHorizontally)
+                            .clip(RoundedCornerShape(50))
+                            .background(Color(0x33FFD25C))
+                            .padding(horizontal = 12.dp, vertical = 3.dp),
+                    )
+                }
+                Spacer(Modifier.height(4.dp))
+
+                ItemRow(vm)
+                Spacer(Modifier.height(6.dp))
+                OptionsList(vm, question)
+                Spacer(Modifier.height(4.dp))
             }
         }
+
         ScoreFloatOverlay(vm)
-        if (vm.isPaused) PauseGameOverlay(onResume = { vm.resumeGame() }, onQuit = { vm.askQuit() })
-        if (introActive) IntroCountdownOverlay(number = introNumber)
+        if (vm.isPaused) PauseOverlay(onResume = { vm.resumeGame() }, onQuit = { vm.askQuit() })
+        if (introActive) IntroOverlay(number = introNumber)
         ToastHost(vm.toastMessage) { vm.consumeToast() }
 
         if (vm.quitDialog) {
@@ -528,179 +615,17 @@ private fun QuizStage(
 }
 
 @Composable
-private fun CircleGlyph(
-    iconRes: Int,
-    label: String,
-    modifier: Modifier = Modifier,
-    bg: Color = Color(0x1FFFFFFF),
-    border: Color = Color(0x33FFFFFF),
-    tintAlpha: Float = 1f,
-    size: Dp = 42.dp,
-    square: Boolean = false,
-    tint: Color? = null,
-    onClick: () -> Unit,
-) {
-    val shape = if (square) RoundedCornerShape(14.dp) else CircleShape
-    Box(
-        modifier = modifier
-            .size(size)
-            .clip(shape)
-            .background(bg)
-            .border(1.dp, border, shape)
-            .stageClickable(scaleTo = 0.92f) { onClick() },
-        contentAlignment = Alignment.Center,
-    ) {
-        Image(
-            painter = painterResource(iconRes),
-            contentDescription = label,
-            contentScale = ContentScale.Fit,
-            colorFilter = tint?.let { ColorFilter.tint(it) },
-            modifier = Modifier.size(size * 0.52f).graphicsLayer { alpha = tintAlpha },
-        )
-    }
-}
-
-@Composable
 private fun StagePill(text: String, onClick: () -> Unit) {
+    val shape = RoundedCornerShape(50)
     Box(
         modifier = Modifier
-            .clip(RoundedCornerShape(50))
-            .background(Color(0x1FFFFFFF))
-            .border(1.dp, Color(0x33FFFFFF), RoundedCornerShape(50))
+            .clip(shape)
+            .background(Color(0x40063E4A))
+            .border(1.dp, Color(0x66FFFFFF), shape)
             .stageClickable(scaleTo = 0.95f) { onClick() }
-            .padding(horizontal = 14.dp, vertical = 7.dp),
+            .padding(horizontal = 12.dp, vertical = 6.dp),
     ) {
-        Text(text, color = StageDark.Text, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
-    }
-}
-
-@Composable
-private fun ScoreBumpText(score: Int) {
-    val reduce = LocalReduceMotion.current
-    val scale = remember { Animatable(1f) }
-    var last by remember { mutableIntStateOf(score) }
-    LaunchedEffect(score) {
-        if (score != last && !reduce) {
-            scale.snapTo(1f)
-            scale.animateTo(1.18f, tween(160, easing = FastOutSlowInEasing))
-            scale.animateTo(1f, tween(220, easing = FastOutSlowInEasing))
-        }
-        last = score
-    }
-    Text(
-        "$score",
-        color = StageDark.Text,
-        fontSize = 21.sp,
-        fontWeight = FontWeight.Black,
-        modifier = Modifier.graphicsLayer { scaleX = scale.value; scaleY = scale.value },
-    )
-}
-
-@Composable
-private fun ScoreFloatOverlay(vm: GameViewModel) {
-    val outcome = vm.outcome ?: return
-    if (vm.reduceMotion || !outcome.correct || outcome.review || outcome.scoreDelta <= 0) return
-    key(outcome) {
-        val progress = remember { Animatable(0f) }
-        LaunchedEffect(Unit) { progress.animateTo(1f, tween(700, easing = FastOutSlowInEasing)) }
-        Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-            Text(
-                text = "+${outcome.scoreDelta}",
-                color = StageDark.Gold,
-                fontSize = 32.sp,
-                fontWeight = FontWeight.Black,
-                modifier = Modifier
-                    .padding(start = 40.dp, bottom = 60.dp)
-                    .graphicsLayer {
-                        val t = progress.value
-                        alpha = 1f - t * t
-                        translationY = -140.dp.toPx() * t
-                        val sc = 1.15f - 0.45f * t
-                        scaleX = sc
-                        scaleY = sc
-                    },
-            )
-        }
-    }
-}
-
-@Composable
-private fun IntroCountdownOverlay(number: Int) {
-    val pulse = remember { Animatable(0.82f) }
-    LaunchedEffect(number) {
-        pulse.snapTo(0.82f)
-        pulse.animateTo(1.12f, tween(280, easing = FastOutSlowInEasing))
-        pulse.animateTo(1f, tween(170))
-    }
-    Box(
-        modifier = Modifier.fillMaxSize().background(Color(0xE6062630)).clickable { },
-        contentAlignment = Alignment.Center,
-    ) {
-        Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            Text("GET READY", color = StageDark.Mint, fontSize = 12.sp, fontWeight = FontWeight.Black, letterSpacing = 3.sp)
-            Spacer(Modifier.height(10.dp))
-            Box(
-                modifier = Modifier
-                    .size(150.dp)
-                    .graphicsLayer { scaleX = pulse.value; scaleY = pulse.value }
-                    .clip(CircleShape)
-                    .background(Brush.radialGradient(listOf(Color(0xFF73F0D5), Color(0xFF21B99F))))
-                    .border(5.dp, Color.White.copy(alpha = 0.8f), CircleShape),
-                contentAlignment = Alignment.Center,
-            ) {
-                Text(if (number == 0) "GO!" else number.toString(), color = Color(0xFF06443D), fontSize = 68.sp, fontWeight = FontWeight.Black)
-            }
-            Spacer(Modifier.height(12.dp))
-            Text("听清旋律，准备抢答", color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.Bold)
-        }
-    }
-}
-
-@Composable
-private fun PauseGameOverlay(onResume: () -> Unit, onQuit: () -> Unit) {
-    Box(
-        modifier = Modifier.fillMaxSize().background(Color(0xD9061718)).clickable { },
-        contentAlignment = Alignment.Center,
-    ) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth(0.82f)
-                .clip(RoundedCornerShape(28.dp))
-                .background(Brush.verticalGradient(listOf(Color(0xFF154C58), Color(0xFF0A2C36))))
-                .border(1.dp, Color(0x665BD9C1), RoundedCornerShape(28.dp))
-                .padding(24.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-        ) {
-            Image(painterResource(R.drawable.icon_03_pause), contentDescription = null, modifier = Modifier.size(36.dp))
-            Spacer(Modifier.height(5.dp))
-            Text("游戏已暂停", color = Color.White, fontSize = 23.sp, fontWeight = FontWeight.Black)
-            Text("旋律暂停，状态已为你保存", color = StageDark.Sub, fontSize = 12.sp)
-            Spacer(Modifier.height(22.dp))
-            Box(
-                Modifier
-                    .fillMaxWidth()
-                    .height(52.dp)
-                    .clip(RoundedCornerShape(18.dp))
-                    .background(Brush.horizontalGradient(listOf(Color(0xFF68E6D0), Color(0xFF20B99F))))
-                    .clickable { onResume() },
-                contentAlignment = Alignment.Center,
-            ) {
-                Text("继续挑战", color = Color(0xFF06443D), fontSize = 16.sp, fontWeight = FontWeight.Black)
-            }
-            Spacer(Modifier.height(9.dp))
-            Box(
-                Modifier
-                    .fillMaxWidth()
-                    .height(46.dp)
-                    .clip(RoundedCornerShape(16.dp))
-                    .background(Color(0x1AFFFFFF))
-                    .border(1.dp, Color(0x33FFFFFF), RoundedCornerShape(16.dp))
-                    .clickable { onQuit() },
-                contentAlignment = Alignment.Center,
-            ) {
-                Text("退出本局", color = StageDark.Text, fontSize = 14.sp, fontWeight = FontWeight.Bold)
-            }
-        }
+        Text(text, color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
     }
 }
 
@@ -714,9 +639,9 @@ private fun itemEnabled(vm: GameViewModel, item: Item): Boolean {
 }
 
 @Composable
-private fun ItemRowDark(vm: GameViewModel) {
+private fun ItemRow(vm: GameViewModel) {
     val haptics = rememberStageHaptics()
-    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         Item.entries.forEach { item ->
             val enabled = itemEnabled(vm, item)
             val used = item in vm.itemsUsed
@@ -725,38 +650,26 @@ private fun ItemRowDark(vm: GameViewModel) {
                 Item.HINT -> R.drawable.prop_49_singer_year
                 Item.EXTEND -> R.drawable.prop_50_extend_time
             }
-            val shape = RoundedCornerShape(16.dp)
             Column(
-                modifier = Modifier
-                    .weight(1f)
-                    .graphicsLayer { alpha = if (enabled) 1f else if (used) 0.45f else 0.62f }
-                    .clip(shape)
-                    .background(if (enabled) Color(0x1CFFFFFF) else Color(0x0DFFFFFF), shape)
-                    .border(1.dp, if (enabled) StageDark.Mint.copy(alpha = 0.55f) else Color(0x22FFFFFF), shape)
-                    .then(
-                        if (enabled) Modifier.stageClickable(scaleTo = 0.95f) { haptics.select(); vm.useItem(item) } else Modifier,
-                    )
-                    .padding(vertical = 7.dp, horizontal = 4.dp),
+                modifier = Modifier.weight(1f).graphicsLayer { alpha = if (enabled) 1f else if (used) 0.42f else 0.55f },
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
-                Image(
-                    painter = painterResource(iconRes),
-                    contentDescription = item.label,
-                    contentScale = ContentScale.Fit,
-                    modifier = Modifier.size(28.dp),
-                )
+                Box(
+                    modifier = Modifier
+                        .size(54.dp)
+                        .clip(CircleShape)
+                        .background(Color(0x33FFFFFF))
+                        .border(1.5.dp, if (enabled) Color(0x99FFFFFF) else Color(0x44FFFFFF), CircleShape)
+                        .then(if (enabled) Modifier.stageClickable(scaleTo = 0.92f) { haptics.select(); vm.useItem(item) } else Modifier),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Image(painter = painterResource(iconRes), contentDescription = item.label, contentScale = ContentScale.Fit, modifier = Modifier.size(30.dp))
+                }
                 Spacer(Modifier.height(2.dp))
-                Text(
-                    item.label,
-                    color = if (used) StageDark.Faint else StageDark.Text,
-                    fontSize = 11.sp,
-                    fontWeight = FontWeight.Bold,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
+                Text(item.label, color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.Bold, maxLines = 1)
                 Text(
                     if (used) "已使用" else "剩余 1 次 · -${item.cost}",
-                    color = if (used) StageDark.Faint else StageDark.Gold,
+                    color = if (used) Color.White.copy(alpha = 0.45f) else Gloss.Gold,
                     fontSize = 9.sp,
                     fontWeight = FontWeight.SemiBold,
                     maxLines = 1,
@@ -767,91 +680,97 @@ private fun ItemRowDark(vm: GameViewModel) {
 }
 
 @Composable
-private fun OptionsDark(vm: GameViewModel, question: Question) {
+private fun OptionsList(vm: GameViewModel, question: Question) {
     val haptics = rememberStageHaptics()
     val revealed = vm.revealed
     val answered = vm.answered
     val letter = listOf("A", "B", "C", "D", "E", "F")
-    Column(verticalArrangement = Arrangement.spacedBy(7.dp)) {
+    Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
         question.options.forEachIndexed { index, text ->
             val eliminated = index in vm.eliminated
             val isCorrect = answered && index == question.correctIndex
             val isChosen = answered && index == vm.chosenIndex
             val clickable = revealed && !answered && !eliminated
-            val bg: Color
-            val border: Color
+            val shape = RoundedCornerShape(50)
+            val bgBrush: Brush
+            val borderColor: Color
             val contentColor: Color
             val badgeBg: Color
             val badgeText: Color
             when {
                 isCorrect -> {
-                    bg = Color(0xFF169E86); border = Color(0xFF6BE6CE); contentColor = Color.White; badgeBg = Color.White.copy(alpha = 0.22f); badgeText = Color.White
+                    bgBrush = Brush.verticalGradient(listOf(Color(0xFF83F1DC), Color(0xFF20B79E)))
+                    borderColor = Color.White.copy(alpha = 0.9f); contentColor = Color(0xFF043B36); badgeBg = Color.White.copy(alpha = 0.92f); badgeText = Color(0xFF0B8E7B)
                 }
                 isChosen -> {
-                    bg = Color(0xFFCF5E76); border = Color(0xFFFFA1B2); contentColor = Color.White; badgeBg = Color.White.copy(alpha = 0.22f); badgeText = Color.White
+                    bgBrush = Brush.verticalGradient(listOf(Color(0xFFFFA1B8), Color(0xFFEA5E7E)))
+                    borderColor = Color.White.copy(alpha = 0.85f); contentColor = Color.White; badgeBg = Color.White.copy(alpha = 0.24f); badgeText = Color.White
                 }
                 answered -> {
-                    bg = Color(0x22FFFFFF); border = Color(0x22FFFFFF); contentColor = StageDark.Faint; badgeBg = Color(0x22FFFFFF); badgeText = StageDark.Faint
+                    bgBrush = Brush.verticalGradient(listOf(Color(0x33F4FEFC), Color(0x22F4FEFC)))
+                    borderColor = Color(0x33FFFFFF); contentColor = Color.White.copy(alpha = 0.55f); badgeBg = Color(0x33FFFFFF); badgeText = Color.White.copy(alpha = 0.55f)
                 }
                 else -> {
-                    bg = StageDark.OptionIdle; border = StageDark.OptionBorder; contentColor = StageDark.OptionText; badgeBg = Color(0xFFD6F1EB); badgeText = Color(0xFF128E7A)
+                    bgBrush = Brush.verticalGradient(listOf(Color(0xFFF7FFFE), Color(0xFFEFFBF8)))
+                    borderColor = Color.White; contentColor = Color(0xFF0D4A54); badgeBg = Color.White; badgeText = Color(0xFF129381)
                 }
             }
             val alpha = when {
                 eliminated && !answered -> 0.35f
                 eliminated && answered && !isCorrect && !isChosen -> 0.35f
-                answered && !isCorrect && !isChosen -> 0.45f
+                answered && !isCorrect && !isChosen -> 0.5f
                 else -> 1f
             }
-            val shape = RoundedCornerShape(50)
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
+                    .height(54.dp)
                     .graphicsLayer { this.alpha = alpha }
+                    .shadow(4.dp, shape, clip = false, ambientColor = Color(0x33106B7A), spotColor = Color(0x33106B7A))
                     .clip(shape)
-                    .background(bg, shape)
-                    .border(1.dp, border, shape)
+                    .background(bgBrush, shape)
+                    .border(1.5.dp, borderColor, shape)
                     .then(
                         if (clickable) {
                             Modifier.stageClickable(scaleTo = 0.975f) {
-                                if (index == question.correctIndex) {
-                                    haptics.correct()
-                                } else {
-                                    haptics.wrong()
-                                }
+                                if (index == question.correctIndex) haptics.correct() else haptics.wrong()
                                 vm.chooseOption(index)
                             }
                         } else Modifier,
                     )
-                    .padding(horizontal = 14.dp, vertical = 8.dp),
+                    .padding(start = 10.dp, end = 12.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Box(
-                    modifier = Modifier.size(28.dp).clip(CircleShape).background(badgeBg),
+                    modifier = Modifier.size(34.dp).clip(CircleShape).background(badgeBg).border(1.dp, Color(0x33FFFFFF), CircleShape),
                     contentAlignment = Alignment.Center,
                 ) {
-                    Text(letter.getOrElse(index) { "?" }, color = badgeText, fontSize = 13.sp, fontWeight = FontWeight.ExtraBold)
+                    Text(letter.getOrElse(index) { "?" }, color = badgeText, fontSize = 15.sp, fontWeight = FontWeight.ExtraBold)
                 }
-                Spacer(Modifier.width(12.dp))
+                Spacer(Modifier.width(10.dp))
                 Box(Modifier.weight(1f)) {
                     if (revealed) {
                         Text(
                             text = text,
                             color = contentColor,
-                            fontSize = 15.sp,
-                            fontWeight = FontWeight.SemiBold,
-                            maxLines = 2,
+                            fontSize = 16.sp,
+                            fontWeight = FontWeight.Bold,
+                            maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
                             textDecoration = if (eliminated && !answered) TextDecoration.LineThrough else null,
                         )
                     } else {
-                        Text("••••••", color = contentColor.copy(alpha = 0.55f), fontSize = 15.sp, letterSpacing = 2.sp)
+                        Text("• • • • • •", color = contentColor.copy(alpha = 0.5f), fontSize = 16.sp, letterSpacing = 2.sp)
                     }
                 }
                 when {
-                    isCorrect -> Text("✓", color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.Black)
-                    isChosen -> Text("✕", color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.Black)
-                    !revealed -> Text("?", color = contentColor.copy(alpha = 0.65f), fontSize = 16.sp, fontWeight = FontWeight.Bold)
+                    isCorrect -> Box(Modifier.size(26.dp).clip(CircleShape).background(Color.White), contentAlignment = Alignment.Center) {
+                        Text("✓", color = Color(0xFF129A84), fontSize = 16.sp, fontWeight = FontWeight.Black)
+                    }
+                    isChosen -> Box(Modifier.size(26.dp).clip(CircleShape).background(Color.White.copy(alpha = 0.25f)), contentAlignment = Alignment.Center) {
+                        Text("✕", color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.Black)
+                    }
+                    !revealed -> Text("?", color = contentColor.copy(alpha = 0.6f), fontSize = 16.sp, fontWeight = FontWeight.Bold)
                 }
             }
         }
@@ -859,10 +778,9 @@ private fun OptionsDark(vm: GameViewModel, question: Question) {
 }
 
 // ============================================================
-// 答对了（浅青底 · 皇冠缎带 · 歌曲 + 得分 + 歌词回放）
+// 答对了（青绿天空 + 大皇冠 + 三栏统计 + 玻璃 progress 条 + 歌词）
 // ============================================================
 
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun CorrectPage(
     vm: GameViewModel,
@@ -886,55 +804,75 @@ private fun CorrectPage(
     val chorusRange = if (vm.playMode == PlayMode.CHORUS && audioState.rangeLengthMs > 0) audioState.rangeLengthMs else chorusLen
     val chorusProgress = if (vm.playMode == PlayMode.CHORUS) (chorusPos.toFloat() / chorusRange).coerceIn(0f, 1f) else 0f
     val chorusPlaying = vm.playMode == PlayMode.CHORUS && audioState.phase == AudioController.Phase.PLAYING
-    val angle = rememberVinylAngle(spinning = chorusPlaying, degPerSec = 90f)
+    val answeredCount = (run.index + 1).coerceAtLeast(1)
+    val accuracy = (run.correct * 100 / answeredCount).coerceIn(0, 100)
 
-    Box(Modifier.fillMaxSize().background(LightMintPage.background)) {
+    Box(Modifier.fillMaxSize()) {
+        Image(
+            painter = painterResource(R.drawable.bg_04_sky_city_v2),
+            contentDescription = null,
+            contentScale = ContentScale.Crop,
+            modifier = Modifier.fillMaxSize(),
+        )
+        Box(
+            Modifier.fillMaxSize().background(
+                Brush.verticalGradient(listOf(Color(0x3310606E), Color(0x5509404E), Color(0x77062F3C))),
+            ),
+        )
         Column(
             modifier = Modifier
                 .fillMaxSize()
                 .windowInsetsPadding(WindowInsets.safeDrawing)
                 .padding(horizontal = 18.dp),
         ) {
-            Column(
-                modifier = Modifier.weight(1f).verticalScroll(rememberScrollState()),
-            ) {
-                // 皇冠 + 星星 + 缎带
-                Box(Modifier.fillMaxWidth().height(100.dp)) {
+            Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
+                // 皇冠动画 + 高光缎带
+                Box(Modifier.fillMaxWidth().height(106.dp)) {
                     RawLottie(
                         asset = "lottie/lottie_01_correct_crown_stars.json",
-                        modifier = Modifier.align(Alignment.TopCenter).size(144.dp),
+                        modifier = Modifier.align(Alignment.TopCenter).size(140.dp),
                     )
-                    RibbonTitle(
-                        text = "答对了!",
-                        modifier = Modifier.align(Alignment.BottomCenter),
+                    Image(
+                        painter = painterResource(R.drawable.badge_47_crown_gold_v4),
+                        contentDescription = null,
+                        contentScale = ContentScale.Fit,
+                        modifier = Modifier.align(Alignment.TopCenter).padding(top = 2.dp).size(48.dp),
                     )
+                    RibbonBanner("答对了!", modifier = Modifier.align(Alignment.BottomCenter))
                 }
-                Spacer(Modifier.height(2.dp))
+                Spacer(Modifier.height(4.dp))
 
-                // 圆形封面 + 薄荷圆环
+                // 圆形封面 + 白环 + 光晕
                 Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
-                    Box(
-                        modifier = Modifier
-                            .size(158.dp)
-                            .clip(CircleShape)
-                            .background(Color.White)
-                            .border(4.dp, Color(0xFF2BC8AE), CircleShape)
-                            .padding(6.dp),
-                        contentAlignment = Alignment.Center,
-                    ) {
+                    Box(Modifier.size(184.dp), contentAlignment = Alignment.Center) {
                         Box(
-                            modifier = Modifier.fillMaxSize().clip(CircleShape).background(Color(0xFFCDEFE8)),
+                            Modifier.size(192.dp).clip(CircleShape).background(
+                                Brush.radialGradient(listOf(Color(0x665FF2E6), Color(0x1F5FF2E6), Color.Transparent)),
+                            ),
+                        )
+                        Box(
+                            Modifier
+                                .size(176.dp)
+                                .clip(CircleShape)
+                                .background(Color.White)
+                                .border(6.dp, Color.White, CircleShape)
+                                .padding(5.dp),
                             contentAlignment = Alignment.Center,
                         ) {
-                            val cover = song.coverUrl
-                            if (cover.isNotBlank()) {
-                                RemoteImage(url = cover, modifier = Modifier.fillMaxSize().clip(CircleShape), contentDescription = "歌曲封面")
-                            } else {
-                                Image(
-                                    painter = painterResource(R.drawable.element_05_vinyl_record_big),
-                                    contentDescription = null,
-                                    modifier = Modifier.fillMaxSize().graphicsLayer { rotationZ = angle },
-                                )
+                            Box(
+                                Modifier.fillMaxSize().clip(CircleShape).background(Color(0xFFBDEBE6)),
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                val cover = song.coverUrl
+                                if (cover.isNotBlank()) {
+                                    RemoteImage(url = cover, modifier = Modifier.fillMaxSize().clip(CircleShape), contentDescription = "歌曲封面")
+                                } else {
+                                    Image(
+                                        painter = painterResource(R.drawable.element_05_vinyl_record_big),
+                                        contentDescription = null,
+                                        modifier = Modifier.fillMaxSize(),
+                                    )
+                                }
                             }
                         }
                     }
@@ -942,29 +880,29 @@ private fun CorrectPage(
                 Spacer(Modifier.height(8.dp))
                 Text(
                     song.title,
-                    color = LightMintPage.Ink,
-                    fontSize = 22.sp,
+                    color = Color.White,
+                    fontSize = 28.sp,
                     fontWeight = FontWeight.Black,
                     textAlign = TextAlign.Center,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.fillMaxWidth(),
                 )
-                Spacer(Modifier.height(4.dp))
+                Spacer(Modifier.height(2.dp))
                 Text(
-                    listOfNotNull(
-                        song.artist,
-                        song.album.takeIf { it.isNotBlank() },
-                        song.releaseYear?.let { "$it" },
-                    ).joinToString(" · "),
-                    color = LightMintPage.Muted,
-                    fontSize = 12.sp,
+                    listOfNotNull(song.artist, song.album.takeIf { it.isNotBlank() }).joinToString(" · "),
+                    color = Color.White.copy(alpha = 0.88f),
+                    fontSize = 14.sp,
                     textAlign = TextAlign.Center,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.fillMaxWidth(),
                 )
                 if (question.mode != GameMode.TITLE) {
                     Spacer(Modifier.height(2.dp))
                     Text(
                         "${question.mode.label}：${question.correctAnswer}",
-                        color = LightMintPage.Success,
+                        color = Gloss.Gold,
                         fontSize = 12.sp,
                         fontWeight = FontWeight.Bold,
                         textAlign = TextAlign.Center,
@@ -973,248 +911,195 @@ private fun CorrectPage(
                 }
                 Spacer(Modifier.height(10.dp))
 
-                // 本题得分 | 连击
+                // 三栏统计
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    StatTile("本题得分", "+${outcome.scoreDelta}", Gloss.Gold, Modifier.weight(1f))
+                    StatTile("连击", "×${run.streak}", Gloss.Gold, Modifier.weight(1f))
+                    StatTile("正确率", "$accuracy%", Color.White, Modifier.weight(1f))
+                }
+                Spacer(Modifier.height(10.dp))
+
+                // 玻璃胶囊播放条：播放键 + 进度条 + 时间
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .clip(RoundedCornerShape(22.dp))
-                        .background(LightMintPage.Card)
-                        .border(1.dp, LightMintPage.Stroke, RoundedCornerShape(22.dp))
-                        .padding(vertical = 10.dp),
+                        .height(54.dp)
+                        .clip(RoundedCornerShape(50))
+                        .background(Color(0x2EFFFFFF))
+                        .border(1.dp, Color(0x59FFFFFF), RoundedCornerShape(50))
+                        .padding(start = 5.dp, end = 12.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    ScoreBlock(
-                        label = "本题得分",
-                        value = "+${outcome.scoreDelta}",
-                        valueColor = LightMintPage.Success,
-                        modifier = Modifier.weight(1f),
-                    )
-                    Box(Modifier.width(1.dp).height(34.dp).background(LightMintPage.Stroke))
-                    ScoreBlock(
-                        label = "连击",
-                        value = "×${run.streak}",
-                        valueColor = LightMintPage.Gold,
-                        modifier = Modifier.weight(1f),
-                    )
-                }
-
-                // 得分拆解小药丸
-                val bd = outcome.breakdown
-                val chips = buildList {
-                    if (bd.base > 0) add("基础 +${bd.base}")
-                    if (bd.timeBonus > 0) add("时间 +${bd.timeBonus}")
-                    if (bd.streakBonus > 0) add("连对 +${bd.streakBonus}")
-                    if (bd.replayPenalty > 0) add("重听 -${bd.replayPenalty}")
-                    if (bd.itemPenalty > 0) add("道具 -${bd.itemPenalty}")
-                }
-                if (chips.isNotEmpty() || outcome.movedOut > 0) {
-                    Spacer(Modifier.height(8.dp))
-                    FlowRow(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally),
-                        verticalArrangement = Arrangement.spacedBy(6.dp),
+                    val playShape = CircleShape
+                    Box(
+                        modifier = Modifier
+                            .size(40.dp)
+                            .clip(playShape)
+                            .background(Gloss.mintButtonBrush)
+                            .stageClickable(scaleTo = 0.9f) { vm.toggleChorus() },
+                        contentAlignment = Alignment.Center,
                     ) {
-                        chips.forEach { c ->
-                            Text(
-                                c,
-                                color = LightMintPage.Success,
-                                fontSize = 11.sp,
-                                fontWeight = FontWeight.SemiBold,
-                                modifier = Modifier
-                                    .clip(RoundedCornerShape(50))
-                                    .background(LightMintPage.SuccessSoft)
-                                    .padding(horizontal = 10.dp, vertical = 4.dp),
-                            )
-                        }
-                        if (outcome.movedOut > 0) {
-                            Text(
-                                "移出错题本 +${outcome.movedOut}",
-                                color = LightMintPage.MintDeep,
-                                fontSize = 11.sp,
-                                fontWeight = FontWeight.SemiBold,
-                                modifier = Modifier
-                                    .clip(RoundedCornerShape(50))
-                                    .background(Color(0x221FC5AA))
-                                    .padding(horizontal = 10.dp, vertical = 4.dp),
-                            )
-                        }
+                        PlayPauseGlyph(playing = chorusPlaying, color = Color.White, modifier = Modifier.size(18.dp))
                     }
-                }
-
-                Spacer(Modifier.height(8.dp))
-
-                // 收藏 + 完整版外链
-                FlowRow(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
-                    verticalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                    SmallActionPill(
-                        iconRes = if (favorite) R.drawable.icon_08_heart else R.drawable.icon_35_heart_pink,
-                        text = if (favorite) "已收藏" else "收藏歌曲",
-                        active = favorite,
-                        onClick = {
-                            haptics.select()
-                            val on = vm.toggleFavorite(song)
-                            if (on) StageSound.play(context, R.raw.sound_08_favorite_sparkle)
-                        },
-                    )
-                    if (song.externalUrl.isNotBlank()) {
-                        SmallActionPill(iconRes = R.drawable.ic_netease_cloud_music, text = "网易云", active = false) {
-                            runCatching { uriHandler.openUri(song.externalUrl) }
-                        }
-                    }
-                    if (song.qqMusicUrl.isNotBlank()) {
-                        SmallActionPill(iconRes = R.drawable.icon_09_music_note, text = "QQ音乐", active = false) {
-                            runCatching { uriHandler.openUri(song.qqMusicUrl) }
-                        }
-                    }
-                }
-
-                Spacer(Modifier.height(8.dp))
-
-                // 高潮回放（深青小面板：歌词窗 + 进度条 + 控制键）
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clip(RoundedCornerShape(24.dp))
-                        .background(Brush.verticalGradient(listOf(Color(0xFF0F606C), Color(0xFF083F4B))))
-                        .padding(12.dp),
-                ) {
-                    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
-                        Image(painterResource(R.drawable.element_12_equalizer_bars), contentDescription = null, modifier = Modifier.size(18.dp))
-                        Spacer(Modifier.width(6.dp))
-                        Text("高潮回放", color = StageDark.Sub, fontSize = 12.sp, modifier = Modifier.weight(1f))
-                        Text(
-                            "${formatClock(chorusPos)} / ${formatClock(chorusRange)}",
-                            color = StageDark.Text,
-                            fontSize = 12.sp,
-                            fontWeight = FontWeight.Bold,
-                        )
-                    }
-                    if (question.lyrics.isNotEmpty()) {
-                        Spacer(Modifier.height(8.dp))
-                        LyricRoller(
-                            lines = question.lyrics,
-                            currentMs = (question.chorusStartSec * 1000).toLong() + chorusPos,
-                            modifier = Modifier.fillMaxWidth(),
-                            visibleRows = 2,
-                        )
-                    }
-                    Spacer(Modifier.height(4.dp))
-                    StageSeekBar(
+                    Spacer(Modifier.width(8.dp))
+                    LightSeekBar(
                         progress = chorusProgress,
                         onSeek = { vm.seekChorus(it) },
                         enabled = vm.playMode == PlayMode.CHORUS,
+                        modifier = Modifier.weight(1f),
                     )
-                    Spacer(Modifier.height(2.dp))
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.Center,
-                        verticalAlignment = Alignment.CenterVertically,
+                    Spacer(Modifier.width(6.dp))
+                    Text(
+                        "${formatClock(chorusPos)} / ${formatClock(chorusRange)}",
+                        color = Color.White.copy(alpha = 0.92f),
+                        fontSize = 10.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        maxLines = 1,
+                    )
+                }
+
+                // 歌词
+                if (question.lyrics.isNotEmpty()) {
+                    Spacer(Modifier.height(8.dp))
+                    NowLyric(
+                        lines = question.lyrics,
+                        currentMs = (question.chorusStartSec * 1000).toLong() + chorusPos,
+                    )
+                }
+
+                Spacer(Modifier.height(10.dp))
+                // 收藏 / 分享 / 外链
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.Center,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    SmallGlassPill(
+                        text = if (favorite) "已收藏" else "收藏",
+                        iconRes = if (favorite) R.drawable.icon_08_heart else R.drawable.icon_35_heart_pink,
+                        active = favorite,
                     ) {
-                        PlayCircleSmall(R.drawable.button_21_prev_track, "后退 5 秒", 42.dp) { vm.nudgeChorus(-5000L) }
-                        Spacer(Modifier.width(22.dp))
-                        PlayCircleSmall(
-                            iconRes = if (chorusPlaying) R.drawable.icon_03_pause else R.drawable.button_22_play_round,
-                            label = if (chorusPlaying) "暂停回放" else "播放高潮",
-                            size = 54.dp,
-                        ) { vm.toggleChorus() }
-                        Spacer(Modifier.width(22.dp))
-                        PlayCircleSmall(R.drawable.button_23_next_track, "前进 5 秒", 42.dp) { vm.nudgeChorus(5000L) }
+                        haptics.select()
+                        val on = vm.toggleFavorite(song)
+                        if (on) StageSound.play(context, R.raw.sound_08_favorite_sparkle)
                     }
-                    if (audioState.phase == AudioController.Phase.PREPARING && vm.playMode == PlayMode.CHORUS) {
-                        Spacer(Modifier.height(4.dp))
-                        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.align(Alignment.CenterHorizontally)) {
-                            InfiniteProgressIndicator(modifier = Modifier.size(14.dp))
-                            Spacer(Modifier.width(6.dp))
-                            Text("正在缓冲高潮片段…", color = StageDark.Sub, fontSize = 11.sp)
+                    Spacer(Modifier.width(8.dp))
+                    SmallGlassPill(text = "分享", iconRes = R.drawable.icon_22_share) {
+                        shareSong(context, "我在《听歌猜歌名》答对了《${song.title}》—— ${song.artist}")
+                    }
+                    if (song.externalUrl.isNotBlank()) {
+                        Spacer(Modifier.width(8.dp))
+                        SmallGlassPill(text = "网易云", iconRes = R.drawable.ic_netease_cloud_music, tint = null) {
+                            runCatching { uriHandler.openUri(song.externalUrl) }
                         }
                     }
                 }
-                Spacer(Modifier.height(12.dp))
+                Spacer(Modifier.height(8.dp))
             }
 
-            PrimaryPillButton(
-                text = if (run.isLast || outcome.summary != null) "查看结算" else "下一题  ▶",
+            GlossPillButton(
+                text = if (run.isLast || outcome.summary != null) "查看结算  ▶" else "下一题  ▶",
                 onClick = { vm.next() },
-                modifier = Modifier.padding(vertical = 8.dp),
+                modifier = Modifier.padding(bottom = 8.dp),
+                height = 54.dp,
+                textSize = 20.sp,
             )
         }
         ToastHost(vm.toastMessage) { vm.consumeToast() }
     }
 }
 
-@Composable
-private fun ScoreBlock(label: String, value: String, valueColor: Color, modifier: Modifier = Modifier) {
-    Column(modifier, horizontalAlignment = Alignment.CenterHorizontally) {
-        Text(label, color = LightMintPage.Muted, fontSize = 11.sp)
-        Spacer(Modifier.height(2.dp))
-        Text(value, color = valueColor, fontSize = 22.sp, fontWeight = FontWeight.Black)
+private fun shareSong(context: Context, text: String) {
+    runCatching {
+        val send = Intent(Intent.ACTION_SEND).apply {
+            type = "text/plain"
+            putExtra(Intent.EXTRA_TEXT, text)
+        }
+        context.startActivity(Intent.createChooser(send, "分享").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
     }
 }
 
 @Composable
-private fun SmallActionPill(
-    iconRes: Int,
+private fun StatTile(label: String, value: String, valueColor: Color, modifier: Modifier = Modifier) {
+    Column(
+        modifier = modifier
+            .height(58.dp)
+            .clip(RoundedCornerShape(16.dp))
+            .background(Color(0x2EFFFFFF))
+            .border(1.dp, Color(0x59FFFFFF), RoundedCornerShape(16.dp)),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Center,
+    ) {
+        Text(label, color = Color.White.copy(alpha = 0.8f), fontSize = 10.sp)
+        Text(value, color = valueColor, fontSize = 17.sp, fontWeight = FontWeight.Black)
+    }
+}
+
+@Composable
+private fun SmallGlassPill(
     text: String,
-    active: Boolean,
+    iconRes: Int,
+    active: Boolean = false,
+    tint: Color? = null,
     onClick: () -> Unit,
 ) {
     val shape = RoundedCornerShape(50)
     Row(
         modifier = Modifier
             .clip(shape)
-            .background(if (active) LightMintPage.SuccessSoft else Color.White)
-            .border(1.dp, if (active) LightMintPage.Mint else LightMintPage.Stroke, shape)
-            .stageClickable(scaleTo = 0.96f) { onClick() }
-            .padding(horizontal = 14.dp, vertical = 8.dp),
+            .background(if (active) Color(0x55FFFFFF) else Color(0x2EFFFFFF), shape)
+            .border(1.dp, Color(0x66FFFFFF), shape)
+            .stageClickable(scaleTo = 0.95f) { onClick() }
+            .padding(horizontal = 12.dp, vertical = 7.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Image(painterResource(iconRes), contentDescription = null, modifier = Modifier.size(14.dp))
+        Image(
+            painter = painterResource(iconRes),
+            contentDescription = null,
+            colorFilter = tint?.let { ColorFilter.tint(it) },
+            modifier = Modifier.size(14.dp),
+        )
         Spacer(Modifier.width(5.dp))
-        Text(text, color = if (active) LightMintPage.MintDeep else LightMintPage.Ink, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+        Text(text, color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.Bold, maxLines = 1)
     }
 }
 
 @Composable
-private fun PlayCircleSmall(iconRes: Int, label: String, size: Dp, onClick: () -> Unit) {
-    Box(
-        modifier = Modifier
-            .size(size)
-            .clip(CircleShape)
-            .background(Brush.verticalGradient(listOf(Color(0xFF63E0C8), Color(0xFF1DAF97))))
-            .stageClickable(scaleTo = 0.92f) { onClick() },
-        contentAlignment = Alignment.Center,
+private fun NowLyric(lines: List<com.xune.guesssong.data.LyricLine>, currentMs: Long) {
+    val idx = lines.indexOfLast { it.ms <= currentMs }.coerceAtLeast(0)
+    val cur = lines.getOrNull(idx)?.text ?: ""
+    val next = lines.getOrNull(idx + 1)?.text
+    Column(
+        modifier = Modifier.fillMaxWidth().height(46.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Center,
     ) {
-        Image(painterResource(iconRes), contentDescription = label, modifier = Modifier.size(size * 0.5f))
-    }
-}
-
-@Composable
-private fun PrimaryPillButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier) {
-    val haptics = rememberStageHaptics()
-    Box(
-        modifier = modifier
-            .fillMaxWidth()
-            .height(52.dp)
-            .clip(RoundedCornerShape(50))
-            .background(Brush.horizontalGradient(listOf(Color(0xFF68E2CA), Color(0xFF1BAE95))))
-            .stageClickable(scaleTo = 0.975f) {
-                haptics.submit()
-                onClick()
-            },
-        contentAlignment = Alignment.Center,
-    ) {
-        Text(text, color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.Black)
+        Text(
+            cur,
+            color = Color.White,
+            fontSize = 17.sp,
+            fontWeight = FontWeight.Black,
+            textAlign = TextAlign.Center,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
+        if (next != null) {
+            Text(
+                next,
+                color = Color.White.copy(alpha = 0.6f),
+                fontSize = 13.sp,
+                textAlign = TextAlign.Center,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
     }
 }
 
 // ============================================================
-// 答错了（粉红底 · 哭脸蛋 · 你选择 / 正确答案）
+// 答错了（星夜粉紫天空 + 漫画标题 + 白环封面 + 粉红主按钮）
 // ============================================================
 
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun WrongPage(
     vm: GameViewModel,
@@ -1236,192 +1121,21 @@ private fun WrongPage(
     }
     val correctText = question.correctAnswer
 
-    Box(Modifier.fillMaxSize().background(PinkPage.background)) {
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .windowInsetsPadding(WindowInsets.safeDrawing)
-                .padding(horizontal = 18.dp),
-        ) {
-            Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
-                Box(Modifier.fillMaxWidth().height(72.dp), contentAlignment = Alignment.Center) {
-                    RibbonTitle(
-                        text = if (outcome.timedOut) "超时了…" else "答错了…",
-                        brush = Brush.horizontalGradient(listOf(Color(0xFFF08BA0), Color(0xFFCE4F6C))),
-                    )
-                }
-                Spacer(Modifier.height(4.dp))
-                Text(
-                    "别灰心，下一题继续加油！",
-                    color = PinkPage.Muted,
-                    fontSize = 12.sp,
-                    textAlign = TextAlign.Center,
-                    modifier = Modifier.fillMaxWidth(),
-                )
-                Spacer(Modifier.height(2.dp))
-                Image(
-                    painter = painterResource(R.drawable.character_16_state_chibi_confused_transparent),
-                    contentDescription = null,
-                    contentScale = ContentScale.Fit,
-                    modifier = Modifier.fillMaxWidth().height(244.dp),
-                )
-                Spacer(Modifier.height(14.dp))
-
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clip(RoundedCornerShape(24.dp))
-                        .background(PinkPage.Card)
-                        .border(1.dp, PinkPage.Stroke, RoundedCornerShape(24.dp))
-                        .padding(horizontal = 16.dp, vertical = 14.dp),
-                ) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text("你选择", color = PinkPage.Muted, fontSize = 12.sp, modifier = Modifier.weight(1f))
-                        Text(
-                            chosenText,
-                            color = PinkPage.RoseDeep,
-                            fontSize = 15.sp,
-                            fontWeight = FontWeight.ExtraBold,
-                            textAlign = TextAlign.End,
-                            maxLines = 2,
-                            overflow = TextOverflow.Ellipsis,
-                            modifier = Modifier.weight(2f),
-                        )
-                    }
-                    Spacer(Modifier.height(9.dp))
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text("正确答案", color = PinkPage.Muted, fontSize = 12.sp, modifier = Modifier.weight(1f))
-                        Text(
-                            correctText,
-                            color = LightMintPage.Success,
-                            fontSize = 15.sp,
-                            fontWeight = FontWeight.ExtraBold,
-                            textAlign = TextAlign.End,
-                            maxLines = 2,
-                            overflow = TextOverflow.Ellipsis,
-                            modifier = Modifier.weight(2f),
-                        )
-                    }
-                    if (question.mode != GameMode.TITLE) {
-                        Spacer(Modifier.height(6.dp))
-                        Text("${song.title} · ${song.artist}", color = PinkPage.Muted, fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    }
-                    Spacer(Modifier.height(10.dp))
-                    Box(Modifier.fillMaxWidth().height(1.dp).background(PinkPage.Stroke))
-                    Spacer(Modifier.height(10.dp))
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text("本题得分", color = PinkPage.Muted, fontSize = 12.sp, modifier = Modifier.weight(1f))
-                        Text(
-                            "${outcome.scoreDelta}",
-                            color = PinkPage.RoseDeep,
-                            fontSize = 24.sp,
-                            fontWeight = FontWeight.Black,
-                        )
-                    }
-                    val bd = outcome.breakdown
-                    if (bd.itemPenalty > 0) {
-                        Text("道具费用 -${bd.itemPenalty}", color = PinkPage.Muted, fontSize = 11.sp)
-                    }
-                }
-
-                Spacer(Modifier.height(12.dp))
-
-                // 歌曲小卡：上排封面 + 歌名 / 歌手（可换行不截断），下排收藏 / 听完整版
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clip(RoundedCornerShape(20.dp))
-                        .background(PinkPage.Card)
-                        .border(1.dp, PinkPage.Stroke, RoundedCornerShape(20.dp))
-                        .padding(horizontal = 14.dp, vertical = 12.dp),
-                ) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Box(
-                            modifier = Modifier.size(52.dp).clip(CircleShape).background(Color(0xFFCDEFE8)),
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            val cover = song.coverUrl
-                            if (cover.isNotBlank()) {
-                                RemoteImage(url = cover, modifier = Modifier.fillMaxSize().clip(CircleShape), contentDescription = "歌曲封面")
-                            } else {
-                                Text("♪", color = PinkPage.Muted, fontSize = 20.sp)
-                            }
-                        }
-                        Spacer(Modifier.width(12.dp))
-                        Column(Modifier.weight(1f)) {
-                            Text(song.title, color = PinkPage.Ink, fontSize = 16.sp, fontWeight = FontWeight.Black, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                            Spacer(Modifier.height(1.dp))
-                            Text(
-                                listOfNotNull(song.artist, song.album.takeIf { it.isNotBlank() }).joinToString(" · "),
-                                color = PinkPage.Muted,
-                                fontSize = 11.sp,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                            )
-                        }
-                    }
-                    Spacer(Modifier.height(10.dp))
-                    FlowRow(
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        verticalArrangement = Arrangement.spacedBy(8.dp),
-                    ) {
-                        SmallActionPill(
-                            iconRes = if (favorite) R.drawable.icon_08_heart else R.drawable.icon_35_heart_pink,
-                            text = if (favorite) "已收藏" else "收藏歌曲",
-                            active = favorite,
-                        ) {
-                            haptics.select()
-                            val on = vm.toggleFavorite(song)
-                            if (on) StageSound.play(context, R.raw.sound_08_favorite_sparkle)
-                        }
-                        if (song.externalUrl.isNotBlank()) {
-                            SmallActionPill(iconRes = R.drawable.ic_netease_cloud_music, text = "网易云 · 听完整版", active = false) {
-                                runCatching { uriHandler.openUri(song.externalUrl) }
-                            }
-                        }
-                        if (song.qqMusicUrl.isNotBlank()) {
-                            SmallActionPill(iconRes = R.drawable.icon_09_music_note, text = "QQ音乐", active = false) {
-                                runCatching { uriHandler.openUri(song.qqMusicUrl) }
-                            }
-                        }
-                    }
-                }
-                Spacer(Modifier.height(12.dp))
-            }
-
-            PrimaryPillButton(
-                text = if (run.isLast || outcome.summary != null) "查看结算  ▶" else "下一题  ▶",
-                onClick = { vm.next() },
-                modifier = Modifier.padding(vertical = 8.dp),
-            )
-        }
-        ToastHost(vm.toastMessage) { vm.consumeToast() }
-    }
-}
-
-// ============================================================
-// 结算页（深色星空 · 挑战完成 · 总分 + 正确率 / 最高连击）
-// ============================================================
-
-@Composable
-private fun SummaryPage(vm: GameViewModel, run: Run) {
-    val summary: RunSummary = vm.summary ?: return
-    val context = LocalContext.current
-    val reduce = vm.reduceMotion || LocalReduceMotion.current
-    val bestStreak = remember(summary) { bestStreakOf(summary.songs) }
-    val accuracy = Scoring.accuracy(summary.correct, summary.total)
-    LaunchedEffect(summary) { StageSound.play(context, R.raw.sound_06_settlement_fanfare) }
-
-    Box(Modifier.fillMaxSize().background(DarkSummary.background)) {
+    Box(Modifier.fillMaxSize()) {
         Image(
-            painter = painterResource(R.drawable.bg_18_star_sky),
+            painter = painterResource(R.drawable.bg_06_night_silhouette),
             contentDescription = null,
             contentScale = ContentScale.Crop,
-            modifier = Modifier.fillMaxSize().graphicsLayer { alpha = 0.45f },
+            modifier = Modifier.fillMaxSize(),
         )
         Box(
             Modifier.fillMaxSize().background(
-                Brush.verticalGradient(listOf(Color(0x77000000), Color(0x9906151F), Color(0xE603111A))),
+                Brush.verticalGradient(
+                    0f to Color(0x661B2A5E),
+                    0.42f to Color(0x40E58FB4),
+                    0.72f to Color(0x2458B7DA),
+                    1f to Color(0x66123456),
+                ),
             ),
         )
         Column(
@@ -1431,225 +1145,469 @@ private fun SummaryPage(vm: GameViewModel, run: Run) {
                 .padding(horizontal = 18.dp),
         ) {
             Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
-                Box(Modifier.fillMaxWidth().height(240.dp)) {
-                    Image(
-                        painter = painterResource(R.drawable.character_14_state_chibi_cheer_transparent),
-                        contentDescription = null,
-                        contentScale = ContentScale.Fit,
-                        modifier = Modifier
-                            .align(Alignment.BottomCenter)
-                            .height(230.dp)
-                            // 立绘下缘 alpha 渐隐（DstIn：源不透明处保留），融进星空背景
-                            .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
-                            .drawWithContent {
-                                drawContent()
-                                drawRect(
-                                    brush = Brush.verticalGradient(
-                                        0f to Color.Black,
-                                        0.78f to Color.Black,
-                                        1f to Color.Transparent,
-                                    ),
-                                    blendMode = BlendMode.DstIn,
-                                )
-                            },
-                    )
+                Spacer(Modifier.height(6.dp))
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.Center,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text("✕ ", color = Color(0xFFFF859D), fontSize = 26.sp, fontWeight = FontWeight.Black)
+                    ComicTitle(if (outcome.timedOut) "超时了…" else "答错了…")
                 }
                 Spacer(Modifier.height(4.dp))
-                Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
-                    RibbonTitle(
-                        text = if (summary.review) "复习完成" else if (summary.isNewBest) "新纪录 · 挑战完成" else "挑战完成",
-                        textColor = Color(0xFF4A2A00),
-                        fontSize = 21,
-                        brush = Brush.horizontalGradient(listOf(Color(0xFFFFDD7A), Color(0xFFF3B233))),
-                    )
-                }
-                Spacer(Modifier.height(12.dp))
 
-                // 总分 + 正确率 / 最高连击
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clip(RoundedCornerShape(26.dp))
-                        .background(DarkSummary.Card)
-                        .border(1.dp, DarkSummary.CardBorder, RoundedCornerShape(26.dp))
-                        .padding(horizontal = 18.dp, vertical = 16.dp),
-                ) {
-                    if (summary.review) {
-                        Text("复习局 · 不计分", color = DarkSummary.Gold, fontSize = 12.sp, fontWeight = FontWeight.Bold)
-                        Spacer(Modifier.height(6.dp))
-                        Row(verticalAlignment = Alignment.Bottom) {
-                            Text("答对", color = DarkSummary.Sub, fontSize = 12.sp)
-                            Spacer(Modifier.width(8.dp))
-                            Text("${summary.correct}", color = DarkSummary.Text, fontSize = 42.sp, fontWeight = FontWeight.Black)
-                            Text(" / ${summary.total}", color = DarkSummary.Sub, fontSize = 16.sp)
-                        }
-                        Spacer(Modifier.height(4.dp))
-                        Text("移出错题本 ${summary.movedOut} 首", color = DarkSummary.Sub, fontSize = 12.sp)
-                    } else {
-                        Row(verticalAlignment = Alignment.Bottom) {
-                            Text("总分", color = DarkSummary.Sub, fontSize = 12.sp, modifier = Modifier.padding(bottom = 9.dp))
-                            Spacer(Modifier.width(10.dp))
-                            CountUpNumber(summary.score, reduce, color = DarkSummary.Gold)
-                            if (summary.isNewBest) {
-                                Spacer(Modifier.width(10.dp))
-                                Text(
-                                    "NEW",
-                                    color = Color(0xFF3A2400),
-                                    fontSize = 11.sp,
-                                    fontWeight = FontWeight.Black,
-                                    modifier = Modifier
-                                        .padding(bottom = 10.dp)
-                                        .clip(RoundedCornerShape(50))
-                                        .background(Brush.horizontalGradient(listOf(Color(0xFFFFDD7A), Color(0xFFF3B233))))
-                                        .padding(horizontal = 8.dp, vertical = 2.dp),
-                                )
+                // 白环圆形封面
+                Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+                    Box(
+                        modifier = Modifier
+                            .size(146.dp)
+                            .clip(CircleShape)
+                            .background(Color.White)
+                            .border(5.dp, Color.White, CircleShape)
+                            .padding(4.dp),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Box(Modifier.fillMaxSize().clip(CircleShape).background(Color(0xFFBDEBE6))) {
+                            val cover = song.coverUrl
+                            if (cover.isNotBlank()) {
+                                RemoteImage(url = cover, modifier = Modifier.fillMaxSize().clip(CircleShape), contentDescription = "歌曲封面")
+                            } else {
+                                Text("♪", color = Color(0xFF3E7C88), fontSize = 30.sp, modifier = Modifier.align(Alignment.Center))
                             }
-                        }
-                        Spacer(Modifier.height(10.dp))
-                        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                            SummaryStat("正确率", "$accuracy%", Modifier.weight(1f))
-                            Box(Modifier.width(1.dp).height(34.dp).background(DarkSummary.CardBorder))
-                            SummaryStat("最高连击", "$bestStreak", Modifier.weight(1f))
                         }
                     }
                 }
-                Spacer(Modifier.height(14.dp))
-
-                // 本局收获
+                Spacer(Modifier.height(8.dp))
                 Text(
-                    "★ 本局收获 ★",
-                    color = DarkSummary.Gold,
-                    fontSize = 12.sp,
-                    fontWeight = FontWeight.Bold,
-                    letterSpacing = 2.sp,
+                    song.title,
+                    color = Color.White,
+                    fontSize = 25.sp,
+                    fontWeight = FontWeight.Black,
+                    textAlign = TextAlign.Center,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                Spacer(Modifier.height(2.dp))
+                Text(
+                    song.artist,
+                    color = Color.White.copy(alpha = 0.85f),
+                    fontSize = 13.sp,
                     textAlign = TextAlign.Center,
                     modifier = Modifier.fillMaxWidth(),
                 )
-                Spacer(Modifier.height(8.dp))
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    RewardTile(R.drawable.badge_42_star_reward, "答对", "${summary.correct}", Modifier.weight(1f))
-                    RewardTile(R.drawable.badge_46_star_coin, "连对", "$bestStreak", Modifier.weight(1f))
-                    RewardTile(R.drawable.badge_45_gem_purple_reward, "题数", "${summary.total}", Modifier.weight(1f))
-                }
-                Spacer(Modifier.height(16.dp))
+                Spacer(Modifier.height(10.dp))
 
-                // 本局歌曲：默认收起，点开再展开列表（首屏保持清爽）
-                var songsOpen by remember { mutableStateOf(false) }
+                GlassPanel(
+                    modifier = Modifier.fillMaxWidth(),
+                    radius = 20,
+                    padding = PaddingValues(horizontal = 14.dp, vertical = 12.dp),
+                ) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text("你选择", color = Color.White.copy(alpha = 0.72f), fontSize = 12.sp, modifier = Modifier.width(58.dp))
+                        Text(
+                            chosenText,
+                            color = Color(0xFFFFB4C6),
+                            fontSize = 15.sp,
+                            fontWeight = FontWeight.ExtraBold,
+                            textAlign = TextAlign.End,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f),
+                        )
+                    }
+                    Spacer(Modifier.height(8.dp))
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text("正确答案", color = Color.White.copy(alpha = 0.72f), fontSize = 12.sp, modifier = Modifier.width(58.dp))
+                        Text(
+                            correctText,
+                            color = Color(0xFF8FF2DF),
+                            fontSize = 15.sp,
+                            fontWeight = FontWeight.ExtraBold,
+                            textAlign = TextAlign.End,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f),
+                        )
+                    }
+                    if (question.mode != GameMode.TITLE) {
+                        Spacer(Modifier.height(4.dp))
+                        Text(
+                            "${song.title} · ${song.artist}",
+                            color = Color.White.copy(alpha = 0.68f),
+                            fontSize = 10.sp,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+                    Spacer(Modifier.height(8.dp))
+                    Box(Modifier.fillMaxWidth().height(1.dp).background(Color(0x26FFFFFF)))
+                    Spacer(Modifier.height(8.dp))
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text("本题得分", color = Color.White.copy(alpha = 0.72f), fontSize = 12.sp, modifier = Modifier.weight(1f))
+                        Text(
+                            "${outcome.scoreDelta}",
+                            color = Color(0xFFFFE4EC),
+                            fontSize = 21.sp,
+                            fontWeight = FontWeight.Black,
+                        )
+                    }
+                    val bd = outcome.breakdown
+                    if (bd.itemPenalty > 0) {
+                        Text("道具费用 -${bd.itemPenalty}", color = Color.White.copy(alpha = 0.6f), fontSize = 10.sp)
+                    }
+                }
+                Spacer(Modifier.height(10.dp))
+
+                // 收藏 / 完整版
                 Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clip(RoundedCornerShape(50))
-                        .background(DarkSummary.Card)
-                        .border(1.dp, DarkSummary.CardBorder, RoundedCornerShape(50))
-                        .stageClickable(scaleTo = 0.98f) { songsOpen = !songsOpen }
-                        .padding(horizontal = 16.dp, vertical = 10.dp),
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.Center,
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Text("本局歌曲", color = DarkSummary.Text, fontSize = 14.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
-                    Text(
-                        if (songsOpen) "收起 ▴" else "${summary.songs.size} 首 · 展开 ▾",
-                        color = DarkSummary.Sub,
-                        fontSize = 12.sp,
-                    )
-                }
-                if (songsOpen) {
-                    Spacer(Modifier.height(8.dp))
-                    summary.songs.forEachIndexed { i, item ->
-                        key(i, item.song.songKey) {
-                            SummarySongRow(item)
-                            Spacer(Modifier.height(6.dp))
+                    SmallGlassPill(
+                        text = if (favorite) "已收藏" else "收藏歌曲",
+                        iconRes = if (favorite) R.drawable.icon_08_heart else R.drawable.icon_35_heart_pink,
+                        active = favorite,
+                    ) {
+                        haptics.select()
+                        val on = vm.toggleFavorite(song)
+                        if (on) StageSound.play(context, R.raw.sound_08_favorite_sparkle)
+                    }
+                    if (song.externalUrl.isNotBlank()) {
+                        Spacer(Modifier.width(8.dp))
+                        SmallGlassPill(text = "听完整版", iconRes = R.drawable.ic_netease_cloud_music, tint = null) {
+                            runCatching { uriHandler.openUri(song.externalUrl) }
                         }
                     }
                 }
-                Spacer(Modifier.height(20.dp))
+                Spacer(Modifier.height(8.dp))
             }
 
-            Column(
-                modifier = Modifier.padding(vertical = 8.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp),
+            GlossPillButton(
+                text = if (run.isLast || outcome.summary != null) "查看结算  ▶" else "下一题  ▶",
+                onClick = { vm.next() },
+                brush = Gloss.pinkButtonBrush,
+                modifier = Modifier.padding(bottom = 8.dp),
+                height = 54.dp,
+                textSize = 20.sp,
+            )
+        }
+        ToastHost(vm.toastMessage) { vm.consumeToast() }
+    }
+}
+
+// ============================================================
+// 结算（青绿天空 + 奖杯 + 白玻璃统计面板 + 奖励 + 当前段位）
+// ============================================================
+
+@Composable
+private fun SummaryPage(vm: GameViewModel, run: Run) {
+    val summary: RunSummary = vm.summary ?: return
+    val context = LocalContext.current
+    val bestStreak = remember(summary) { bestStreakOf(summary.songs) }
+    val accuracy = Scoring.accuracy(summary.correct, summary.total)
+    var showSongs by remember { mutableStateOf(false) }
+    LaunchedEffect(summary) { StageSound.play(context, R.raw.sound_06_settlement_fanfare) }
+
+    val score = summary.score
+    val levelName = Scoring.levelOf(score)
+    val levelNum = Scoring.levelNumber(score)
+    val nextAt = Scoring.nextLevelAt(score)
+    val levelProgress = Scoring.levelProgress(score)
+
+    Box(Modifier.fillMaxSize()) {
+        Image(
+            painter = painterResource(R.drawable.bg_04_sky_city_v2),
+            contentDescription = null,
+            contentScale = ContentScale.Crop,
+            modifier = Modifier.fillMaxSize(),
+        )
+        Box(
+            Modifier.fillMaxSize().background(
+                Brush.verticalGradient(listOf(Color(0x33105E6E), Color(0x55083F4E), Color(0x77052F3D))),
+            ),
+        )
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .windowInsetsPadding(WindowInsets.safeDrawing)
+                .padding(horizontal = 18.dp),
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth().height(42.dp),
+                verticalAlignment = Alignment.CenterVertically,
             ) {
-                PrimaryPillButton(
+                Box(
+                    modifier = Modifier.size(40.dp).stageClickable(scaleTo = 0.9f) { vm.quitRun() },
+                    contentAlignment = Alignment.Center,
+                ) {
+                    ChevronGlyph(color = Color.White, modifier = Modifier.size(20.dp), pointLeft = true, strokeWidth = 3.5.dp)
+                }
+                Text(
+                    "本局结算",
+                    color = Color.White,
+                    fontSize = 21.sp,
+                    fontWeight = FontWeight.Black,
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier.weight(1f),
+                )
+                Spacer(Modifier.size(40.dp))
+            }
+
+            Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
+                // 奖杯 + 缎带
+                Box(Modifier.fillMaxWidth().height(146.dp)) {
+                    Image(
+                        painter = painterResource(R.drawable.badge_21_trophy_gold),
+                        contentDescription = null,
+                        contentScale = ContentScale.Fit,
+                        modifier = Modifier.align(Alignment.TopCenter).size(102.dp),
+                    )
+                    RibbonBanner(
+                        text = when {
+                            summary.review -> "复习完成"
+                            summary.isNewBest -> "新纪录 · 挑战成功"
+                            else -> "挑战成功"
+                        },
+                        modifier = Modifier.align(Alignment.BottomCenter),
+                        brush = Brush.horizontalGradient(listOf(Color(0xFFFFE896), Color(0xFFF5BC40), Color(0xFFD89824))),
+                        textColor = Color(0xFF543300),
+                        fontSize = 20,
+                    )
+                }
+                Spacer(Modifier.height(2.dp))
+
+                // 三栏白卡
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(24.dp))
+                        .background(Color(0xEBFFFFFF))
+                        .border(1.5.dp, Color.White, RoundedCornerShape(24.dp))
+                        .padding(vertical = 12.dp, horizontal = 4.dp),
+                ) {
+                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                        SummaryStatCol(
+                            label = if (summary.review) "答对" else "总分",
+                            value = if (summary.review) "${summary.correct}/${summary.total}" else "$score",
+                            modifier = Modifier.weight(1f),
+                        )
+                        Box(Modifier.width(1.dp).height(30.dp).background(Color(0x220E5A66)))
+                        SummaryStatCol("正确率", "$accuracy%", Modifier.weight(1f))
+                        Box(Modifier.width(1.dp).height(30.dp).background(Color(0x220E5A66)))
+                        SummaryStatCol("最高连击", "$bestStreak", Modifier.weight(1f))
+                    }
+                    if (summary.review && summary.movedOut > 0) {
+                        Spacer(Modifier.height(6.dp))
+                        Text(
+                            "移出错题本 ${summary.movedOut} 首",
+                            color = Color(0xFF129381),
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.Bold,
+                            textAlign = TextAlign.Center,
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+                    }
+                }
+                Spacer(Modifier.height(10.dp))
+
+                // 获得奖励
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.Center,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text("✦", color = Color(0xFFFFE28A), fontSize = 13.sp)
+                    Spacer(Modifier.width(6.dp))
+                    Text("获得奖励", color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.Black)
+                    Spacer(Modifier.width(6.dp))
+                    Text("✦", color = Color(0xFFFFE28A), fontSize = 13.sp)
+                }
+                Spacer(Modifier.height(6.dp))
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    RewardTileLight(R.drawable.badge_42_star_reward, "答对", "${summary.correct}", Modifier.weight(1f))
+                    RewardTileLight(R.drawable.badge_46_star_coin, "连对", "$bestStreak", Modifier.weight(1f))
+                    RewardTileLight(R.drawable.badge_45_gem_purple_reward, "题数", "${summary.total}", Modifier.weight(1f))
+                }
+                Spacer(Modifier.height(10.dp))
+
+                if (!summary.review) {
+                    // 当前段位
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(22.dp))
+                            .background(Color(0xEBFFFFFF))
+                            .border(1.5.dp, Color.White, RoundedCornerShape(22.dp))
+                            .padding(horizontal = 12.dp, vertical = 10.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Image(
+                            painter = painterResource(R.drawable.badge_47_crown_gold_v4),
+                            contentDescription = null,
+                            modifier = Modifier.size(50.dp),
+                        )
+                        Spacer(Modifier.width(10.dp))
+                        Column(Modifier.weight(1f)) {
+                            Row(verticalAlignment = Alignment.Bottom) {
+                                Text("当前段位", color = Gloss.InkSoft, fontSize = 10.sp, modifier = Modifier.padding(bottom = 2.dp))
+                                Spacer(Modifier.width(6.dp))
+                                Text(levelName, color = Gloss.Ink, fontSize = 17.sp, fontWeight = FontWeight.Black)
+                                Spacer(Modifier.width(5.dp))
+                                Text(
+                                    "Lv.$levelNum",
+                                    color = Color(0xFF129381),
+                                    fontSize = 12.sp,
+                                    fontWeight = FontWeight.ExtraBold,
+                                    modifier = Modifier.padding(bottom = 2.dp),
+                                )
+                            }
+                            Spacer(Modifier.height(5.dp))
+                            Box(
+                                Modifier.fillMaxWidth().height(7.dp).clip(RoundedCornerShape(50)).background(Color(0xFFDFF2EF)),
+                            ) {
+                                Box(
+                                    Modifier
+                                        .fillMaxWidth(levelProgress.coerceIn(0f, 1f))
+                                        .height(7.dp)
+                                        .clip(RoundedCornerShape(50))
+                                        .background(Brush.horizontalGradient(listOf(Color(0xFF7DEFDA), Color(0xFF1BAE96)))),
+                                )
+                            }
+                            Spacer(Modifier.height(3.dp))
+                            Text("$score / $nextAt", color = Gloss.InkSoft, fontSize = 9.sp)
+                        }
+                    }
+                    Spacer(Modifier.height(8.dp))
+                }
+
+                // 查看本局歌曲
+                Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+                    Row(
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(50))
+                            .stageClickable(scaleTo = 0.95f) { showSongs = true }
+                            .padding(horizontal = 14.dp, vertical = 6.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Image(
+                            painter = painterResource(R.drawable.icon_10_list),
+                            contentDescription = null,
+                            modifier = Modifier.size(14.dp),
+                        )
+                        Spacer(Modifier.width(6.dp))
+                        Text(
+                            "本局歌曲 ${summary.songs.size} 首 · 查看 ›",
+                            color = Color.White.copy(alpha = 0.92f),
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.Bold,
+                        )
+                    }
+                }
+                Spacer(Modifier.height(6.dp))
+            }
+
+            Column(Modifier.padding(bottom = 8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                GlossPillButton(
                     text = "再来一局",
                     onClick = { vm.playAgain() },
+                    height = 54.dp,
+                    textSize = 20.sp,
                 )
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(50.dp)
+                        .height(46.dp)
                         .clip(RoundedCornerShape(50))
-                        .background(Color(0x14FFFFFF))
-                        .border(1.dp, Color(0x55FFFFFF), RoundedCornerShape(50))
+                        .background(Color(0xD9FFFFFF))
+                        .border(1.5.dp, Color.White, RoundedCornerShape(50))
                         .stageClickable(scaleTo = 0.975f) { vm.quitRun() },
                     contentAlignment = Alignment.Center,
                 ) {
-                    Text("返回首页", color = DarkSummary.Text, fontSize = 15.sp, fontWeight = FontWeight.Bold)
+                    Text("返回大厅", color = Gloss.Ink, fontSize = 16.sp, fontWeight = FontWeight.Bold)
                 }
             }
+        }
+        if (showSongs) {
+            SummarySongsDialog(summary) { showSongs = false }
         }
         ToastHost(vm.toastMessage) { vm.consumeToast() }
     }
 }
 
 @Composable
-private fun SummaryStat(label: String, value: String, modifier: Modifier = Modifier) {
+private fun SummaryStatCol(label: String, value: String, modifier: Modifier = Modifier) {
     Column(modifier, horizontalAlignment = Alignment.CenterHorizontally) {
-        Text(value, color = DarkSummary.Text, fontSize = 22.sp, fontWeight = FontWeight.Black)
+        Text(value, color = Gloss.Ink, fontSize = 22.sp, fontWeight = FontWeight.Black)
         Spacer(Modifier.height(2.dp))
-        Text(label, color = DarkSummary.Sub, fontSize = 11.sp)
+        Text(label, color = Gloss.InkSoft, fontSize = 11.sp)
     }
 }
 
 @Composable
-private fun RewardTile(iconRes: Int, label: String, value: String, modifier: Modifier = Modifier) {
+private fun RewardTileLight(iconRes: Int, label: String, value: String, modifier: Modifier = Modifier) {
     Column(
         modifier = modifier
-            .clip(RoundedCornerShape(20.dp))
-            .background(DarkSummary.Card)
-            .border(1.dp, DarkSummary.CardBorder, RoundedCornerShape(20.dp))
-            .padding(vertical = 10.dp),
+            .clip(RoundedCornerShape(18.dp))
+            .background(Color(0xE6FFFFFF))
+            .border(1.5.dp, Color.White, RoundedCornerShape(18.dp))
+            .padding(vertical = 8.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        Image(painter = painterResource(iconRes), contentDescription = null, modifier = Modifier.size(38.dp))
-        Spacer(Modifier.height(4.dp))
-        Text("$label ×$value", color = DarkSummary.Text, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+        Image(painter = painterResource(iconRes), contentDescription = null, modifier = Modifier.size(36.dp))
+        Spacer(Modifier.height(2.dp))
+        Text("×$value", color = Gloss.Ink, fontSize = 15.sp, fontWeight = FontWeight.Black)
+        Text(label, color = Gloss.InkSoft, fontSize = 9.sp)
     }
 }
 
 @Composable
-private fun SummarySongRow(item: SummarySong) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(16.dp))
-            .background(DarkSummary.Card)
-            .border(1.dp, DarkSummary.CardBorder, RoundedCornerShape(16.dp))
-            .padding(horizontal = 12.dp, vertical = 9.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Box(
+private fun SummarySongsDialog(summary: RunSummary, onDismiss: () -> Unit) {
+    Dialog(onDismissRequest = onDismiss) {
+        Column(
             modifier = Modifier
-                .size(24.dp)
-                .clip(CircleShape)
-                .background(if (item.correct) Color(0x3327C3A3) else Color(0x33E5657F)),
-            contentAlignment = Alignment.Center,
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(24.dp))
+                .background(Color(0xFFF7FDFB))
+                .padding(16.dp),
         ) {
-            Text(if (item.correct) "✓" else "✕", color = if (item.correct) DarkSummary.Mint else Color(0xFFFF8DA0), fontSize = 13.sp, fontWeight = FontWeight.Black)
-        }
-        Spacer(Modifier.width(10.dp))
-        Column(Modifier.weight(1f)) {
-            Text(item.song.title, color = DarkSummary.Text, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            Text(item.song.artist, color = DarkSummary.Sub, fontSize = 10.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text("本局歌曲", color = Gloss.Ink, fontSize = 18.sp, fontWeight = FontWeight.Black)
+            Spacer(Modifier.height(8.dp))
+            Column(Modifier.heightIn(max = 400.dp).verticalScroll(rememberScrollState())) {
+                summary.songs.forEachIndexed { i, item ->
+                    key(i, item.song.songKey) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth().padding(vertical = 5.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .size(22.dp)
+                                    .clip(CircleShape)
+                                    .background(if (item.correct) Color(0x3327C3A3) else Color(0x33E5657F)),
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                Text(
+                                    if (item.correct) "✓" else "✕",
+                                    color = if (item.correct) Color(0xFF129A84) else Color(0xFFD95270),
+                                    fontSize = 12.sp,
+                                    fontWeight = FontWeight.Black,
+                                )
+                            }
+                            Spacer(Modifier.width(8.dp))
+                            Column(Modifier.weight(1f)) {
+                                Text(item.song.title, color = Gloss.Ink, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                Text(item.song.artist, color = Gloss.InkSoft, fontSize = 10.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            }
+                        }
+                    }
+                }
+            }
+            Spacer(Modifier.height(8.dp))
+            GlossPillButton(text = "关闭", onClick = onDismiss, height = 44.dp, textSize = 16.sp)
         }
     }
-}
-
-@Composable
-private fun CountUpNumber(target: Int, reduce: Boolean, color: Color) {
-    val anim = remember { Animatable(0f) }
-    LaunchedEffect(target) {
-        if (reduce) anim.snapTo(target.toFloat()) else anim.animateTo(target.toFloat(), tween(700, easing = FastOutSlowInEasing))
-    }
-    Text("${anim.value.toInt()}", color = color, fontSize = 46.sp, fontWeight = FontWeight.Black)
 }
 
 private fun bestStreakOf(songs: List<SummarySong>): Int {
@@ -1664,4 +1622,110 @@ private fun bestStreakOf(songs: List<SummarySong>): Int {
         }
     }
     return best
+}
+
+// ============================================================
+// 浮层：加分飘字 / 开场倒数 / 暂停
+// ============================================================
+
+@Composable
+private fun ScoreFloatOverlay(vm: GameViewModel) {
+    val outcome = vm.outcome ?: return
+    if (vm.reduceMotion || !outcome.correct || outcome.review || outcome.scoreDelta <= 0) return
+    key(outcome) {
+        val progress = remember { Animatable(0f) }
+        LaunchedEffect(Unit) { progress.animateTo(1f, tween(700, easing = FastOutSlowInEasing)) }
+        Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+            Text(
+                text = "+${outcome.scoreDelta}",
+                color = Gloss.Gold,
+                fontSize = 34.sp,
+                fontWeight = FontWeight.Black,
+                modifier = Modifier
+                    .padding(start = 40.dp, bottom = 60.dp)
+                    .graphicsLayer {
+                        val t = progress.value
+                        alpha = 1f - t * t
+                        translationY = -140.dp.toPx() * t
+                        val sc = 1.15f - 0.45f * t
+                        scaleX = sc
+                        scaleY = sc
+                    },
+            )
+        }
+    }
+}
+
+@Composable
+private fun IntroOverlay(number: Int) {
+    val pulse = remember { Animatable(0.82f) }
+    LaunchedEffect(number) {
+        pulse.snapTo(0.82f)
+        pulse.animateTo(1.12f, tween(280, easing = FastOutSlowInEasing))
+        pulse.animateTo(1f, tween(170))
+    }
+    Box(
+        modifier = Modifier.fillMaxSize().background(Color(0xD9053C48)).clickable { },
+        contentAlignment = Alignment.Center,
+    ) {
+        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            Text("GET READY", color = Gloss.MintBright, fontSize = 12.sp, fontWeight = FontWeight.Black, letterSpacing = 3.sp)
+            Spacer(Modifier.height(10.dp))
+            Box(
+                modifier = Modifier
+                    .size(150.dp)
+                    .graphicsLayer { scaleX = pulse.value; scaleY = pulse.value }
+                    .clip(CircleShape)
+                    .background(Brush.radialGradient(listOf(Color(0xFF73F0D5), Color(0xFF21B99F))))
+                    .border(5.dp, Color.White.copy(alpha = 0.8f), CircleShape),
+                contentAlignment = Alignment.Center,
+            ) {
+                Text(if (number == 0) "GO!" else number.toString(), color = Color(0xFF06443D), fontSize = 68.sp, fontWeight = FontWeight.Black)
+            }
+            Spacer(Modifier.height(12.dp))
+            Text("听清旋律，准备抢答", color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.Bold)
+        }
+    }
+}
+
+@Composable
+private fun PauseOverlay(onResume: () -> Unit, onQuit: () -> Unit) {
+    Box(
+        modifier = Modifier.fillMaxSize().background(Color(0xD9051F29)).clickable { },
+        contentAlignment = Alignment.Center,
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth(0.82f)
+                .clip(RoundedCornerShape(28.dp))
+                .background(Brush.verticalGradient(listOf(Color(0xFF155968), Color(0xFF0A3642))))
+                .border(1.dp, Color(0x665BD9C1), RoundedCornerShape(28.dp))
+                .padding(24.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            // 暂停图标
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Box(Modifier.width(7.dp).height(26.dp).clip(RoundedCornerShape(3.dp)).background(Gloss.MintBright))
+                Box(Modifier.width(7.dp).height(26.dp).clip(RoundedCornerShape(3.dp)).background(Gloss.MintBright))
+            }
+            Spacer(Modifier.height(8.dp))
+            Text("游戏已暂停", color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.Black)
+            Text("旋律暂停，状态已为你保存", color = Color.White.copy(alpha = 0.75f), fontSize = 12.sp)
+            Spacer(Modifier.height(20.dp))
+            GlossPillButton(text = "继续挑战", onClick = onResume, height = 50.dp, textSize = 18.sp)
+            Spacer(Modifier.height(10.dp))
+            Box(
+                Modifier
+                    .fillMaxWidth()
+                    .height(46.dp)
+                    .clip(RoundedCornerShape(50))
+                    .background(Color(0x26FFFFFF))
+                    .border(1.dp, Color(0x55FFFFFF), RoundedCornerShape(50))
+                    .clickable { onQuit() },
+                contentAlignment = Alignment.Center,
+            ) {
+                Text("退出本局", color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+            }
+        }
+    }
 }
