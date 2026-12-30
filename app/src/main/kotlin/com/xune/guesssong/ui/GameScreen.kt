@@ -42,6 +42,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
@@ -346,7 +347,7 @@ private fun QuizStage(
     val ringColor = when {
         urgent -> Color(0xFFFF8FA4)
         warn -> Gloss.Gold
-        else -> Color.White
+        else -> Color(0xFF7CF5E0)
     }
     val ringProgress = if (vm.started) (vm.countdownMs.toFloat() / Scoring.QUESTION_TIME_MS).coerceIn(0f, 1f) else 1f
     val angle = rememberVinylAngle(spinning = playing)
@@ -390,11 +391,31 @@ private fun QuizStage(
                 ),
             ),
         )
+        // 底部波海（青绿音符波浪素材；压低不透明度并叠青绿蒙版，去掉素材里的深色星空带）
         Image(
             painter = painterResource(R.drawable.bg_10_teal_waves_wide),
             contentDescription = null,
-            contentScale = ContentScale.FillBounds,
-            modifier = Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(120.dp).graphicsLayer { alpha = 0.55f },
+            contentScale = ContentScale.Crop,
+            modifier = Modifier
+                .align(Alignment.BottomCenter)
+                .fillMaxWidth()
+                .height(230.dp)
+                .offset(y = 90.dp)
+                .graphicsLayer { alpha = 0.75f },
+        )
+        // 青绿蒙版：把素材里的深色星空带染成主色调
+        Box(
+            Modifier
+                .align(Alignment.BottomCenter)
+                .fillMaxWidth()
+                .height(300.dp)
+                .background(
+                    Brush.verticalGradient(
+                        0f to Color(0x000A4653),
+                        0.35f to Color(0x730A4653),
+                        1f to Color(0xF20A4653),
+                    ),
+                ),
         )
 
         Image(
@@ -753,7 +774,7 @@ private fun OptionsList(vm: GameViewModel, question: Question) {
                 }
                 else -> {
                     bgBrush = Brush.linearGradient(listOf(Color(0xFFFCFEFF), Color(0xFFE8F7F4)))
-                    borderColor = Color.White; contentColor = Color(0xFF0D4A54); badgeBg = Color.White; badgeText = Color(0xFF129381)
+                    borderColor = Color.White; contentColor = Color(0xFF0D4A54); badgeBg = Color(0xFF1FC5AA); badgeText = Color.White
                 }
             }
             val alpha = when {
@@ -765,7 +786,7 @@ private fun OptionsList(vm: GameViewModel, question: Question) {
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(58.dp)
+                    .height(50.dp)
                     .graphicsLayer { this.alpha = alpha }
                     .shadow(6.dp, shape, clip = false, ambientColor = Color(0x33106B7A), spotColor = Color(0x33106B7A))
                     .clip(shape)
@@ -785,8 +806,12 @@ private fun OptionsList(vm: GameViewModel, question: Question) {
             ) {
                 Box(
                     modifier = Modifier.size(34.dp).clip(CircleShape).background(
-                        Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.95f), Color.White.copy(alpha = 0.82f))),
-                    ).border(1.dp, Color(0x22FFFFFF), CircleShape),
+                        if (answered) {
+                            Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.95f), Color.White.copy(alpha = 0.82f)))
+                        } else {
+                            Brush.verticalGradient(listOf(Color(0xFF3ED4B8), Color(0xFF17A78F)))
+                        },
+                    ).border(1.dp, Color(0x33FFFFFF), CircleShape),
                     contentAlignment = Alignment.Center,
                 ) {
                     Text(letter.getOrElse(index) { "?" }, color = badgeText, fontSize = 15.sp, fontWeight = FontWeight.ExtraBold)
@@ -804,7 +829,7 @@ private fun OptionsList(vm: GameViewModel, question: Question) {
                             textDecoration = if (eliminated && !answered) TextDecoration.LineThrough else null,
                         )
                     } else {
-                        MaskedBars(color = Color(0xFF3CBCAC), modifier = Modifier.height(22.dp))
+                        MaskedBars(color = Color(0xFF3CBCAC), modifier = Modifier.fillMaxWidth().height(22.dp))
                     }
                 }
                 when {
@@ -1844,8 +1869,8 @@ private fun MaskedBars(color: Color, modifier: Modifier = Modifier, barCount: In
         label = "maskedBarsPhase",
     )
     Row(
-        modifier = modifier,
-        horizontalArrangement = Arrangement.spacedBy(5.dp),
+        modifier = modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(5.dp, Alignment.CenterHorizontally),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         repeat(3) { i ->
@@ -1870,10 +1895,25 @@ private fun ItemGlyph(item: Item, color: Color, modifier: Modifier = Modifier) {
         val stroke = 2.2.dp.toPx()
         when (item) {
             Item.FIFTY -> {
-                // 50:50：圆圈 + 中间十字分割
-                drawCircle(color, radius = w * 0.36f, center = Offset(w * 0.5f, h * 0.5f), style = Stroke(stroke))
-                drawLine(color, Offset(w * 0.5f, h * 0.14f), Offset(w * 0.5f, h * 0.86f), stroke, cap = StrokeCap.Round)
-                drawLine(color, Offset(w * 0.14f, h * 0.5f), Offset(w * 0.86f, h * 0.5f), stroke, cap = StrokeCap.Round)
+                // 50:50：左半圆实心 + 右半圆空心（一半一半）
+                val r = w * 0.34f
+                drawArc(
+                    color = color,
+                    startAngle = 90f,
+                    sweepAngle = 180f,
+                    useCenter = true,
+                    topLeft = Offset(w * 0.5f - r, h * 0.5f - r),
+                    size = Size(r * 2, r * 2),
+                )
+                drawArc(
+                    color = color,
+                    startAngle = 270f,
+                    sweepAngle = 180f,
+                    useCenter = false,
+                    topLeft = Offset(w * 0.5f - r, h * 0.5f - r),
+                    size = Size(r * 2, r * 2),
+                    style = Stroke(stroke, cap = StrokeCap.Round),
+                )
             }
             Item.HINT -> {
                 // 麦克风：椭圆 + 支架
