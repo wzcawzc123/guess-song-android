@@ -527,18 +527,11 @@ private fun QuizStage(
                         contentScale = ContentScale.Fit,
                         modifier = Modifier.size(174.dp).graphicsLayer { rotationZ = angle },
                     )
-                    // 中心不显示专辑封面（会漏题）：只放跳动的音符徽标
-                    val pulse = rememberInfiniteTransition(label = "centerNote")
-                    val noteScale by pulse.animateFloat(
-                        initialValue = 0.92f,
-                        targetValue = 1.08f,
-                        animationSpec = infiniteRepeatable(tween(900, easing = FastOutSlowInEasing), RepeatMode.Reverse),
-                        label = "noteScale",
-                    )
+                    // 中心不显示专辑封面（会漏题）：唱片随播放持续旋转，中心是旋转的音符徽标
                     Box(
                         modifier = Modifier
                             .size(86.dp)
-                            .graphicsLayer { scaleX = noteScale; scaleY = noteScale }
+                            .graphicsLayer { rotationZ = angle }
                             .clip(CircleShape)
                             .background(Brush.radialGradient(listOf(Color(0xFF19A0AE), Color(0xFF0C6E7E))))
                             .border(2.dp, Color.White.copy(alpha = 0.7f), CircleShape),
@@ -697,7 +690,7 @@ private fun ItemRow(vm: GameViewModel) {
                         .then(if (enabled) Modifier.stageClickable(scaleTo = 0.92f) { clickSfx(); haptics.select(); vm.useItem(item) } else Modifier),
                     contentAlignment = Alignment.Center,
                 ) {
-                    Image(painter = painterResource(iconRes), contentDescription = item.label, contentScale = ContentScale.Fit, modifier = Modifier.size(30.dp))
+                    ItemGlyph(item = item, color = Color.White, modifier = Modifier.size(28.dp))
                 }
                 Spacer(Modifier.height(2.dp))
                 Text(item.label, color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.Bold, maxLines = 1)
@@ -746,7 +739,7 @@ private fun OptionsList(vm: GameViewModel, question: Question) {
                     borderColor = Color(0x33FFFFFF); contentColor = Color.White.copy(alpha = 0.55f); badgeBg = Color(0x33FFFFFF); badgeText = Color.White.copy(alpha = 0.55f)
                 }
                 else -> {
-                    bgBrush = Brush.verticalGradient(listOf(Color(0xFFF7FFFE), Color(0xFFEFFBF8)))
+                    bgBrush = Brush.linearGradient(listOf(Color(0xFFFCFEFF), Color(0xFFE8F7F4)))
                     borderColor = Color.White; contentColor = Color(0xFF0D4A54); badgeBg = Color.White; badgeText = Color(0xFF129381)
                 }
             }
@@ -759,9 +752,9 @@ private fun OptionsList(vm: GameViewModel, question: Question) {
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(54.dp)
+                    .height(58.dp)
                     .graphicsLayer { this.alpha = alpha }
-                    .shadow(4.dp, shape, clip = false, ambientColor = Color(0x33106B7A), spotColor = Color(0x33106B7A))
+                    .shadow(6.dp, shape, clip = false, ambientColor = Color(0x33106B7A), spotColor = Color(0x33106B7A))
                     .clip(shape)
                     .background(bgBrush, shape)
                     .border(1.5.dp, borderColor, shape)
@@ -1087,7 +1080,7 @@ private fun NowLyric(lines: List<com.xune.guesssong.data.LyricLine>, currentMs: 
     ) {
         Text(
             cur ?: "♪ 高潮回放",
-            color = if (cur != null) Color.White else Color.White.copy(alpha = 0.7f),
+            color = if (cur != null) Color(0xFFFFE8A3) else Color(0xFFFFE8A3).copy(alpha = 0.7f),
             fontSize = if (cur != null) 17.sp else 14.sp,
             fontWeight = FontWeight.Black,
             textAlign = TextAlign.Center,
@@ -1097,7 +1090,7 @@ private fun NowLyric(lines: List<com.xune.guesssong.data.LyricLine>, currentMs: 
         if (next != null) {
             Text(
                 next,
-                color = Color.White.copy(alpha = 0.6f),
+                color = Color(0xFFFFE8A3).copy(alpha = 0.62f),
                 fontSize = 13.sp,
                 textAlign = TextAlign.Center,
                 maxLines = 1,
@@ -1800,33 +1793,72 @@ private fun PauseOverlay(onResume: () -> Unit, onQuit: () -> Unit) {
 
 /** 未揭晓选项里的「频率跳动」占位条：一排小竖条按相位起伏 */
 @Composable
-private fun MaskedBars(color: Color, modifier: Modifier = Modifier, barCount: Int = 14) {
+private fun MaskedBars(color: Color, modifier: Modifier = Modifier, barCount: Int = 3) {
     val reduce = LocalReduceMotion.current
     val transition = rememberInfiniteTransition(label = "maskedBars")
     val phase by transition.animateFloat(
         initialValue = 0f,
         targetValue = 1f,
-        animationSpec = infiniteRepeatable(tween(1100, easing = LinearEasing)),
+        animationSpec = infiniteRepeatable(tween(900, easing = LinearEasing)),
         label = "maskedBarsPhase",
     )
-    Canvas(modifier.fillMaxWidth()) {
-        val n = barCount
-        val gap = size.width / n
-        val bw = (gap * 0.44f).coerceAtLeast(2.dp.toPx())
-        val minH = 3.dp.toPx()
-        for (i in 0 until n) {
-            val amp = if (reduce) 0.35f else {
-                val a = abs(sin(phase * 6.2832f * 1.3f + i * 1.17f))
-                val b = abs(sin(phase * 6.2832f * 0.75f + i * 2.3f))
-                0.18f + 0.66f * (a * 0.62f + b * 0.38f)
-            }
-            val h = maxOf(minH, size.height * amp)
-            drawRoundRect(
-                color = color,
-                topLeft = Offset(gap * i + (gap - bw) / 2f, (size.height - h) / 2f),
-                size = Size(bw, h),
-                cornerRadius = CornerRadius(bw / 2f),
+    Row(
+        modifier = modifier,
+        horizontalArrangement = Arrangement.spacedBy(4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        repeat(3) { i ->
+            val alpha = if (reduce) 0.6f else (0.45f + 0.55f * abs(kotlin.math.sin((phase * 6.2832f + i * 1.1f))))
+            Box(
+                modifier = Modifier
+                    .size(7.dp)
+                    .clip(CircleShape)
+                    .background(color.copy(alpha = alpha))
             )
+        }
+    }
+}
+
+
+/** 道具手绘图标：50:50 分叉线 / 麦克风 / 时钟，不用素材贴图 */
+@Composable
+private fun ItemGlyph(item: Item, color: Color, modifier: Modifier = Modifier) {
+    Canvas(modifier) {
+        val w = size.width
+        val h = size.height
+        val stroke = 2.2.dp.toPx()
+        when (item) {
+            Item.FIFTY -> {
+                // 50:50：左右分叉 + 中间竖线
+                drawLine(color, Offset(w * 0.5f, h * 0.15f), Offset(w * 0.5f, h * 0.85f), stroke, cap = StrokeCap.Round)
+                drawLine(color, Offset(w * 0.5f, h * 0.5f), Offset(w * 0.15f, h * 0.25f), stroke, cap = StrokeCap.Round)
+                drawLine(color, Offset(w * 0.5f, h * 0.5f), Offset(w * 0.85f, h * 0.25f), stroke, cap = StrokeCap.Round)
+                drawCircle(color, radius = stroke, center = Offset(w * 0.5f, h * 0.15f))
+                drawCircle(color, radius = stroke, center = Offset(w * 0.15f, h * 0.25f))
+                drawCircle(color, radius = stroke, center = Offset(w * 0.85f, h * 0.25f))
+            }
+            Item.HINT -> {
+                // 麦克风：椭圆 + 支架
+                val mic = Path().apply {
+                    addOval(androidx.compose.ui.geometry.Rect(w * 0.35f, h * 0.12f, w * 0.65f, h * 0.55f))
+                }
+                drawPath(mic, color, style = Stroke(stroke, cap = StrokeCap.Round))
+                drawLine(color, Offset(w * 0.5f, h * 0.55f), Offset(w * 0.5f, h * 0.75f), stroke, cap = StrokeCap.Round)
+                drawLine(color, Offset(w * 0.35f, h * 0.75f), Offset(w * 0.65f, h * 0.75f), stroke, cap = StrokeCap.Round)
+                drawArc(
+                    color, startAngle = 200f, sweepAngle = 140f, useCenter = false,
+                    topLeft = Offset(w * 0.32f, h * 0.32f),
+                    size = androidx.compose.ui.geometry.Size(w * 0.36f, h * 0.36f),
+                    style = Stroke(stroke, cap = StrokeCap.Round),
+                )
+            }
+            Item.EXTEND -> {
+                // 时钟：圆 + 指针 + 外圈
+                drawCircle(color, radius = w * 0.35f, center = Offset(w * 0.5f, h * 0.5f), style = Stroke(stroke))
+                drawLine(color, Offset(w * 0.5f, h * 0.5f), Offset(w * 0.5f, h * 0.25f), stroke, cap = StrokeCap.Round)
+                drawLine(color, Offset(w * 0.5f, h * 0.5f), Offset(w * 0.72f, h * 0.55f), stroke, cap = StrokeCap.Round)
+                drawCircle(color, radius = stroke * 0.7f, center = Offset(w * 0.5f, h * 0.5f))
+            }
         }
     }
 }
