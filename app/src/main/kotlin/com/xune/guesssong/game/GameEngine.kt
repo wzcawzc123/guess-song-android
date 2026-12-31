@@ -18,6 +18,8 @@ import com.xune.guesssong.data.toSong
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.sync.Semaphore
+import kotlinx.coroutines.sync.withPermit
 import java.util.UUID
 import kotlin.random.Random
 
@@ -48,7 +50,12 @@ class GameEngine(
     }
 
     /** 载入某分类的曲目元数据（优先内存 → 7 天文件缓存 → 网关分页拉取） */
-    suspend fun pool(categoryKey: String, force: Boolean = false, status: ((String) -> Unit)? = null): List<Song> {
+    suspend fun pool(
+        categoryKey: String,
+        force: Boolean = false,
+        status: ((String) -> Unit)? = null,
+        pages: Int = POOL_PAGES_PER_CATEGORY,
+    ): List<Song> {
         poolMem[categoryKey]?.let { return it }
         val cache = cache()
         val cached = cache[categoryKey]
@@ -60,7 +67,7 @@ class GameEngine(
             return cached.songs
         }
         status?.invoke("正在载入曲库…")
-        val songs = fetchGatewayPool(categoryKey)
+        val songs = fetchGatewayPool(categoryKey, pages = pages)
         if (songs.isNotEmpty()) {
             cache[categoryKey] = CachedPool(GameStore.CHORUS_VERSION, System.currentTimeMillis(), songs)
             store.writePoolCache(cache)
@@ -69,10 +76,10 @@ class GameEngine(
         return songs
     }
 
-    private suspend fun fetchGatewayPool(categoryKey: String): List<Song> {
+    private suspend fun fetchGatewayPool(categoryKey: String, pages: Int = POOL_PAGES_PER_CATEGORY): List<Song> {
         val byKey = LinkedHashMap<String, Song>()
         var offset = 0
-        repeat(POOL_PAGES_PER_CATEGORY) {
+        repeat(pages) {
             val page = gateway.tracks(category = categoryKey, limit = POOL_PAGE_SIZE, offset = offset)
             for (track in page.tracks) {
                 if (track.title.isBlank() || track.artist.isBlank()) continue
@@ -142,22 +149,40 @@ class GameEngine(
 
         status?.invoke("正在核实音源…")
         val mode = request.mode
-        val questions = mutableListOf<Question>()
-        for (item in planned) {
-            var question = prepareQuestion(item.song, item.distractPool, difficulty, questions.size, mode, rng)
-            var tries = 0
-            while (question == null && tries < 5) {
-                val replacement = item.distractPool
-                    .filter { it.songKey !in seen && it.songKey !in picked && canQuiz(it, mode) }
-                    .randomOrNull(random)
-                    ?: break
-                picked += replacement.songKey
-                question = prepareQuestion(replacement, item.distractPool, difficulty, questions.size, mode, rng)
-                tries++
-            }
-            if (question == null) throw GameException(modeFailHint(mode))
-            questions += question
+        // 并发核音源：prepareQuestion 里每首都要向网关现取网易云/QQ 直链（约 1s/首），
+        // 20 首串行就是 20~30 秒，平板上尤其明显。改为有界并发（最多 8 路），
+        // 既不打爆网关/上游，又把冷缓存备题从 ~25s 压到 ~3s。
+        // 用 semaphore 控并发，结果按下标回填，保证题目顺序不变。
+        val total = planned.size
+        var done = 0
+        val results = arrayOfNulls<Question>(total)
+        val gate = Semaphore(8)
+        coroutineScope {
+            planned.mapIndexed { idx, item ->
+                async {
+                    gate.withPermit {
+                        var question = prepareQuestion(item.song, item.distractPool, difficulty, idx, mode, rng)
+                        var tries = 0
+                        // 兜底替换歌也用同一首的上下文，避免并发写 picked 竞态；
+                        // 替换候选从曲池里按歌名排除已计划项即可，不依赖共享可变集合。
+                        val excluded = planned.map { it.song.songKey }.toSet() + seen
+                        while (question == null && tries < 5) {
+                            val replacement = item.distractPool
+                                .filter { it.songKey !in excluded && canQuiz(it, mode) }
+                                .randomOrNull(random)
+                                ?: break
+                            question = prepareQuestion(replacement, item.distractPool, difficulty, idx, mode, rng)
+                            tries++
+                        }
+                        results[idx] = question
+                        done++
+                        status?.invoke("正在核实音源… $done / $total")
+                    }
+                }
+            }.awaitAll()
         }
+        val questions = results.filterNotNull().toMutableList()
+        if (questions.size < total) throw GameException(modeFailHint(mode))
         store.markSeen(questions.map { it.song.songKey })
         return Run(
             id = UUID.randomUUID().toString(),
@@ -182,7 +207,17 @@ class GameEngine(
     private data class CustomPlan(val plans: List<Planned>, val label: String)
 
     private suspend fun loadPools(keys: List<String>, status: ((String) -> Unit)?): Map<String, List<Song>> = coroutineScope {
-        keys.map { key -> async { key to pool(key, status = status) } }.awaitAll().toMap()
+        // 混搭开局冷缓存时 12 分类 × 3 页 = 36 个网关请求，首个请求要现抓网易云歌单（可达 28s/个），
+        // 12 路并发互抢上游导致 80 秒。每分类拉 1 页（100 首）已足够 20 题，请求数降到 12，
+        // 并把并发限制在 6 路，避免打爆上游。
+        val gate = Semaphore(6)
+        keys.map { key ->
+            async {
+                gate.withPermit {
+                    key to pool(key, force = false, status = status, pages = 1)
+                }
+            }
+        }.awaitAll().toMap()
     }
 
     private fun pickUnseen(
@@ -404,12 +439,20 @@ class GameEngine(
         )
         val pools = cache().values.flatMap { it.songs }.ifEmpty { songs.map { it.song } }
         status?.invoke("正在准备复习题…")
-        val questions = mutableListOf<Question>()
-        for (item in songs) {
-            // 关键：把当前玩法传进去，否则复习局永远按猜歌名出题（与用户玩法不符）
-            val q = prepareQuestion(item.song, pools, Difficulty.EASY, questions.size, gameMode) ?: continue
-            if (q.options.size >= 2) questions += q
+        // 复习局也并发核音源，保持原顺序且空题跳过
+        val gate = Semaphore(8)
+        val reviewResults = coroutineScope {
+            songs.mapIndexed { idx, item ->
+                async {
+                    gate.withPermit {
+                        // 关键：把当前玩法传进去，否则复习局永远按猜歌名出题（与用户玩法不符）
+                        prepareQuestion(item.song, pools, Difficulty.EASY, idx, gameMode)
+                            ?.takeIf { it.options.size >= 2 }
+                    }
+                }
+            }.awaitAll()
         }
+        val questions = reviewResults.filterNotNull().toMutableList()
         if (questions.isEmpty()) throw GameException("这些歌曲暂时没有可用音源，稍后再试")
         return Run(
             id = UUID.randomUUID().toString(),
@@ -545,10 +588,17 @@ class GameEngine(
         val picks = pickUnseen(poolList, count, seen, picked, mode)
         if (picks.isEmpty()) return run
 
-        val newQuestions = mutableListOf<Question>()
-        for (song in picks) {
-            val q = prepareQuestion(song, poolList, run.difficulty, run.questions.size + newQuestions.size, mode)
-            if (q != null) newQuestions += q
+        // 无尽模式追加题也并发核音源
+        val baseIndex = run.questions.size
+        val gate = Semaphore(8)
+        val newQuestions = coroutineScope {
+            picks.mapIndexed { idx, song ->
+                async {
+                    gate.withPermit {
+                        prepareQuestion(song, poolList, run.difficulty, baseIndex + idx, mode)
+                    }
+                }
+            }.awaitAll().filterNotNull().toMutableList()
         }
         if (newQuestions.isEmpty()) return run
         store.markSeen(newQuestions.map { it.song.songKey })
