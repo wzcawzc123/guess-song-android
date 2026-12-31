@@ -399,7 +399,8 @@ fun StageSeekBar(
                 if (enabled) {
                     Modifier.pointerInput(Unit) {
                         awaitEachGesture {
-                            val down = awaitFirstDown()
+                            // requireUnconsumed=false：在滚动容器里 down 会被列表抢先消费
+                            val down = awaitFirstDown(requireUnconsumed = false)
                             var lastTick = -1
                             fun emit(x: Float) {
                                 val f = (x / widthPx).coerceIn(0f, 1f)

@@ -4,6 +4,7 @@ import android.content.Context
 import android.content.Intent
 import android.media.MediaPlayer
 import androidx.annotation.RawRes
+import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.ContentTransform
 import androidx.compose.animation.core.Animatable
@@ -23,9 +24,6 @@ import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
-import androidx.compose.foundation.gestures.awaitEachGesture
-import androidx.compose.foundation.gestures.awaitFirstDown
-import androidx.compose.foundation.gestures.horizontalDrag
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -123,7 +121,6 @@ import com.xune.guesssong.ui.design.Gloss
 import com.xune.guesssong.ui.design.GlossPillButton
 import com.xune.guesssong.ui.design.LightSeekBar
 import com.xune.guesssong.ui.design.rememberStageHaptics
-import com.xune.guesssong.ui.design.swipeLeftToTrigger
 import top.yukonga.miuix.kmp.basic.InfiniteProgressIndicator
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.basic.TextButton
@@ -362,10 +359,12 @@ private fun QuizStage(
         }
     }
 
+    val sidePanel = rememberSidePanelState()
     Box(
         modifier = Modifier
             .fillMaxSize()
             .background(Gloss.skyBrush)
+            .edgeSwipeToPanel(sidePanel)
             .onPreviewKeyEvent { e ->
                 if (e.type == KeyEventType.KeyDown && vm.revealed && !vm.answered && !vm.isPaused && !introActive) {
                     val idx = when (e.key) {
@@ -436,7 +435,7 @@ private fun QuizStage(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Box(
-                    modifier = Modifier.size(40.dp).stageClickable(scaleTo = 0.9f) { vm.askQuit() },
+                    modifier = Modifier.size(40.dp).stageClickable(scaleTo = 0.9f) { sidePanel.toggle() },
                     contentAlignment = Alignment.Center,
                 ) {
                     ChevronGlyph(color = Color.White, modifier = Modifier.size(20.dp), pointLeft = true, strokeWidth = 3.5.dp)
@@ -653,6 +652,16 @@ private fun QuizStage(
         ScoreFloatOverlay(vm)
         if (vm.isPaused) PauseOverlay(onResume = { vm.resumeGame() }, onQuit = { vm.askQuit() })
         if (introActive) IntroOverlay(number = introNumber)
+        SideExitPanel(
+            state = sidePanel,
+            title = "听歌猜歌名",
+            subtitle = "${run.label} · 第 ${run.index + 1} / ${run.total} 题",
+            onContinue = { },
+            onHome = { vm.quitRun() },
+            onQuit = { vm.askQuit() },
+        )
+        // 系统返回手势 / 返回键：没开侧栏就开侧栏，已开就收起（不再直接弹退出确认）
+        BackHandler(enabled = true) { sidePanel.toggle() }
         ToastHost(vm.toastMessage) { vm.consumeToast() }
 
         if (vm.quitDialog) {
@@ -879,7 +888,8 @@ private fun CorrectPage(
     val answeredCount = (run.index + 1).coerceAtLeast(1)
     val accuracy = (run.correct * 100 / answeredCount).coerceIn(0, 100)
 
-    Box(Modifier.fillMaxSize().swipeLeftToTrigger { vm.next() }) {
+    val sidePanel = rememberSidePanelState()
+    Box(Modifier.fillMaxSize().edgeSwipeToPanel(sidePanel)) {
         Image(
             painter = painterResource(R.drawable.bg_04_sky_city_v2),
             contentDescription = null,
@@ -1060,6 +1070,15 @@ private fun CorrectPage(
                 textSize = 20.sp,
             )
         }
+        SideExitPanel(
+            state = sidePanel,
+            title = song.title,
+            subtitle = "${run.label} · 第 ${run.index + 1} / ${run.total} 题",
+            onContinue = { },
+            onHome = { vm.quitRun() },
+            onQuit = { vm.askQuit() },
+        )
+        BackHandler(enabled = true) { sidePanel.toggle() }
         ToastHost(vm.toastMessage) { vm.consumeToast() }
     }
 }
@@ -1186,7 +1205,8 @@ private fun WrongPage(
     }
     val correctText = question.correctAnswer
 
-    Box(Modifier.fillMaxSize().swipeLeftToTrigger { vm.next() }) {
+    val sidePanel = rememberSidePanelState()
+    Box(Modifier.fillMaxSize().edgeSwipeToPanel(sidePanel)) {
         Image(
             painter = painterResource(R.drawable.bg_06_night_silhouette),
             contentDescription = null,
@@ -1415,6 +1435,15 @@ private fun WrongPage(
                 textSize = 20.sp,
             )
         }
+        SideExitPanel(
+            state = sidePanel,
+            title = song.title,
+            subtitle = "${run.label} · 第 ${run.index + 1} / ${run.total} 题",
+            onContinue = { },
+            onHome = { vm.quitRun() },
+            onQuit = { vm.askQuit() },
+        )
+        BackHandler(enabled = true) { sidePanel.toggle() }
         ToastHost(vm.toastMessage) { vm.consumeToast() }
     }
 }

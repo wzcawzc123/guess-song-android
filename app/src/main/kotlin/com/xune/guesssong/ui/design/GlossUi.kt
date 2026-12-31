@@ -23,6 +23,8 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
@@ -238,8 +240,9 @@ fun LightSeekBar(
             .then(
                 if (enabled) {
                     Modifier.pointerInput(Unit) {
+                        // requireUnconsumed=false：页面是 verticalScroll，down 会被滚动容器抢走
                         awaitEachGesture {
-                            val down = awaitFirstDown()
+                            val down = awaitFirstDown(requireUnconsumed = false)
                             var lastTick = -1
                             fun emit(x: Float) {
                                 val f = (x / widthPx).coerceIn(0f, 1f)
@@ -252,10 +255,12 @@ fun LightSeekBar(
                             }
                             emit(down.position.x)
                             down.consume()
-                            drag(down.id) { change ->
-                                emit(change.position.x)
-                                change.consume()
-                            }
+                            try {
+                                drag(down.id) { change ->
+                                    emit(change.position.x)
+                                    change.consume()
+                                }
+                            } catch (_: Exception) { /* cancelled */ }
                         }
                     }
                 } else Modifier
@@ -320,7 +325,10 @@ fun SoftSeekBar(
     val haptics = rememberStageHaptics()
     val onSeekState = rememberUpdatedState(onSeek)
     var widthPx by remember { mutableIntStateOf(1) }
-    val fraction = progress.coerceIn(0f, 1f)
+    // 拖动中的本地进度：不等播放器回报，拖动立刻跟手（否则会感觉「拖不动」）
+    var dragging by remember { mutableStateOf(false) }
+    var dragProgress by remember { mutableFloatStateOf(0f) }
+    val fraction = if (dragging) dragProgress else progress.coerceIn(0f, 1f)
     Box(
         modifier = modifier
             .fillMaxWidth()
@@ -329,11 +337,14 @@ fun SoftSeekBar(
             .then(
                 if (enabled) {
                     Modifier.pointerInput(Unit) {
+                        // requireUnconsumed=false：在 LazyColumn 里 down 会被列表滚动抢先消费，
+                        // 用默认参数就永远等不到 down（进度条拖不动的根因）
                         awaitEachGesture {
-                            val down = awaitFirstDown()
+                            val down = awaitFirstDown(requireUnconsumed = false)
                             var lastTick = -1
                             fun emit(x: Float) {
                                 val f = (x / widthPx).coerceIn(0f, 1f)
+                                dragProgress = f
                                 onSeekState.value(f)
                                 val tick = (f * 12f).toInt()
                                 if (tick != lastTick) {
@@ -341,12 +352,16 @@ fun SoftSeekBar(
                                     haptics.tick()
                                 }
                             }
+                            dragging = true
                             emit(down.position.x)
                             down.consume()
-                            drag(down.id) { change ->
-                                emit(change.position.x)
-                                change.consume()
-                            }
+                            try {
+                                drag(down.id) { change ->
+                                    emit(change.position.x)
+                                    change.consume()
+                                }
+                            } catch (_: Exception) { /* cancelled */ }
+                            dragging = false
                         }
                     }
                 } else Modifier
@@ -382,43 +397,3 @@ fun SoftSeekBar(
 }
 
 
-/**
- * 横向滑动触发回调（用于揭晓卡左滑下一题）。
- *
- * 为什么不用 detectHorizontalDragGestures：页面主体是 verticalScroll，
- * 滚动会在 Main pass 抢先消费手势，横向检测根本收不到事件。
- * 这里改成在 Initial pass 抢先判断方向：只有横向位移超过阈值才消费并触发，
- * 纵向滑动完全不干预（滚动照常）。
- */
-fun Modifier.swipeLeftToTrigger(
-    thresholdPx: Float = 90f,
-    onTrigger: () -> Unit,
-): Modifier = composed {
-    val current = rememberUpdatedState(onTrigger)
-    pointerInput(Unit) {
-        awaitEachGesture {
-            val down = awaitFirstDown(requireUnconsumed = false)
-            var totalX = 0f
-            var totalY = 0f
-            var horizontal = false
-            val slop = viewConfiguration.touchSlop
-            do {
-                val event = awaitPointerEvent(PointerEventPass.Initial)
-                val change = event.changes.firstOrNull { it.id == down.id } ?: break
-                val dx = change.position.x - change.previousPosition.x
-                val dy = change.position.y - change.previousPosition.y
-                totalX += dx
-                totalY += dy
-                if (!horizontal && kotlin.math.abs(totalX) > slop && kotlin.math.abs(totalX) > kotlin.math.abs(totalY)) {
-                    horizontal = true
-                }
-                if (horizontal) {
-                    change.consume()
-                }
-            } while (event.changes.any { it.pressed })
-            if (horizontal && totalX < -thresholdPx) {
-                current.value()
-            }
-        }
-    }
-}
