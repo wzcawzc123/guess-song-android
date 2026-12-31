@@ -439,10 +439,15 @@ private fun QuizStage(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Box(
-                    modifier = Modifier.padding(start = 24.dp).size(40.dp).stageClickable(scaleTo = 0.9f) { vm.askQuit() },
+                    modifier = Modifier.width(64.dp),
+                    contentAlignment = Alignment.CenterStart,
+                ) {
+                Box(
+                    modifier = Modifier.size(40.dp).stageClickable(scaleTo = 0.9f) { vm.askQuit() },
                     contentAlignment = Alignment.Center,
                 ) {
                     ChevronGlyph(color = Color.White, modifier = Modifier.size(20.dp), pointLeft = true, strokeWidth = 3.5.dp)
+                }
                 }
                 Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.weight(1f)) {
                     Text(
@@ -965,20 +970,11 @@ private fun CorrectPage(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Box(
-                    modifier = Modifier.padding(start = 24.dp).size(40.dp).stageClickable(scaleTo = 0.9f) { vm.askQuit() },
+                    modifier = Modifier.padding(start = 10.dp).size(40.dp).stageClickable(scaleTo = 0.9f) { vm.askQuit() },
                     contentAlignment = Alignment.Center,
                 ) {
                     ChevronGlyph(color = Color.White, modifier = Modifier.size(20.dp), pointLeft = true, strokeWidth = 3.5.dp)
                 }
-                Text(
-                    song.title,
-                    color = Color.White.copy(alpha = 0.9f),
-                    fontSize = 13.sp,
-                    fontWeight = FontWeight.Bold,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.weight(1f).padding(start = 8.dp),
-                )
             }
             Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
                 // 皇冠动画 + 高光缎带
@@ -1330,20 +1326,11 @@ private fun WrongPage(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Box(
-                    modifier = Modifier.padding(start = 24.dp).size(40.dp).stageClickable(scaleTo = 0.9f) { vm.askQuit() },
+                    modifier = Modifier.padding(start = 10.dp).size(40.dp).stageClickable(scaleTo = 0.9f) { vm.askQuit() },
                     contentAlignment = Alignment.Center,
                 ) {
                     ChevronGlyph(color = Color.White, modifier = Modifier.size(20.dp), pointLeft = true, strokeWidth = 3.5.dp)
                 }
-                Text(
-                    song.title,
-                    color = Color.White.copy(alpha = 0.9f),
-                    fontSize = 13.sp,
-                    fontWeight = FontWeight.Bold,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.weight(1f).padding(start = 8.dp),
-                )
             }
             Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
                 Spacer(Modifier.height(6.dp))
