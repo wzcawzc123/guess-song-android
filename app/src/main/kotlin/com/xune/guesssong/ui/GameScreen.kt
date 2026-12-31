@@ -121,6 +121,8 @@ import com.xune.guesssong.ui.design.Gloss
 import com.xune.guesssong.ui.design.GlossPillButton
 import com.xune.guesssong.ui.design.LightSeekBar
 import com.xune.guesssong.ui.design.rememberStageHaptics
+import com.xune.guesssong.ui.design.StageContentFrame
+import com.xune.guesssong.ui.design.rememberIsTablet
 import top.yukonga.miuix.kmp.basic.InfiniteProgressIndicator
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.basic.TextButton
@@ -422,6 +424,7 @@ private fun QuizStage(
             modifier = Modifier.align(Alignment.TopEnd).padding(end = 14.dp, top = 196.dp).size(38.dp).graphicsLayer { alpha = 0.5f; rotationZ = 16f },
         )
 
+        StageContentFrame {
         Column(
             modifier = Modifier
                 .fillMaxSize()
@@ -647,6 +650,7 @@ private fun QuizStage(
                 Spacer(Modifier.height(4.dp))
             }
         }
+        }
 
         ScoreFloatOverlay(vm)
         if (vm.isPaused) PauseOverlay(onResume = { vm.resumeGame() }, onQuit = { vm.askQuit() })
@@ -747,8 +751,11 @@ private fun OptionsList(vm: GameViewModel, question: Question) {
     val revealed = vm.revealed
     val answered = vm.answered
     val letter = listOf("A", "B", "C", "D", "E", "F")
-    Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
-        question.options.forEachIndexed { index, text ->
+    // 平板（宽 ≥ 600dp）改 2×2 网格：竖排四条在宽屏上会被拉成横贯全屏的扁条。
+    val isTablet = rememberIsTablet()
+    // 选项渲染抽成 lambda，手机竖排 / 平板 2×2 共用同一份实现，避免两套样式走样。
+    val renderOption: @Composable (Int) -> Unit = { index ->
+            val text = question.options[index]
             val eliminated = index in vm.eliminated
             val isCorrect = answered && index == question.correctIndex
             val isChosen = answered && index == vm.chosenIndex
@@ -842,6 +849,25 @@ private fun OptionsList(vm: GameViewModel, question: Question) {
                     else -> {}
                 }
             }
+    }
+    if (isTablet) {
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            question.options.indices.chunked(2).forEach { pair ->
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    pair.forEach { idx ->
+                        Box(Modifier.weight(1f)) { renderOption(idx) }
+                    }
+                    // 奇数个选项时补一个空位，保持两列对齐
+                    if (pair.size == 1) Spacer(Modifier.weight(1f))
+                }
+            }
+        }
+    } else {
+        Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
+            question.options.indices.forEach { index -> renderOption(index) }
         }
     }
 }
@@ -891,6 +917,7 @@ private fun CorrectPage(
                 Brush.verticalGradient(listOf(Color(0x3310606E), Color(0x5509404E), Color(0x77062F3C))),
             ),
         )
+        StageContentFrame {
         Column(
             modifier = Modifier
                 .fillMaxSize()
@@ -1081,6 +1108,7 @@ private fun CorrectPage(
                 textSize = 20.sp,
             )
         }
+        }
         BackHandler(enabled = true) { vm.askQuit() }
         if (vm.quitDialog) {
             ConfirmDialog(
@@ -1236,6 +1264,7 @@ private fun WrongPage(
                 ),
             ),
         )
+        StageContentFrame {
         Column(
             modifier = Modifier
                 .fillMaxSize()
@@ -1469,6 +1498,7 @@ private fun WrongPage(
                 textSize = 20.sp,
             )
         }
+        }
         BackHandler(enabled = true) { vm.askQuit() }
         if (vm.quitDialog) {
             ConfirmDialog(
@@ -1516,6 +1546,7 @@ private fun SummaryPage(vm: GameViewModel, run: Run) {
                 Brush.verticalGradient(listOf(Color(0x33105E6E), Color(0x55083F4E), Color(0x77052F3D))),
             ),
         )
+        StageContentFrame {
         Column(
             modifier = Modifier
                 .fillMaxSize()
@@ -1716,6 +1747,7 @@ private fun SummaryPage(vm: GameViewModel, run: Run) {
                     Text("返回大厅", color = Gloss.Ink, fontSize = 16.sp, fontWeight = FontWeight.Bold)
                 }
             }
+        }
         }
         if (showSongs) {
             SummarySongsDialog(summary) { showSongs = false }

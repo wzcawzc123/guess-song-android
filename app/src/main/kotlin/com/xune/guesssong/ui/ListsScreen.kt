@@ -6,6 +6,7 @@ import com.xune.guesssong.ui.design.ChevronGlyph
 import com.xune.guesssong.ui.design.Palette
 import com.xune.guesssong.ui.design.SoftSeekBar
 import com.xune.guesssong.ui.design.WhiteCard
+import com.xune.guesssong.ui.design.StageContentFrame
 
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.Canvas
@@ -91,6 +92,7 @@ fun ListsScreen(vm: GameViewModel) {
             .fillMaxSize()
             .background(Brush.verticalGradient(listOf(Color(0xFF35BECB), Color(0xFF1B96A9), Color(0xFF0B5B70)))),
     ) {
+        StageContentFrame {
         LazyColumn(
             modifier = Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing).scrollEndHaptic(),
             contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 10.dp, bottom = 40.dp),
@@ -184,6 +186,7 @@ fun ListsScreen(vm: GameViewModel) {
                     )
                 }
             }
+        }
         }
         ToastHost(vm.toastMessage) { vm.consumeToast() }
         if (vm.preparing) PrepOverlay(vm.prepText)

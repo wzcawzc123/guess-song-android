@@ -58,6 +58,7 @@ import com.xune.guesssong.ui.design.ChevronGlyph
 import com.xune.guesssong.ui.design.Gloss
 import com.xune.guesssong.ui.design.GlossPillButton
 import com.xune.guesssong.ui.design.WhiteCard
+import com.xune.guesssong.ui.design.StageContentFrame
 import com.xune.guesssong.ui.stageClickable
 import top.yukonga.miuix.kmp.basic.InfiniteProgressIndicator
 import top.yukonga.miuix.kmp.basic.Text
@@ -102,6 +103,7 @@ fun ServerSettingsScreen(vm: GameViewModel) {
     Box(Modifier.fillMaxSize()) {
         Image(painter = painterResource(R.drawable.bg_04_sky_city_v2), contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
         Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color(0x3310606E), Color(0x5509404E), Color(0x77062F3C)))))
+        StageContentFrame {
         Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing)) {
             Row(modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
                 Box(modifier = Modifier.size(40.dp).clip(CircleShape).background(Color(0xE6FFFFFF)).border(1.dp, Color.White, CircleShape).stageClickable(scaleTo = 0.92f) { vm.goBack() }, contentAlignment = Alignment.Center) {
@@ -162,6 +164,7 @@ fun ServerSettingsScreen(vm: GameViewModel) {
                     }
                 }
             }
+        }
         }
         ToastHost(vm.toastMessage) { vm.consumeToast() }
     }

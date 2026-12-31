@@ -62,6 +62,7 @@ import com.xune.guesssong.ui.design.GlassCircleButton
 import com.xune.guesssong.ui.design.Gloss
 import com.xune.guesssong.ui.design.GlossPillButton
 import com.xune.guesssong.ui.design.WhiteCard
+import com.xune.guesssong.ui.design.StageContentFrame
 import com.xune.guesssong.ui.stageClickable
 import top.yukonga.miuix.kmp.basic.InfiniteProgressIndicator
 import top.yukonga.miuix.kmp.basic.Text
@@ -118,6 +119,7 @@ fun SettingsScreen(vm: GameViewModel) {
             modifier = Modifier.fillMaxSize(),
         )
         Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color(0x3310606E), Color(0x5509404E), Color(0x77062F3C)))))
+        StageContentFrame {
         Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing)) {
             // 顶栏
             Row(
@@ -193,6 +195,7 @@ fun SettingsScreen(vm: GameViewModel) {
                     }
                 }
             }
+        }
         }
 
         if (savedHint != null) {

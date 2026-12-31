@@ -49,6 +49,7 @@ import com.xune.guesssong.ui.design.GlassCircleButton
 import com.xune.guesssong.ui.design.Gloss
 import com.xune.guesssong.ui.design.GlossPillButton
 import com.xune.guesssong.ui.design.WhiteCard
+import com.xune.guesssong.ui.design.StageContentFrame
 import com.xune.guesssong.ui.stageClickable
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -73,6 +74,7 @@ fun HistoryScreen(vm: GameViewModel) {
             modifier = Modifier.fillMaxSize(),
         )
         Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color(0x3310606E), Color(0x5509404E), Color(0x77062F3C)))))
+        StageContentFrame {
         Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing)) {
             Row(
                 modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 6.dp),
@@ -224,6 +226,7 @@ fun HistoryScreen(vm: GameViewModel) {
                     }
                 }
             }
+        }
         }
     }
     if (confirmReset) {

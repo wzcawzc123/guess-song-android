@@ -95,6 +95,7 @@ import com.xune.guesssong.ui.design.Lobby
 import com.xune.guesssong.ui.design.Palette
 import com.xune.guesssong.ui.design.WhiteCard
 import com.xune.guesssong.ui.design.rememberStageHaptics
+import com.xune.guesssong.ui.design.StageContentFrame
 import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.IconButton
 import top.yukonga.miuix.kmp.basic.InfiniteProgressIndicator
@@ -140,6 +141,7 @@ fun HomeScreen(vm: GameViewModel) {
         val enter = remember { Animatable(0f) }
         LaunchedEffect(Unit) { enter.animateTo(1f, tween(520, easing = FastOutSlowInEasing)) }
         val enterOffset = with(androidx.compose.ui.platform.LocalDensity.current) { 18.dp.toPx() }
+        StageContentFrame {
         Column(
             modifier = Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing)
                 .graphicsLayer { alpha = enter.value; translationY = (1f - enter.value) * enterOffset },
@@ -240,6 +242,7 @@ fun HomeScreen(vm: GameViewModel) {
                     }
                 }
             }
+        }
         }
         if (showReset) {
             ConfirmDialog(
@@ -360,6 +363,7 @@ fun SetupScreen(vm: GameViewModel) {
     BackHandler(enabled = picker) { picker = false }
     Box(Modifier.fillMaxSize()) {
         SkyBackdrop()
+        StageContentFrame {
         Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing)) {
             Row(
                 modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 6.dp),
@@ -459,6 +463,7 @@ fun SetupScreen(vm: GameViewModel) {
                 )
             }
         }
+        }
         ToastHost(vm.toastMessage) { vm.consumeToast() }
         if (vm.preparing) PrepOverlay(vm.prepText)
     }
@@ -474,11 +479,12 @@ private fun SectionLabel(text: String) {
 
 @Composable
 private fun SetupBanner() {
+    // 平板适配：原来唱片是绝对定位在卡片左端、靠 padding(start = 66/76.dp) 给文字让位，
+    // 宽度一变唱片和文字就脱节。改成 Row 让唱片参与布局，宽窄屏都不会错位。
     Box(Modifier.fillMaxWidth().height(130.dp)) {
-        // 玻璃横卡
         Box(
             modifier = Modifier
-                .padding(start = 66.dp, top = 12.dp)
+                .padding(top = 12.dp)
                 .fillMaxWidth()
                 .height(104.dp)
                 .shadow(6.dp, RoundedCornerShape(24.dp), clip = false, ambientColor = Color(0x33126676), spotColor = Color(0x33126676))
@@ -486,12 +492,26 @@ private fun SetupBanner() {
                 .background(Brush.horizontalGradient(listOf(Color(0xD9FFFFFF), Color(0xA6FFFFFF))), RoundedCornerShape(24.dp))
                 .border(1.5.dp, Color.White, RoundedCornerShape(24.dp)),
         ) {
-            Column(Modifier.padding(start = 76.dp, top = 14.dp, end = 10.dp)) {
-                Text("听歌猜歌名", color = Color(0xFF0B4450), fontSize = 23.sp, fontWeight = FontWeight.Black)
-                Spacer(Modifier.height(1.dp))
-                Text("挑战你的音乐记忆", color = Color(0xFF4D7E88), fontSize = 13.sp)
-                Spacer(Modifier.height(3.dp))
-                Text("选好玩法与难度，开始你的音乐之旅", color = Color(0xFF6C949C), fontSize = 10.sp)
+            Row(
+                modifier = Modifier.fillMaxSize().padding(start = 8.dp, top = 10.dp, end = 44.dp, bottom = 10.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Image(
+                    painter = painterResource(R.drawable.element_05_vinyl_record_big),
+                    contentDescription = null,
+                    contentScale = ContentScale.Fit,
+                    modifier = Modifier
+                        .size(84.dp)
+                        .graphicsLayer { rotationZ = -10f },
+                )
+                Spacer(Modifier.width(14.dp))
+                Column(Modifier.weight(1f)) {
+                    Text("听歌猜歌名", color = Color(0xFF0B4450), fontSize = 23.sp, fontWeight = FontWeight.Black)
+                    Spacer(Modifier.height(1.dp))
+                    Text("挑战你的音乐记忆", color = Color(0xFF4D7E88), fontSize = 13.sp)
+                    Spacer(Modifier.height(3.dp))
+                    Text("选好玩法与难度，开始你的音乐之旅", color = Color(0xFF6C949C), fontSize = 10.sp)
+                }
             }
             Image(
                 painter = painterResource(R.drawable.element_08_music_note_teal),
@@ -499,17 +519,6 @@ private fun SetupBanner() {
                 modifier = Modifier.align(Alignment.BottomEnd).padding(end = 8.dp, bottom = 8.dp).size(24.dp),
             )
         }
-        // 叠在卡片左端的唱片
-        Image(
-            painter = painterResource(R.drawable.element_05_vinyl_record_big),
-            contentDescription = null,
-            contentScale = ContentScale.Fit,
-            modifier = Modifier
-                .align(Alignment.CenterStart)
-                .padding(start = 2.dp)
-                .size(118.dp)
-                .graphicsLayer { rotationZ = -10f },
-        )
     }
 }
 

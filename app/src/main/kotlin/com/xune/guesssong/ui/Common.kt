@@ -26,6 +26,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -242,6 +243,9 @@ private fun DialogSurface(modifier: Modifier = Modifier, content: @Composable Co
     val shape = RoundedCornerShape(28.dp)
     Column(
         modifier = modifier
+            // 平板适配：Dialog 默认按屏幕宽铺满，1000dp 宽的平板上会被拉成一条横幅。
+            // 限宽 480dp 并保持水平居中，弹窗在平板上才是对话框的样子。
+            .widthIn(max = 480.dp)
             .clip(shape)
             .background(Palette.Surface)
             .border(1.dp, Palette.Stroke, shape)

@@ -45,6 +45,7 @@ import com.xune.guesssong.data.HistoryEntry
 import com.xune.guesssong.ui.design.ChevronGlyph
 import com.xune.guesssong.ui.design.Lobby
 import com.xune.guesssong.ui.design.WhiteCard
+import com.xune.guesssong.ui.design.StageContentFrame
 import top.yukonga.miuix.kmp.utils.overScrollVertical
 import top.yukonga.miuix.kmp.utils.scrollEndHaptic
 import java.text.SimpleDateFormat
@@ -62,6 +63,7 @@ fun LeaderboardScreen(vm: GameViewModel) {
         modifier = Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color(0xFF35BECB), Color(0xFF1B96A9), Color(0xFF0B5B70)))),
     ) {
         val side = if (maxWidth < 600.dp) 16.dp else 28.dp
+        StageContentFrame {
         Column(modifier = Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing)) {
             // 顶栏
             Row(
@@ -121,6 +123,7 @@ fun LeaderboardScreen(vm: GameViewModel) {
                     top.forEachIndexed { i, h -> LeaderboardRow(rank = i + 1, entry = h) }
                 }
             }
+        }
         }
     }
 }
