@@ -7,11 +7,9 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
-import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -20,7 +18,6 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -51,36 +48,51 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.xune.guesssong.R
-import com.xune.guesssong.ui.design.Gloss
+import androidx.compose.foundation.layout.BoxScope
 import top.yukonga.miuix.kmp.basic.Text
 import kotlinx.coroutines.launch
 import kotlin.math.abs
 
+/** 侧栏宽度 */
+val PANEL_WIDTH = 292.dp
+
 /**
- * 从屏幕左边缘右滑，滑出「退出侧栏」。
+ * 侧栏状态。
  *
- * 手势要点（踩过的坑）：
- * 1. 必须用 `awaitFirstDown(requireUnconsumed = false)`——页面主体是 verticalScroll，
- *    down 事件会被滚动容器抢先消费，用默认参数就永远等不到 down（这正是进度条拖不动的根因）。
- * 2. 只在左边缘 36dp 内按下才起手，避免和页面内其他横滑/滚动冲突。
- * 3. 松手按位移判定展开/收起；展开后再次左滑或点遮罩关闭。
+ * @param offset 面板位移（0 = 收起，effectiveWidth = 完全展开）
+ * @param open 是否处于展开态
  */
 class SidePanelState {
-    /** 面板当前位移（0 = 收起，panelWidth = 完全展开） */
     var offset by mutableFloatStateOf(0f)
     var open by mutableStateOf(false)
-    /** 面板实际宽度（布局后由 onSizeChanged 写入；未测量前用兜底值） */
+
+    /** 面板实际宽度（布局后写入；未测量时用兜底值） */
     var panelWidthPx by mutableFloatStateOf(0f)
 
-    /** 有效宽度：没测量到就用 292dp 的近似值，避免手势永远算不出比例 */
+    /** 有效宽度：没测量到就用 292dp 的近似值，避免手势算不出比例 */
     val effectiveWidth: Float
-        get() = if (panelWidthPx > 1f) panelWidthPx else 900f
+        get() = if (panelWidthPx > 1f) panelWidthPx else 1168f
 
     val progress: Float
         get() = if (effectiveWidth > 0f) (offset / effectiveWidth).coerceIn(0f, 1f) else 0f
+
+    fun show() {
+        open = true
+        offset = effectiveWidth
+    }
+
+    fun close() {
+        open = false
+        offset = 0f
+    }
+
+    /** 返回键 / 系统返回手势：没开就开，已开就关 */
+    fun toggle() {
+        if (open) close() else show()
+    }
 }
 
-/** 记住一个侧栏状态（面板宽度按密度预置，首次打开即可正确展开） */
+/** 记住一个侧栏状态（宽度按密度预置，首次打开即可正确展开） */
 @Composable
 fun rememberSidePanelState(): SidePanelState {
     val density = LocalDensity.current
@@ -91,31 +103,16 @@ fun rememberSidePanelState(): SidePanelState {
     }
 }
 
-/** 侧栏宽度 */
-val PANEL_WIDTH = 292.dp
-
-/** 收起侧栏（返回键用） */
-fun SidePanelState.close() {
-    open = false
-    offset = 0f
-}
-
-/** 展开侧栏 */
-fun SidePanelState.show() {
-    open = true
-    offset = effectiveWidth
-}
-
-/** 返回键 / 系统返回手势：没开就开，已开就关 */
-fun SidePanelState.toggle() {
-    if (open) close() else show()
-}
-
 /**
- * 边缘滑出侧栏的手势修饰符。挂在页面根 Box 上。
+ * 边缘滑出侧栏的手势修饰符，挂在页面根 Box 上。
  *
- * @param state 侧栏状态（由 rememberSidePanelState 创建）
- * @param edgeWidth 允许起手的左边缘宽度
+ * 只在左边缘 [edgeWidth] 内起手才生效；纵向滑动完全不干预（页面滚动照常）。
+ *
+ * 实现要点（踩过的坑）：
+ * - 必须用 `detectDragGestures`，不能用 `awaitEachGesture` + `awaitFirstDown()`：
+ *   awaitEachGesture 的 block 已经收到 down 事件，再调 awaitFirstDown() 会挂起并
+ *   抢走后续 up 事件，导致同页所有 clickable 收不到 up（点击全部失效）。
+ * - 非边缘起手时不消费任何事件，保证页面内按钮正常点击。
  */
 fun Modifier.edgeSwipeToPanel(
     state: SidePanelState,
@@ -124,31 +121,42 @@ fun Modifier.edgeSwipeToPanel(
 ): Modifier = this.then(
     Modifier.pointerInput(state) {
         val edge = edgeWidth.toPx()
-        val density = this
-        awaitEachGesture {
+        awaitPointerEventScope {
+        while (true) {
+            // 等 down（requireUnconsumed=false：页面主体是 verticalScroll，down 可能已被消费）
             val down = awaitFirstDown(requireUnconsumed = false)
-            // 只在左边缘起手（已展开时任何位置都可左滑关闭）
-            if (!state.open && down.position.x > edge) return@awaitEachGesture
-            var total = 0f
-            var lastX = down.position.x
-            var started = state.open
+            val startX = down.position.x
+            var lastX = startX
+            var active = state.open || startX <= edge
+            var tracking = false
+
+            if (!active) {
+                // 非边缘起手：完全不干预，等所有指针抬起后重新等 down
+                do {
+                    val e = awaitPointerEvent()
+                    if (!e.changes.any { it.pressed }) break
+                } while (true)
+                continue
+            }
+
+            // 边缘起手：自己跟踪位移（detectDragGestures 会被内层 verticalScroll 抢走 MOVE 而放弃）
             while (true) {
                 val event = awaitPointerEvent()
                 val change = event.changes.firstOrNull { it.id == down.id } ?: break
-                if (!change.pressed) break
+                if (!change.pressed) break // up：直接结束，绝不消费，保证页面内 clickable 仍能收到 up
                 val dx = change.position.x - lastX
                 lastX = change.position.x
-                total += dx
-                if (!started && abs(total) > 12f) started = true
-                if (started) {
-                    val next = (state.offset + dx).coerceIn(0f, state.effectiveWidth)
-                    state.offset = next
-                    change.consume()
+                if (!tracking && abs(dx) > 6f) tracking = true
+                if (tracking) {
+                    val base = if (state.open) -state.effectiveWidth else 0f
+                    state.offset = (base + (change.position.x - startX)).coerceIn(0f, state.effectiveWidth)
+                    change.consume() // 只消费移动事件
                 }
             }
-            if (!started) return@awaitEachGesture
-            val threshold = state.effectiveWidth * 0.38f
-            val shouldOpen = if (state.open) total < -threshold || state.offset < threshold else state.offset > threshold
+
+            if (!tracking) continue
+            val threshold = state.effectiveWidth * 0.34f
+            val shouldOpen = if (state.open) state.offset > -threshold else state.offset > threshold
             if (shouldOpen) {
                 state.open = true
                 state.offset = state.effectiveWidth
@@ -158,10 +166,11 @@ fun Modifier.edgeSwipeToPanel(
                 state.offset = 0f
             }
         }
+        }
     }
 )
 
-/** 动画把侧栏滑到展开位置 */
+/** 动画把侧栏滑到展开/收起位置 */
 suspend fun SidePanelState.animateTo(open: Boolean) {
     val target = if (open) effectiveWidth else 0f
     val anim = Animatable(offset)
@@ -191,6 +200,13 @@ fun SideExitPanel(
     modifier: Modifier = Modifier,
 ) {
     val scope = rememberCoroutineScope()
+    // 面板完全收起（progress=0）时不渲染任何可命中节点，避免遮挡页面内的点击
+    if (state.progress <= 0.001f && !state.open) {
+        Box(modifier.fillMaxSize()) {
+            SidePanelContent(state, title, subtitle, onContinue, onHome, onQuit, scope)
+        }
+        return
+    }
     Box(modifier.fillMaxSize()) {
         // 遮罩
         Box(
@@ -205,93 +221,105 @@ fun SideExitPanel(
                     }
                 }
         )
-        // 面板
-        Column(
-            modifier = Modifier
-                .align(Alignment.CenterStart)
-                .width(292.dp)
-                .fillMaxHeight()
-                .onSizeChanged { state.panelWidthPx = it.width.toFloat() }
-                .graphicsLayer { translationX = state.offset - state.panelWidthPx }
-                .clip(RoundedCornerShape(topEnd = 26.dp, bottomEnd = 26.dp))
-                .background(
-                    Brush.verticalGradient(
-                        listOf(Color(0xFF10808F), Color(0xFF0A5464), Color(0xFF073C4A)),
-                    ),
-                )
-                .border(1.dp, Color(0x33FFFFFF), RoundedCornerShape(topEnd = 26.dp, bottomEnd = 26.dp))
-                .padding(horizontal = 18.dp, vertical = 26.dp),
-        ) {
-            // 顶部：角色 + 标题
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Box(
-                    modifier = Modifier
-                        .size(54.dp)
-                        .clip(CircleShape)
-                        .background(Color(0x33FFFFFF)),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Image(
-                        painter = painterResource(R.drawable.character_07_chibi_sitting_transparent),
-                        contentDescription = null,
-                        contentScale = ContentScale.Crop,
-                        modifier = Modifier.fillMaxSize(),
-                    )
-                }
-                Spacer(Modifier.width(12.dp))
-                Column(Modifier.weight(1f)) {
-                    Text(title, color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.Black, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    Text(subtitle, color = Color.White.copy(alpha = 0.7f), fontSize = 12.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                }
-            }
-            Spacer(Modifier.height(22.dp))
+        SidePanelContent(state, title, subtitle, onContinue, onHome, onQuit, scope)
+    }
+}
 
-            // 主操作：继续游戏
+@Composable
+private fun SidePanelContent(
+    state: SidePanelState,
+    title: String,
+    subtitle: String,
+    onContinue: () -> Unit,
+    onHome: () -> Unit,
+    onQuit: () -> Unit,
+    scope: kotlinx.coroutines.CoroutineScope,
+) {
+    Box(Modifier.fillMaxSize()) {
+    Column(
+        modifier = Modifier
+            .align(Alignment.CenterStart)
+            .width(PANEL_WIDTH)
+            .fillMaxHeight()
+            .graphicsLayer { translationX = state.offset - state.effectiveWidth }
+            .clip(RoundedCornerShape(topEnd = 26.dp, bottomEnd = 26.dp))
+            .background(
+                Brush.verticalGradient(
+                    listOf(Color(0xFF10808F), Color(0xFF0A5464), Color(0xFF073C4A)),
+                ),
+            )
+            .border(1.dp, Color(0x33FFFFFF), RoundedCornerShape(topEnd = 26.dp, bottomEnd = 26.dp))
+            .padding(horizontal = 18.dp, vertical = 26.dp),
+    ) {
+        // 顶部：角色 + 标题
+        Row(verticalAlignment = Alignment.CenterVertically) {
             Box(
                 modifier = Modifier
-                    .fillMaxWidth()
-                    .height(52.dp)
-                    .clip(RoundedCornerShape(26.dp))
-                    .background(Brush.horizontalGradient(listOf(Color(0xFF7DEFDA), Color(0xFF1FBBA2))))
-                    .stageClickable(scaleTo = 0.97f) {
-                        scope.launch {
-                            state.animateTo(false)
-                            onContinue()
-                        }
-                    },
+                    .size(54.dp)
+                    .clip(CircleShape)
+                    .background(Color(0x33FFFFFF)),
                 contentAlignment = Alignment.Center,
             ) {
-                Text("继续游戏", color = Color(0xFF043D37), fontSize = 17.sp, fontWeight = FontWeight.Black)
+                Image(
+                    painter = painterResource(R.drawable.character_07_chibi_sitting_transparent),
+                    contentDescription = null,
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier.fillMaxSize(),
+                )
             }
-            Spacer(Modifier.height(10.dp))
-
-            // 次操作：返回大厅
-            SidePanelItem("返回大厅", R.drawable.icon_01_home, Color.White) {
-                scope.launch {
-                    state.animateTo(false)
-                    onHome()
-                }
+            Spacer(Modifier.width(12.dp))
+            Column(Modifier.weight(1f)) {
+                Text(title, color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.Black, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(subtitle, color = Color.White.copy(alpha = 0.7f), fontSize = 12.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
             }
-            Spacer(Modifier.height(10.dp))
-
-            // 危险操作：退出本局
-            SidePanelItem("退出本局", R.drawable.icon_23_close, Color(0xFFFF9AA6), danger = true) {
-                scope.launch {
-                    state.animateTo(false)
-                    onQuit()
-                }
-            }
-
-            Spacer(Modifier.weight(1f))
-            // 底部提示
-            Text(
-                "从屏幕左边缘右滑可再次呼出",
-                color = Color.White.copy(alpha = 0.42f),
-                fontSize = 10.sp,
-                textAlign = TextAlign.Center,
-                modifier = Modifier.fillMaxWidth(),
-            )
         }
+        Spacer(Modifier.height(22.dp))
+
+        // 主操作：继续游戏
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(52.dp)
+                .clip(RoundedCornerShape(26.dp))
+                .background(Brush.horizontalGradient(listOf(Color(0xFF7DEFDA), Color(0xFF1FBBA2))))
+                .clickable {
+                    scope.launch {
+                        state.animateTo(false)
+                        onContinue()
+                    }
+                },
+            contentAlignment = Alignment.Center,
+        ) {
+            Text("继续游戏", color = Color(0xFF043D37), fontSize = 17.sp, fontWeight = FontWeight.Black)
+        }
+        Spacer(Modifier.height(10.dp))
+
+        // 次操作：返回大厅
+        SidePanelItem("返回大厅", R.drawable.icon_01_home, Color.White) {
+            scope.launch {
+                state.animateTo(false)
+                onHome()
+            }
+        }
+        Spacer(Modifier.height(10.dp))
+
+        // 危险操作：退出本局
+        SidePanelItem("退出本局", R.drawable.icon_23_close, Color(0xFFFF9AA6), danger = true) {
+            scope.launch {
+                state.animateTo(false)
+                onQuit()
+            }
+        }
+
+        Spacer(Modifier.weight(1f))
+        Text(
+            "从屏幕左边缘右滑可再次呼出",
+            color = Color.White.copy(alpha = 0.42f),
+            fontSize = 10.sp,
+            textAlign = TextAlign.Center,
+            modifier = Modifier.fillMaxWidth(),
+        )
+    }
     }
 }
 
@@ -310,7 +338,7 @@ private fun SidePanelItem(
             .clip(RoundedCornerShape(18.dp))
             .background(if (danger) Color(0x26FF8FA0) else Color(0x1FFFFFFF))
             .border(1.dp, Color(0x26FFFFFF), RoundedCornerShape(18.dp))
-            .stageClickable(scaleTo = 0.97f) { onClick() }
+            .clickable { onClick() }
             .padding(horizontal = 14.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
