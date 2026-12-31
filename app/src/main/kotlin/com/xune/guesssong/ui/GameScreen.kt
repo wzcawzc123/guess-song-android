@@ -45,6 +45,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.wrapContentSize
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
@@ -430,6 +431,7 @@ private fun QuizStage(
                 .fillMaxSize()
                 .windowInsetsPadding(WindowInsets.safeDrawing)
                 .padding(horizontal = 16.dp),
+            verticalArrangement = Arrangement.Center,
         ) {
             // ── 顶栏 ──
             Row(
@@ -505,7 +507,7 @@ private fun QuizStage(
                         color = ringColor,
                         seconds = seconds,
                         textColor = if (!vm.started) Color.White.copy(alpha = 0.85f) else ringColor,
-                        modifier = Modifier.size(72.dp),
+                        modifier = Modifier.padding(vertical = 10.dp).size(72.dp),
                     )
                     Column(Modifier.weight(1f), horizontalAlignment = Alignment.End) {
                         Text(if (run.review) "复习局" else "得分", color = Color.White.copy(alpha = 0.82f), fontSize = 10.sp)
@@ -517,11 +519,131 @@ private fun QuizStage(
                     }
                 }
 
-                // ── 唱片舞台 ──
-                Box(
-                    modifier = Modifier.fillMaxWidth().height(186.dp),
-                    contentAlignment = Alignment.Center,
-                ) {
+                val wideTablet = rememberIsTablet() &&
+                    androidx.compose.ui.platform.LocalConfiguration.current.orientation == android.content.res.Configuration.ORIENTATION_LANDSCAPE
+                if (wideTablet) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth().weight(1f),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Box(Modifier.weight(1.15f), contentAlignment = Alignment.Center) { VinylStage(angle = angle) }
+                        Column(Modifier.weight(1f).padding(start = 8.dp)) {
+                            OpSection(vm, question, audioState, playing) { introActive = true }
+                        }
+                    }
+                } else {
+                    VinylStage(angle = angle)
+                    OpSection(vm, question, audioState, playing) { introActive = true }
+                }
+            }
+        }
+        }
+
+        ScoreFloatOverlay(vm)
+        if (vm.isPaused) PauseOverlay(onResume = { vm.resumeGame() }, onQuit = { vm.askQuit() })
+        if (introActive) IntroOverlay(number = introNumber)
+        // 系统返回手势 / 返回键：没开侧栏就开侧栏，已开就收起（不再直接弹退出确认）
+        BackHandler(enabled = true) { vm.askQuit() }
+        ToastHost(vm.toastMessage) { vm.consumeToast() }
+
+        if (vm.quitDialog) {
+            ConfirmDialog(
+                title = "退出本局？",
+                message = "当前进度与得分不会保存，退出后这局作废。",
+                confirmText = "退出",
+                danger = true,
+                onConfirm = { vm.confirmQuit() },
+                onDismiss = { vm.cancelQuit() },
+            )
+        }
+    }
+}
+
+@Composable
+private fun OpSection(
+    vm: GameViewModel,
+    question: Question,
+    audioState: AudioController.State,
+    playing: Boolean,
+    onIntroStart: () -> Unit,
+) {
+                WaveformBars(
+                    active = playing || (vm.playMode == PlayMode.CHORUS && audioState.phase == AudioController.Phase.PLAYING),
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 28.dp).height(30.dp),
+                    barCount = 40,
+                    color = Color.White.copy(alpha = 0.85f),
+                )
+                Spacer(Modifier.height(6.dp))
+
+                // ── 操作区：开始按钮 / 操作药丸 ──
+                Box(Modifier.fillMaxWidth().height(40.dp), contentAlignment = Alignment.Center) {
+                    if (!vm.started) {
+                        GlossPillButton(
+                            text = "▶  开始听歌",
+                            onClick = onIntroStart,
+                            modifier = Modifier.width(196.dp),
+                            height = 40.dp,
+                            textSize = 17.sp,
+                            contentPadding = PaddingValues(horizontal = 16.dp),
+                        )
+                    } else {
+                        Row(
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            StagePill(if (vm.replays > 0) "重听 -15 ×${vm.replays}" else "重听 -15") { vm.replayClip() }
+                            if (!vm.revealed) StagePill("显示选项") { vm.revealOptions() }
+                            if ((vm.currentQuestion?.sources?.size ?: 0) > 1) StagePill("换音源") { vm.switchSource() }
+                        }
+                    }
+                }
+
+                // 提示信息（单行合并）
+                val infoParts = buildList {
+                    if (vm.started && vm.stageHint.isNotBlank() && !vm.revealed) add(vm.stageHint)
+                    if (vm.sourceLine.isNotBlank()) add(vm.sourceLine)
+                }
+                val infoLine = infoParts.joinToString(" · ")
+                Box(Modifier.fillMaxWidth().height(16.dp), contentAlignment = Alignment.Center) {
+                    if (vm.playbackError != null) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text("音源不可用：${vm.playbackError}", color = Color(0xFFFFD3DA), fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            TextButton(text = "重试", onClick = { vm.retryPlayback() })
+                        }
+                    } else if (infoLine.isNotBlank()) {
+                        Text(infoLine, color = Color.White.copy(alpha = 0.72f), fontSize = 10.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center)
+                    }
+                }
+                vm.hintInfo?.let { h ->
+                    Text(
+                        "提示 · 歌手 ${h.artist} · ${h.year?.let { "$it 年" } ?: "年份未知"}",
+                        color = Gloss.Gold,
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        textAlign = TextAlign.Center,
+                        modifier = Modifier
+                            .wrapContentSize()
+                            .clip(RoundedCornerShape(50))
+                            .background(Color(0x33FFD25C))
+                            .padding(horizontal = 12.dp, vertical = 3.dp),
+                    )
+                }
+                Spacer(Modifier.height(4.dp))
+
+                ItemRow(vm)
+                Spacer(Modifier.height(6.dp))
+                OptionsList(vm, question)
+                Spacer(Modifier.height(4.dp))
+}
+
+/** 答题页唱片舞台：均衡器剪影 + 光晕 + 霓虹光环 + 旋转黑胶 + 音符徽标 */
+@Composable
+private fun VinylStage(angle: Float) {
+    Box(
+        modifier = Modifier.fillMaxWidth().height(186.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+
                     // 两侧竖向均衡器剪影
                     Canvas(Modifier.fillMaxWidth().height(132.dp)) {
                         val pattern = floatArrayOf(0.34f, 0.58f, 0.85f, 0.62f, 0.42f)
@@ -579,97 +701,7 @@ private fun QuizStage(
                             modifier = Modifier.size(40.dp),
                         )
                     }
-                }
-
-                WaveformBars(
-                    active = playing || (vm.playMode == PlayMode.CHORUS && audioState.phase == AudioController.Phase.PLAYING),
-                    modifier = Modifier.fillMaxWidth().padding(horizontal = 28.dp).height(30.dp),
-                    barCount = 40,
-                    color = Color.White.copy(alpha = 0.85f),
-                )
-                Spacer(Modifier.height(6.dp))
-
-                // ── 操作区：开始按钮 / 操作药丸 ──
-                Box(Modifier.fillMaxWidth().height(40.dp), contentAlignment = Alignment.Center) {
-                    if (!vm.started) {
-                        GlossPillButton(
-                            text = "▶  开始听歌",
-                            onClick = { if (!introActive) introActive = true },
-                            modifier = Modifier.width(196.dp),
-                            height = 40.dp,
-                            textSize = 17.sp,
-                            contentPadding = PaddingValues(horizontal = 16.dp),
-                        )
-                    } else {
-                        Row(
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            StagePill(if (vm.replays > 0) "重听 -15 ×${vm.replays}" else "重听 -15") { vm.replayClip() }
-                            if (!vm.revealed) StagePill("显示选项") { vm.revealOptions() }
-                            if ((vm.currentQuestion?.sources?.size ?: 0) > 1) StagePill("换音源") { vm.switchSource() }
-                        }
                     }
-                }
-
-                // 提示信息（单行合并）
-                val infoParts = buildList {
-                    if (vm.started && vm.stageHint.isNotBlank() && !vm.revealed) add(vm.stageHint)
-                    if (vm.sourceLine.isNotBlank()) add(vm.sourceLine)
-                }
-                val infoLine = infoParts.joinToString(" · ")
-                Box(Modifier.fillMaxWidth().height(16.dp), contentAlignment = Alignment.Center) {
-                    if (vm.playbackError != null) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Text("音源不可用：${vm.playbackError}", color = Color(0xFFFFD3DA), fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                            TextButton(text = "重试", onClick = { vm.retryPlayback() })
-                        }
-                    } else if (infoLine.isNotBlank()) {
-                        Text(infoLine, color = Color.White.copy(alpha = 0.72f), fontSize = 10.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center)
-                    }
-                }
-                vm.hintInfo?.let { h ->
-                    Text(
-                        "提示 · 歌手 ${h.artist} · ${h.year?.let { "$it 年" } ?: "年份未知"}",
-                        color = Gloss.Gold,
-                        fontSize = 11.sp,
-                        fontWeight = FontWeight.SemiBold,
-                        textAlign = TextAlign.Center,
-                        modifier = Modifier
-                            .align(Alignment.CenterHorizontally)
-                            .clip(RoundedCornerShape(50))
-                            .background(Color(0x33FFD25C))
-                            .padding(horizontal = 12.dp, vertical = 3.dp),
-                    )
-                }
-                Spacer(Modifier.height(4.dp))
-
-                ItemRow(vm)
-                Spacer(Modifier.height(6.dp))
-                OptionsList(vm, question)
-                Spacer(Modifier.height(4.dp))
-            }
-        }
-        }
-
-        ScoreFloatOverlay(vm)
-        if (vm.isPaused) PauseOverlay(onResume = { vm.resumeGame() }, onQuit = { vm.askQuit() })
-        if (introActive) IntroOverlay(number = introNumber)
-        // 系统返回手势 / 返回键：没开侧栏就开侧栏，已开就收起（不再直接弹退出确认）
-        BackHandler(enabled = true) { vm.askQuit() }
-        ToastHost(vm.toastMessage) { vm.consumeToast() }
-
-        if (vm.quitDialog) {
-            ConfirmDialog(
-                title = "退出本局？",
-                message = "当前进度与得分不会保存，退出后这局作废。",
-                confirmText = "退出",
-                danger = true,
-                onConfirm = { vm.confirmQuit() },
-                onDismiss = { vm.cancelQuit() },
-            )
-        }
-    }
 }
 
 @Composable
@@ -1183,23 +1215,39 @@ private fun SmallGlassPill(
 @Composable
 private fun NowLyric(lines: List<com.xune.guesssong.data.LyricLine>, currentMs: Long) {
     val idx = lines.indexOfLast { it.ms <= currentMs }
-    val cur = if (idx >= 0) lines.getOrNull(idx)?.text else null
-    val next = if (idx >= 0) lines.getOrNull(idx + 1)?.text else lines.firstOrNull()?.text
+    // 三行歌词视图：上一行已唱过（暗淡）、当前行正在唱（金色高亮加粗）、下一行待唱（半亮）
+    val prev = if (idx >= 1) lines[idx - 1].text else null
+    val cur = if (idx >= 0) lines.getOrNull(idx)?.text
+        else if (lines.isNotEmpty()) "♪ 高潮回放" else null
+    val next = if (idx >= 0) lines.getOrNull(idx + 1)?.text
+        else lines.firstOrNull()?.text
     Column(
-        modifier = Modifier.fillMaxWidth().height(46.dp),
+        modifier = Modifier.fillMaxWidth().height(72.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center,
     ) {
+        if (prev != null) {
+            Text(
+                prev,
+                color = Color(0xFFFFE8A3).copy(alpha = 0.38f),
+                fontSize = 12.sp,
+                textAlign = TextAlign.Center,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            Spacer(Modifier.height(3.dp))
+        }
         Text(
-            cur ?: "♪ 高潮回放",
-            color = if (cur != null) Color(0xFFFFE8A3) else Color(0xFFFFE8A3).copy(alpha = 0.7f),
-            fontSize = if (cur != null) 17.sp else 14.sp,
+            cur ?: "",
+            color = Color(0xFFFFE8A3),
+            fontSize = 17.sp,
             fontWeight = FontWeight.Black,
             textAlign = TextAlign.Center,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
         )
         if (next != null) {
+            Spacer(Modifier.height(3.dp))
             Text(
                 next,
                 color = Color(0xFFFFE8A3).copy(alpha = 0.62f),

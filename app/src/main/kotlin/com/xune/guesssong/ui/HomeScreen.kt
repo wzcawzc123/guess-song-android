@@ -8,6 +8,7 @@ import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.activity.compose.BackHandler
+import android.content.res.Configuration
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -96,6 +97,7 @@ import com.xune.guesssong.ui.design.Palette
 import com.xune.guesssong.ui.design.WhiteCard
 import com.xune.guesssong.ui.design.rememberStageHaptics
 import com.xune.guesssong.ui.design.StageContentFrame
+import com.xune.guesssong.ui.design.rememberIsTablet
 import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.IconButton
 import top.yukonga.miuix.kmp.basic.InfiniteProgressIndicator
@@ -152,7 +154,10 @@ fun HomeScreen(vm: GameViewModel) {
                     .verticalScroll(rememberScrollState())
                     .overScrollVertical(),
             ) {
-                // 英雄区：大立绘（底部渐隐）+ 左上字标 + 右上设置
+                // 平板横屏：大立绘移到左侧成独立一列，内容列占右侧（否则内容挤中间、两边空）
+                val wideTablet = rememberIsTablet() &&
+                    androidx.compose.ui.platform.LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE
+                val heroBox: @Composable () -> Unit = {
                 Box(Modifier.fillMaxWidth().height(250.dp)) {
                     Image(
                         painter = painterResource(R.drawable.character_06_main_girl_eyes_closed_transparent),
@@ -202,7 +207,8 @@ fun HomeScreen(vm: GameViewModel) {
                         )
                     }
                 }
-
+                }
+                val contentBlock: @Composable () -> Unit = {
                 Column(Modifier.padding(horizontal = 16.dp)) {
                     StartHeroCard { vm.navigate(Screen.Setup) }
                     Spacer(Modifier.height(12.dp))
@@ -240,6 +246,16 @@ fun HomeScreen(vm: GameViewModel) {
                             modifier = Modifier.height(156.dp),
                         )
                     }
+                }
+                }
+                if (wideTablet) {
+                    Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp)) {
+                        Box(Modifier.weight(0.9f).fillMaxHeight(), contentAlignment = Alignment.Center) { heroBox() }
+                        Box(Modifier.weight(1.1f).fillMaxHeight()) { contentBlock() }
+                    }
+                } else {
+                    heroBox()
+                    contentBlock()
                 }
             }
         }
@@ -915,36 +931,33 @@ fun PrepOverlay(text: String) {
         contentAlignment = Alignment.Center,
     ) {
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            Box(contentAlignment = Alignment.Center) {
-                // 金色波形动效（素材来自 airbnb/lottie-android 官方测试集，已过 Android 解析验证）
-                val wave by rememberLottieComposition(LottieCompositionSpec.Asset("lottie/lottie_06_loading_notes.json"))
-                LottieAnimation(
-                    composition = wave,
-                    iterations = LottieConstants.IterateForever,
-                    modifier = Modifier.size(340.dp),
-                    contentScale = ContentScale.Fit,
-                )
-                // 声波弧叠在 Lottie 之上、唱片之下
-                PrepWaveArc(phase = beatT, modifier = Modifier.size(320.dp))
-                Box(
+            // 唱片本体：外围波形动效已去掉，只保留唱片旋转
+            Box(
+                modifier = Modifier
+                    .size(132.dp)
+                    .background(
+                        Brush.radialGradient(listOf(Palette.Mint.copy(alpha = 0.20f), Color.Transparent)),
+                        CircleShape,
+                    ),
+                contentAlignment = Alignment.Center,
+            ) {
+                Image(
+                    painter = painterResource(R.drawable.element_05_vinyl_record_big),
+                    contentDescription = null,
+                    contentScale = ContentScale.Crop,
                     modifier = Modifier
-                        .size(132.dp)
-                        .background(
-                            Brush.radialGradient(listOf(Palette.Mint.copy(alpha = 0.20f), Color.Transparent)),
-                            CircleShape,
-                        ),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Image(
-                        painter = painterResource(R.drawable.element_05_vinyl_record_big),
-                        contentDescription = null,
-                        contentScale = ContentScale.Crop,
-                        modifier = Modifier
-                            .size(118.dp)
-                            .graphicsLayer { rotationZ = vinylAngle },
-                    )
-                }
+                        .size(118.dp)
+                        .graphicsLayer { rotationZ = vinylAngle },
+                )
             }
+            // 音符：缩小后放在唱片正下方
+            Spacer(Modifier.height(10.dp))
+            Image(
+                painter = painterResource(R.drawable.element_08_music_note_teal),
+                contentDescription = null,
+                colorFilter = ColorFilter.tint(Color.White.copy(alpha = 0.9f)),
+                modifier = Modifier.size(26.dp),
+            )
             Spacer(Modifier.height(30.dp))
             PrepOptionCards(phase = beatT)
             Spacer(Modifier.height(26.dp))
