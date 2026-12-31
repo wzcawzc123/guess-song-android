@@ -78,7 +78,7 @@ fun HistoryScreen(vm: GameViewModel) {
                 modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 6.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                GlassCircleButton(size = 40.dp, background = Color(0xE6FFFFFF), borderColor = Color.White, onClick = { vm.navigate(Screen.Home) }) {
+                GlassCircleButton(size = 40.dp, background = Color(0xE6FFFFFF), borderColor = Color.White, onClick = { vm.goBack() }) {
                     ChevronGlyph(color = Color(0xFF0E5562), modifier = Modifier.size(18.dp), pointLeft = true)
                 }
                 Text(

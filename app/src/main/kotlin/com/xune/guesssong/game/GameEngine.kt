@@ -121,7 +121,7 @@ class GameEngine(
                         chosen += pickUnseen(pools[key].orEmpty(), QUESTIONS_PER_RUN - chosen.size, seen, picked, request.mode, rng)
                     }
                 }
-                if (chosen.size < QUESTIONS_PER_RUN) throw GameException("曲库里没出过的歌不够一局了，重置出歌记录再来")
+                if (chosen.size < MIN_QUESTIONS) throw GameException("曲库里没出过的歌不够一局了（至少需要 $MIN_QUESTIONS 首），重置出歌记录再来")
                 planned = chosen.shuffled(rng).map { Planned(it, all) }
                 label = "全曲库混搭"
             }
@@ -131,7 +131,10 @@ class GameEngine(
                 val displayName = info?.label ?: request.categoryKey
                 if (pool.isEmpty()) throw GameException("曲库「$displayName」载入失败：网关没有返回曲目，请检查服务器地址与 API Key")
                 val picks = pickUnseen(pool, QUESTIONS_PER_RUN, seen, picked, request.mode, rng)
-                if (picks.size < QUESTIONS_PER_RUN) throw GameException("这个曲库里没出过的歌凑不齐一局了，重置出歌记录或换个分类试试")
+                // 题量提到 20 后，小曲池分类（如 90 年代 101 首）出过多局后会不够 20 首。
+                // 这里放宽到「有多少出多少」，只要够 MIN_QUESTIONS 就照常开局，
+                // 不再因为差几首就整局开不了。
+                if (picks.size < MIN_QUESTIONS) throw GameException("这个曲库里没出过的歌凑不齐一局了（至少需要 $MIN_QUESTIONS 首），重置出歌记录或换个分类试试")
                 planned = picks.map { Planned(it, pool) }
                 label = displayName
             }
@@ -271,7 +274,7 @@ class GameEngine(
             cursor++
             if (!progressed) break
         }
-        if (chosen.size < QUESTIONS_PER_RUN) throw GameException("这个组合里没出过的歌凑不齐一局，重置出歌记录或多加几位歌手试试")
+        if (chosen.size < MIN_QUESTIONS) throw GameException("这个组合里没出过的歌凑不齐一局（至少需要 $MIN_QUESTIONS 首），重置出歌记录或多加几位歌手试试")
 
         val defaultName = if (artists.size <= 3) artists.joinToString("、") else "${artists[0]} 等 ${artists.size} 位歌手混搭"
         var label = request.comboName?.trim()?.takeIf { it.isNotEmpty() } ?: defaultName
@@ -380,7 +383,11 @@ class GameEngine(
      * 复习局：从错题本 / 收藏 / 混合里随机抽题（最多 10 题），不计分、不写战绩、不标记已出。
      * 答对错题本里的歌会把它移出错题本。
      */
-    suspend fun buildReviewRun(mode: ReviewMode, status: ((String) -> Unit)? = null): Run {
+    suspend fun buildReviewRun(
+        mode: ReviewMode,
+        gameMode: GameMode = GameMode.TITLE,
+        status: ((String) -> Unit)? = null,
+    ): Run {
         val game = store.state.value
         val sourceList = when (mode) {
             ReviewMode.WRONG -> game.wrongBook
@@ -399,7 +406,8 @@ class GameEngine(
         status?.invoke("正在准备复习题…")
         val questions = mutableListOf<Question>()
         for (item in songs) {
-            val q = prepareQuestion(item.song, pools, Difficulty.EASY, questions.size) ?: continue
+            // 关键：把当前玩法传进去，否则复习局永远按猜歌名出题（与用户玩法不符）
+            val q = prepareQuestion(item.song, pools, Difficulty.EASY, questions.size, gameMode) ?: continue
             if (q.options.size >= 2) questions += q
         }
         if (questions.isEmpty()) throw GameException("这些歌曲暂时没有可用音源，稍后再试")
@@ -408,6 +416,7 @@ class GameEngine(
             label = mode.label,
             categoryKey = mode.key,
             difficulty = Difficulty.EASY,
+            mode = gameMode,
             questions = questions,
             review = true,
             reviewMode = mode,
@@ -547,7 +556,10 @@ class GameEngine(
     }
 
     companion object {
-        const val QUESTIONS_PER_RUN = 10
+        const val QUESTIONS_PER_RUN = 20
+
+        /** 一局最少出几题：曲池不够 20 首时的兜底下限 */
+        const val MIN_QUESTIONS = 8
         const val POOL_PAGE_SIZE = 100
         const val POOL_PAGES_PER_CATEGORY = 3
 

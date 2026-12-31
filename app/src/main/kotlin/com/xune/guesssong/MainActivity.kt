@@ -111,7 +111,11 @@ private fun GuessSongApp(vm: GameViewModel) {
                     confirmExitApp = true
                 }
             }
-            else -> vm.navigate(Screen.Home)
+            // 其余页面逐级回退到「上一级」，栈空了自然落到首页
+            else -> {
+                val back = vm.goBack()
+                if (!back) confirmExitApp = true
+            }
         }
     }
     // 二次确认：只在首页、且已触发过一次返回时显示

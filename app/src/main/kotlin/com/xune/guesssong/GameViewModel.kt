@@ -5,6 +5,7 @@ import android.os.SystemClock
 import android.provider.Settings
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.Color
@@ -110,11 +111,36 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
     fun consumeToast() { toastMessage = null }
     fun toast(msg: String) { toastMessage = msg }
 
+    /**
+     * 导航栈：记录从哪儿来的，返回时回到「上一级」而不是一律回首页。
+     * 例：首页 → 个人中心 → 服务器设置，返回键逐级往回退。
+     */
+    private val backStack = mutableStateListOf<Screen>()
+
     fun navigate(target: Screen) {
         if (target != Screen.Game) {
             if (target != Screen.Lists) stopPreview()
         }
+        // 同页不重复入栈；进游戏局不记录（返回是「退出本局」而不是回上一页）
+        if (target != screen && target != Screen.Game) {
+            backStack.add(screen)
+        }
         screen = target
+    }
+
+    /**
+     * 返回上一级：栈里有就回退，没有就回首页。
+     * 返回首页时由调用方决定要不要弹「退出应用？」确认。
+     */
+    fun goBack(): Boolean {
+        val prev = backStack.removeLastOrNull()
+        if (prev == null) {
+            screen = Screen.Home
+            return false
+        }
+        if (prev != Screen.Game && prev != Screen.Lists) stopPreview()
+        screen = prev
+        return true
     }
 
     // ---------- 首页 ----------
@@ -318,7 +344,8 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
             preparing = true
             prepText = "正在准备${mode.label}题…"
             try {
-                val run = engine.buildReviewRun(mode) { msg -> prepText = msg }
+                // 复习局沿用当前玩法（猜歌名/猜歌手/猜年代），不能一律按猜歌名出题
+                val run = engine.buildReviewRun(mode, gameMode) { msg -> prepText = msg }
                 preparing = false
                 enterRun(run)
             } catch (e: Exception) {

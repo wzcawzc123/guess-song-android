@@ -102,7 +102,7 @@ fun ListsScreen(vm: GameViewModel) {
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Box(
-                        modifier = Modifier.padding(start = 24.dp).size(40.dp).clip(CircleShape).background(Color(0xE6FFFFFF)).border(1.dp, Color.White, CircleShape).stageClickable(scaleTo = 0.92f) { vm.navigate(Screen.Home) },
+                        modifier = Modifier.padding(start = 24.dp).size(40.dp).clip(CircleShape).background(Color(0xE6FFFFFF)).border(1.dp, Color.White, CircleShape).stageClickable(scaleTo = 0.92f) { vm.goBack() },
                         contentAlignment = Alignment.Center,
                     ) {
                         ChevronGlyph(color = Color(0xFF0E5562), modifier = Modifier.size(18.dp), pointLeft = true)
@@ -138,30 +138,6 @@ fun ListsScreen(vm: GameViewModel) {
                     Text(
                         "复习局与普通局玩法一致，但 HUD 会标注「复习局 · 不计分」：不计分、不写战绩；答对错题会把它移出错题本。",
                         color = Color(0xFF4A7A74), fontSize = 12.sp, lineHeight = 17.sp,
-                    )
-                }
-            }
-            item(key = "reset") {
-                // 出歌记录重置入口
-                Row(
-                    modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(Color(0xE6FFFFFF)).border(1.dp, Color(0x33FFFFFF), RoundedCornerShape(16.dp)).padding(horizontal = 14.dp, vertical = 10.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Column(Modifier.weight(1f)) {
-                        Text("已出歌曲 ${state.seen.size} 首", color = Color(0xFF11433F), fontSize = 13.sp, fontWeight = FontWeight.Bold)
-                        Text("出过的歌不会重复 · 重置后重新开始", color = Color(0xFF6E9A94), fontSize = 11.sp)
-                    }
-                    Text(
-                        "重置",
-                        color = Color(0xFFD95270),
-                        fontSize = 13.sp,
-                        fontWeight = FontWeight.Bold,
-                        modifier = Modifier
-                            .clip(RoundedCornerShape(50))
-                            .background(Color(0xFFFFE0E6))
-                            .border(1.dp, Color(0xFFD95270), RoundedCornerShape(50))
-                            .stageClickable(scaleTo = 0.95f) { vm.resetSeen() }
-                            .padding(horizontal = 14.dp, vertical = 8.dp),
                     )
                 }
             }
@@ -223,7 +199,7 @@ private fun ReviewEntryCard(label: String, count: Int, modifier: Modifier = Modi
             .clip(shape)
             .background(if (enabled) Color.White.copy(alpha = 0.05f) else Color.White.copy(alpha = 0.02f))
             .border(1.dp, if (enabled) Color(0xFFD8EFE8) else Color(0xFFD8EFE8), shape)
-            .clickable(enabled = enabled, onClick = onClick)
+            .stageClickable(enabled = enabled, scaleTo = 0.96f) { onClick() }
             .padding(vertical = 10.dp, horizontal = 8.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {

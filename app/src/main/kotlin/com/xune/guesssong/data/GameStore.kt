@@ -274,8 +274,12 @@ class GameStore(context: Context) {
         const val MAX_COMBOS = 10
         const val MAX_LIST = 200
         const val POOL_TTL_MS = 7L * 24 * 3600 * 1000
-        /** 与网关 chorus.js 的算法版本对齐；不一致的缓存直接作废重建 */
-        const val CHORUS_VERSION = 5
+        /**
+         * 与网关 chorus.js 的算法版本对齐；不一致的缓存直接作废重建。
+         * v6：曲池元数据新增 release_year（猜年代玩法必需），
+         *     v5 及更早的缓存里没有这个字段，会被误判成「无年份」而开不了局。
+         */
+        const val CHORUS_VERSION = 6
 
         fun comboKey(artists: Collection<String>): String = artists.map { SongText.normalize(it) }.sorted().joinToString("|")
     }

@@ -86,6 +86,8 @@ data class GatewayTrack(
     val artist: String,
     val album: String = "",
     @SerialName("duration_ms") val durationMs: Long? = null,
+    /** 发行年份：网关 /tracks 会带上（猜年代玩法必需） */
+    @SerialName("release_year") val releaseYear: Int? = null,
     val language: String = "",
     val category: String = "",
     @SerialName("cover_url") val coverUrl: String = "",
@@ -158,6 +160,7 @@ fun GatewayTrack.toSong(fallbackCategory: String? = null): Song = Song(
     externalUrl = externalUrl,
     qqMusicUrl = qqMusicUrl,
     durationMs = durationMs,
+    releaseYear = releaseYear,
     chorusStartMs = chorusStartMs,
     chorusEndMs = chorusEndMs,
     provider = Song.PROVIDER_GATEWAY,

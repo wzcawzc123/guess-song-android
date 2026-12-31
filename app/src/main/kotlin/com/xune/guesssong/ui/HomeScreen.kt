@@ -7,6 +7,7 @@ import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -355,6 +356,8 @@ private fun MoreTile(label: String, iconRes: Int, modifier: Modifier = Modifier,
 @Composable
 fun SetupScreen(vm: GameViewModel) {
     var picker by remember { mutableStateOf(false) }
+    // 分类弹层开着时，返回键只关弹层，不要连带退回上一级页面
+    BackHandler(enabled = picker) { picker = false }
     Box(Modifier.fillMaxSize()) {
         SkyBackdrop()
         Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing)) {
@@ -366,7 +369,7 @@ fun SetupScreen(vm: GameViewModel) {
                     size = 40.dp,
                     background = Color(0xE6FFFFFF),
                     borderColor = Color.White,
-                    onClick = { vm.navigate(Screen.Home) },
+                    onClick = { vm.goBack() },
                 ) {
                     ChevronGlyph(color = Color(0xFF0E5562), modifier = Modifier.size(18.dp), pointLeft = true)
                 }
@@ -382,7 +385,7 @@ fun SetupScreen(vm: GameViewModel) {
                     size = 40.dp,
                     background = Color(0xE6FFFFFF),
                     borderColor = Color.White,
-                    onClick = { vm.navigate(Screen.Home) },
+                    onClick = { vm.goBack() },
                 ) {
                     Image(painter = painterResource(R.drawable.icon_01_home), contentDescription = "回首页", modifier = Modifier.size(22.dp))
                 }
