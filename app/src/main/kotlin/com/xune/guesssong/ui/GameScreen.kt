@@ -460,6 +460,8 @@ private fun QuizStage(
                         Text(sub, color = Color.White.copy(alpha = 0.78f), fontSize = 10.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
                 }
+                // 右侧外层与左侧（24+40=64dp）等宽，让中间标题精确居中
+                Box(Modifier.width(64.dp), contentAlignment = Alignment.CenterEnd) {
                 GlassCircleButton(
                     size = 44.dp,
                     background = Color(0xCCFFFFFF),
@@ -470,6 +472,7 @@ private fun QuizStage(
                         Box(Modifier.width(4.dp).height(15.dp).clip(RoundedCornerShape(2.dp)).background(Gloss.Ink))
                         Box(Modifier.width(4.dp).height(15.dp).clip(RoundedCornerShape(2.dp)).background(Gloss.Ink))
                     }
+                }
                 }
             }
 
@@ -868,7 +871,7 @@ private fun OptionsList(vm: GameViewModel, question: Question) {
                             textDecoration = if (eliminated && !answered) TextDecoration.LineThrough else null,
                         )
                     } else {
-                        MaskedBars(color = Color(0xFF3CBCAC), modifier = Modifier.fillMaxWidth().height(22.dp))
+                        MaskedBars(color = Color(0xFF3CBCAC), modifier = Modifier.fillMaxWidth().height(22.dp).padding(end = 42.dp))
                     }
                 }
                 when {
@@ -1104,34 +1107,36 @@ private fun CorrectPage(
 
                 Spacer(Modifier.height(10.dp))
                 // 收藏 / 分享 / 外链
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.Center,
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    SmallGlassPill(
-                        text = if (favorite) "已收藏" else "收藏",
-                        iconRes = if (favorite) R.drawable.icon_08_heart else R.drawable.icon_35_heart_pink,
-                        active = favorite,
-                    ) {
-                        haptics.select()
-                        val on = vm.toggleFavorite(song)
-                        if (on) StageSound.play(context, R.raw.sound_08_favorite_sparkle)
-                    }
-                    Spacer(Modifier.width(8.dp))
-                    SmallGlassPill(text = "分享", iconRes = R.drawable.icon_22_share) {
-                        shareSong(context, "我在《听歌猜歌名》答对了《${song.title}》—— ${song.artist}")
-                    }
-                    if (song.externalUrl.isNotBlank()) {
-                        Spacer(Modifier.width(8.dp))
-                        SmallGlassPill(text = "网易云", iconRes = R.drawable.ic_netease_cloud_music, tint = null) {
-                            runCatching { uriHandler.openUri(song.externalUrl) }
-                        }
-                    }
-                }
                 Spacer(Modifier.height(8.dp))
             }
 
+            // 收藏/分享固定在底部按钮上方，不随内容滚动，避免被裁半截
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.Center,
+                verticalAlignment = Alignment.CenterVertically,
+                ) {
+                SmallGlassPill(
+                    text = if (favorite) "已收藏" else "收藏",
+                    iconRes = if (favorite) R.drawable.icon_08_heart else R.drawable.icon_35_heart_pink,
+                    active = favorite,
+                ) {
+                    haptics.select()
+                    val on = vm.toggleFavorite(song)
+                    if (on) StageSound.play(context, R.raw.sound_08_favorite_sparkle)
+            }
+                Spacer(Modifier.width(8.dp))
+                SmallGlassPill(text = "分享", iconRes = R.drawable.icon_22_share) {
+                    shareSong(context, "我在《听歌猜歌名》答对了《${song.title}》—— ${song.artist}")
+            }
+                if (song.externalUrl.isNotBlank()) {
+                    Spacer(Modifier.width(8.dp))
+                    SmallGlassPill(text = "网易云", iconRes = R.drawable.ic_netease_cloud_music, tint = null) {
+                        runCatching { uriHandler.openUri(song.externalUrl) }
+                    }
+            }
+                }
+            Spacer(Modifier.height(6.dp))
             GlossPillButton(
                 text = if (run.isLast || outcome.summary != null) "查看结算  ▶" else "下一题  ▶",
                 onClick = { vm.next() },
@@ -1513,30 +1518,32 @@ private fun WrongPage(
                 Spacer(Modifier.height(10.dp))
 
                 // 收藏 / 完整版
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.Center,
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    SmallGlassPill(
-                        text = if (favorite) "已收藏" else "收藏歌曲",
-                        iconRes = if (favorite) R.drawable.icon_08_heart else R.drawable.icon_35_heart_pink,
-                        active = favorite,
-                    ) {
-                        haptics.select()
-                        val on = vm.toggleFavorite(song)
-                        if (on) StageSound.play(context, R.raw.sound_08_favorite_sparkle)
-                    }
-                    if (song.externalUrl.isNotBlank()) {
-                        Spacer(Modifier.width(8.dp))
-                        SmallGlassPill(text = "听完整版", iconRes = R.drawable.ic_netease_cloud_music, tint = null) {
-                            runCatching { uriHandler.openUri(song.externalUrl) }
-                        }
-                    }
-                }
                 Spacer(Modifier.height(8.dp))
             }
 
+            // 收藏/分享固定在底部按钮上方，不随内容滚动，避免被裁半截
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.Center,
+                verticalAlignment = Alignment.CenterVertically,
+                ) {
+                SmallGlassPill(
+                    text = if (favorite) "已收藏" else "收藏歌曲",
+                    iconRes = if (favorite) R.drawable.icon_08_heart else R.drawable.icon_35_heart_pink,
+                    active = favorite,
+                ) {
+                    haptics.select()
+                    val on = vm.toggleFavorite(song)
+                    if (on) StageSound.play(context, R.raw.sound_08_favorite_sparkle)
+            }
+                if (song.externalUrl.isNotBlank()) {
+                    Spacer(Modifier.width(8.dp))
+                    SmallGlassPill(text = "听完整版", iconRes = R.drawable.ic_netease_cloud_music, tint = null) {
+                        runCatching { uriHandler.openUri(song.externalUrl) }
+                    }
+            }
+                }
+            Spacer(Modifier.height(6.dp))
             GlossPillButton(
                 text = if (run.isLast || outcome.summary != null) "查看结算  ▶" else "下一题  ▶",
                 onClick = { vm.next() },
