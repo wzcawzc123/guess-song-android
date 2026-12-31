@@ -5,7 +5,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -13,39 +12,30 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import android.content.res.Configuration
 
 /**
- * 平板适配：判定当前是否是大屏设备。
- *
- * 阈值用 600dp（Android 官方对「中等/大屏」的分界）：
- * 手机竖屏约 360dp，横屏手机约 720×360 dp（短边仍是 360dp），
- * 平板无论横竖短边都在 600dp 以上，所以按 screenWidthDp 判横屏平板不会误判。
+ * 平板判定：短边 ≥ 600dp 即平板（Android 官方大小屏分界）。
+ * 手机竖屏约 360dp、横屏约 720×360dp，短边都是 360dp，不会误判。
  */
 @Composable
 fun rememberIsTablet(): Boolean {
-    val config = LocalConfiguration.current
-    return config.screenWidthDp >= 600
+    val c = LocalConfiguration.current
+    return minOf(c.screenWidthDp, c.screenHeightDp) >= 600
+}
+
+/** 平板横屏（宽屏大屏）：如 1280×800dp、1920×1200dp */
+@Composable
+fun rememberTabletLandscape(): Boolean {
+    val c = LocalConfiguration.current
+    return rememberIsTablet() && c.screenWidthDp >= 900 && c.orientation == Configuration.ORIENTATION_LANDSCAPE
 }
 
 /**
- * 内容限宽容器：平板上把内容收进一条最大宽度的列里并居中，
- * 两侧留白由页面自己的满宽背景层填充。
+ * 内容限宽容器：背景层保持满宽，内容列居中。
  *
- * 为什么必须在「内容列」这一层限宽，而不是给滚动容器限宽：
- * 11 个页面用的是 verticalScroll，滚动容器若仍满宽，
- * 惯性区、overscroll 边缘、滚动条位置都会贴着屏幕边，手感不对。
- *
- * 用法：
- * ```
- * Box(Modifier.fillMaxSize()) {
- *     SkyBackdrop()                       // 背景保持满宽
- *     StageContentFrame {                 // 内容限宽居中
- *         Column(Modifier.fillMaxSize().windowInsetsPadding(...)) { ... }
- *     }
- * }
- * ```
- *
- * @param maxWidth 内容最大宽度。手机竖屏（<600dp）时该约束不生效，因为屏幕本来就窄于它。
+ * 平板横屏放宽到 960dp（页面自己还会按需全宽分区），
+ * 平板竖屏 720dp，手机不限宽（本来就没那么宽）。
  */
 @Composable
 fun StageContentFrame(
@@ -53,6 +43,12 @@ fun StageContentFrame(
     maxWidth: Dp = 640.dp,
     content: @Composable ColumnScope.() -> Unit,
 ) {
+    val c = LocalConfiguration.current
+    val effectiveMax = when {
+        rememberTabletLandscape() -> maxOf(maxWidth, 1120.dp)
+        rememberIsTablet() -> maxOf(maxWidth, 720.dp)
+        else -> maxWidth
+    }
     Box(
         modifier = modifier.fillMaxSize(),
         contentAlignment = Alignment.TopCenter,
@@ -60,7 +56,7 @@ fun StageContentFrame(
         Column(
             modifier = Modifier
                 .fillMaxHeight()
-                .widthIn(max = maxWidth),
+                .widthIn(max = effectiveMax),
             content = content,
         )
     }

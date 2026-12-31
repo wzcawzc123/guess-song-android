@@ -45,6 +45,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.wrapContentSize
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
@@ -124,6 +125,7 @@ import com.xune.guesssong.ui.design.LightSeekBar
 import com.xune.guesssong.ui.design.rememberStageHaptics
 import com.xune.guesssong.ui.design.StageContentFrame
 import com.xune.guesssong.ui.design.rememberIsTablet
+import com.xune.guesssong.ui.design.rememberTabletLandscape
 import top.yukonga.miuix.kmp.basic.InfiniteProgressIndicator
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.basic.TextButton
@@ -425,12 +427,12 @@ private fun QuizStage(
             modifier = Modifier.align(Alignment.TopEnd).padding(end = 14.dp, top = 196.dp).size(38.dp).graphicsLayer { alpha = 0.5f; rotationZ = 16f },
         )
 
-        StageContentFrame {
+        val tabletWide = rememberTabletLandscape()
         Column(
             modifier = Modifier
                 .fillMaxSize()
                 .windowInsetsPadding(WindowInsets.safeDrawing)
-                .padding(horizontal = 16.dp),
+                .padding(horizontal = if (tabletWide) 48.dp else 16.dp),
             verticalArrangement = Arrangement.Center,
         ) {
             // ── 顶栏 ──
@@ -534,8 +536,8 @@ private fun QuizStage(
                         modifier = Modifier.fillMaxWidth().weight(1f),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        Box(Modifier.weight(1.15f), contentAlignment = Alignment.Center) { VinylStage(angle = angle) }
-                        Column(Modifier.weight(1f).padding(start = 8.dp)) {
+                        Box(Modifier.weight(1.05f), contentAlignment = Alignment.Center) { VinylStage(angle = angle) }
+                        Column(Modifier.weight(1.25f).padding(start = 24.dp)) {
                             OpSection(vm, question, audioState, playing) { introActive = true }
                         }
                     }
@@ -544,7 +546,6 @@ private fun QuizStage(
                     OpSection(vm, question, audioState, playing) { introActive = true }
                 }
             }
-        }
         }
 
         ScoreFloatOverlay(vm)
@@ -577,7 +578,7 @@ private fun OpSection(
 ) {
                 WaveformBars(
                     active = playing || (vm.playMode == PlayMode.CHORUS && audioState.phase == AudioController.Phase.PLAYING),
-                    modifier = Modifier.fillMaxWidth().padding(horizontal = 28.dp).height(30.dp),
+                    modifier = Modifier.fillMaxWidth(0.6f).widthIn(max = 320.dp).height(30.dp),
                     barCount = 40,
                     color = Color.White.copy(alpha = 0.85f),
                 )
@@ -647,8 +648,9 @@ private fun OpSection(
 /** 答题页唱片舞台：均衡器剪影 + 光晕 + 霓虹光环 + 旋转黑胶 + 音符徽标 */
 @Composable
 private fun VinylStage(angle: Float) {
+    val tabletWide = rememberTabletLandscape()
     Box(
-        modifier = Modifier.fillMaxWidth().height(186.dp),
+        modifier = Modifier.fillMaxWidth().height(if (tabletWide) 300.dp else 186.dp),
         contentAlignment = Alignment.Center,
     ) {
 
@@ -674,14 +676,14 @@ private fun VinylStage(angle: Float) {
                     }
                     // 光晕
                     Box(
-                        Modifier.size(196.dp).clip(CircleShape).background(
+                        Modifier.size(if (tabletWide) 268.dp else 196.dp).clip(CircleShape).background(
                             Brush.radialGradient(
                                 listOf(Color(0x665FF2E6), Color(0x225FF2E6), Color.Transparent),
                             ),
                         ),
                     )
                     // 霓虹光环
-                    Canvas(Modifier.size(184.dp)) {
+                    Canvas(Modifier.size(if (tabletWide) 252.dp else 184.dp)) {
                         drawCircle(Color(0x337DF6EA), style = Stroke(16.dp.toPx()))
                         drawCircle(Color(0x997DF6EA), style = Stroke(6.dp.toPx()))
                         drawCircle(Color(0xFFE9FFFD), style = Stroke(1.6.dp.toPx()))
@@ -690,12 +692,12 @@ private fun VinylStage(angle: Float) {
                         painter = painterResource(R.drawable.element_05_vinyl_record_big),
                         contentDescription = null,
                         contentScale = ContentScale.Fit,
-                        modifier = Modifier.size(174.dp).graphicsLayer { rotationZ = angle },
+                        modifier = Modifier.size(if (tabletWide) 240.dp else 174.dp).graphicsLayer { rotationZ = angle },
                     )
                     // 中心不显示专辑封面（会漏题）：唱片随播放持续旋转，中心是旋转的音符徽标
                     Box(
                         modifier = Modifier
-                            .size(86.dp)
+                            .size(if (tabletWide) 116.dp else 86.dp)
                             .graphicsLayer { rotationZ = angle }
                             .clip(CircleShape)
                             .background(Brush.radialGradient(listOf(Color(0xFF19A0AE), Color(0xFF0C6E7E))))

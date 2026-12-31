@@ -98,6 +98,7 @@ import com.xune.guesssong.ui.design.WhiteCard
 import com.xune.guesssong.ui.design.rememberStageHaptics
 import com.xune.guesssong.ui.design.StageContentFrame
 import com.xune.guesssong.ui.design.rememberIsTablet
+import com.xune.guesssong.ui.design.rememberTabletLandscape
 import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.IconButton
 import top.yukonga.miuix.kmp.basic.InfiniteProgressIndicator
@@ -143,7 +144,6 @@ fun HomeScreen(vm: GameViewModel) {
         val enter = remember { Animatable(0f) }
         LaunchedEffect(Unit) { enter.animateTo(1f, tween(520, easing = FastOutSlowInEasing)) }
         val enterOffset = with(androidx.compose.ui.platform.LocalDensity.current) { 18.dp.toPx() }
-        StageContentFrame {
         Column(
             modifier = Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing)
                 .graphicsLayer { alpha = enter.value; translationY = (1f - enter.value) * enterOffset },
@@ -155,10 +155,9 @@ fun HomeScreen(vm: GameViewModel) {
                     .overScrollVertical(),
             ) {
                 // 平板横屏：大立绘移到左侧成独立一列，内容列占右侧（否则内容挤中间、两边空）
-                val wideTablet = rememberIsTablet() &&
-                    androidx.compose.ui.platform.LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE
+                val wideTablet = rememberTabletLandscape()
                 val heroBox: @Composable () -> Unit = {
-                Box(Modifier.fillMaxWidth().height(250.dp)) {
+                Box(Modifier.fillMaxWidth().height(if (wideTablet) 520.dp else 250.dp)) {
                     Image(
                         painter = painterResource(R.drawable.character_06_main_girl_eyes_closed_transparent),
                         contentDescription = "音乐向导",
@@ -166,15 +165,15 @@ fun HomeScreen(vm: GameViewModel) {
                         alignment = Alignment.TopEnd,
                         modifier = Modifier
                             .align(Alignment.TopEnd)
-                            .fillMaxWidth(0.78f)
-                            .height(336.dp)
+                            .fillMaxWidth(if (wideTablet) 1f else 0.78f)
+                            .height(if (wideTablet) 620.dp else 336.dp)
                             .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
                             .drawWithContent {
                                 drawContent()
                                 drawRect(
                                     brush = Brush.verticalGradient(
                                         0f to Color.Black,
-                                        0.60f to Color.Black,
+                                        (if (wideTablet) 0.15f else 0.60f) to Color.Black,
                                         1f to Color.Transparent,
                                     ),
                                     blendMode = BlendMode.DstIn,
@@ -238,6 +237,7 @@ fun HomeScreen(vm: GameViewModel) {
                         MoreTile("个人中心", R.drawable.icon_04_settings, Modifier.weight(1f)) { vm.navigate(Screen.Settings) }
                     }
                     Spacer(Modifier.height(4.dp))
+                    if (!rememberTabletLandscape())
                     Box(Modifier.fillMaxWidth().height(128.dp), contentAlignment = Alignment.BottomCenter) {
                         Image(
                             painter = painterResource(R.drawable.character_10_chibi_cheer_sticks_transparent),
@@ -249,16 +249,19 @@ fun HomeScreen(vm: GameViewModel) {
                 }
                 }
                 if (wideTablet) {
-                    Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp)) {
-                        Box(Modifier.weight(0.9f).fillMaxHeight(), contentAlignment = Alignment.Center) { heroBox() }
-                        Box(Modifier.weight(1.1f).fillMaxHeight()) { contentBlock() }
+                    // 平板横屏：左 38% 大立绘 + Logo，右 62% 全功能卡片区，铺满整屏不浪费两侧
+                    Row(
+                        modifier = Modifier.fillMaxWidth().fillMaxHeight().padding(horizontal = 28.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Box(Modifier.weight(0.85f).fillMaxHeight()) { heroBox() }
+                        Box(Modifier.weight(1.35f).fillMaxHeight(), contentAlignment = Alignment.Center) { contentBlock() }
                     }
                 } else {
                     heroBox()
                     contentBlock()
                 }
             }
-        }
         }
         if (showReset) {
             ConfirmDialog(
@@ -379,8 +382,11 @@ fun SetupScreen(vm: GameViewModel) {
     BackHandler(enabled = picker) { picker = false }
     Box(Modifier.fillMaxSize()) {
         SkyBackdrop()
-        StageContentFrame {
-        Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing)) {
+        val tabletWide = rememberTabletLandscape()
+        Column(
+            modifier = Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing)
+                .padding(horizontal = if (tabletWide) 56.dp else 0.dp),
+        ) {
             Row(
                 modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 6.dp),
                 verticalAlignment = Alignment.CenterVertically,
@@ -478,7 +484,6 @@ fun SetupScreen(vm: GameViewModel) {
                     },
                 )
             }
-        }
         }
         ToastHost(vm.toastMessage) { vm.consumeToast() }
         if (vm.preparing) PrepOverlay(vm.prepText)
