@@ -26,6 +26,10 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
@@ -36,6 +40,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
 import androidx.core.view.WindowCompat
 import androidx.core.content.ContextCompat
+import com.xune.guesssong.ui.ConfirmDialog
 import com.xune.guesssong.ui.GameScreen
 import com.xune.guesssong.ui.design.Palette
 import com.xune.guesssong.ui.GuessSongTheme
@@ -74,6 +79,7 @@ class MainActivity : ComponentActivity() {
 private fun GuessSongApp(vm: GameViewModel) {
     val context = LocalContext.current
     val view = LocalView.current
+    val activity = context as? android.app.Activity
     // 浅色游戏大厅使用深色系统图标，深色答题舞台切回浅色系统图标。
     SideEffect {
         val controller = WindowCompat.getInsetsController((view.context as android.app.Activity).window, view)
@@ -92,11 +98,33 @@ private fun GuessSongApp(vm: GameViewModel) {
         }
     }
 
-    BackHandler(enabled = vm.screen != Screen.Home) {
+    // 返回键：游戏局弹「退出本局？」；二级页面回大厅；
+    // 大厅再按一次返回才退出应用，且首次要二次确认（防误触）。
+    var confirmExitApp by remember { mutableStateOf(false) }
+    BackHandler(enabled = true) {
         when (vm.screen) {
             Screen.Game -> vm.askQuit()
+            Screen.Home -> {
+                if (confirmExitApp) {
+                    activity?.finishAffinity()
+                } else {
+                    confirmExitApp = true
+                }
+            }
             else -> vm.navigate(Screen.Home)
         }
+    }
+    // 二次确认：只在首页、且已触发过一次返回时显示
+    if (confirmExitApp && vm.screen == Screen.Home) {
+        ConfirmDialog(
+            title = "退出应用？",
+            message = "再按一次返回退出「听歌猜歌名」。",
+            confirmText = "退出",
+            dismissText = "取消",
+            danger = true,
+            onConfirm = { activity?.finishAffinity() },
+            onDismiss = { confirmExitApp = false },
+        )
     }
 
     Box(modifier = Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(ComposeColor(0xFF35BECB), ComposeColor(0xFF1B96A9), ComposeColor(0xFF0B5B70))))) {

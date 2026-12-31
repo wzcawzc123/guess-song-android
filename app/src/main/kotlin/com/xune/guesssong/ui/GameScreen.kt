@@ -434,7 +434,7 @@ private fun QuizStage(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Box(
-                    modifier = Modifier.size(40.dp).stageClickable(scaleTo = 0.9f) { vm.askQuit() },
+                    modifier = Modifier.padding(start = 24.dp).size(40.dp).stageClickable(scaleTo = 0.9f) { vm.askQuit() },
                     contentAlignment = Alignment.Center,
                 ) {
                     ChevronGlyph(color = Color.White, modifier = Modifier.size(20.dp), pointLeft = true, strokeWidth = 3.5.dp)
@@ -903,7 +903,7 @@ private fun CorrectPage(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Box(
-                    modifier = Modifier.size(40.dp).stageClickable(scaleTo = 0.9f) { vm.askQuit() },
+                    modifier = Modifier.padding(start = 24.dp).size(40.dp).stageClickable(scaleTo = 0.9f) { vm.askQuit() },
                     contentAlignment = Alignment.Center,
                 ) {
                     ChevronGlyph(color = Color.White, modifier = Modifier.size(20.dp), pointLeft = true, strokeWidth = 3.5.dp)
@@ -1248,7 +1248,7 @@ private fun WrongPage(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Box(
-                    modifier = Modifier.size(40.dp).stageClickable(scaleTo = 0.9f) { vm.askQuit() },
+                    modifier = Modifier.padding(start = 24.dp).size(40.dp).stageClickable(scaleTo = 0.9f) { vm.askQuit() },
                     contentAlignment = Alignment.Center,
                 ) {
                     ChevronGlyph(color = Color.White, modifier = Modifier.size(20.dp), pointLeft = true, strokeWidth = 3.5.dp)
@@ -1913,7 +1913,7 @@ private fun PauseOverlay(onResume: () -> Unit, onQuit: () -> Unit) {
                     .clip(RoundedCornerShape(50))
                     .background(Color(0x26FFFFFF))
                     .border(1.dp, Color(0x55FFFFFF), RoundedCornerShape(50))
-                    .clickable { onQuit() },
+                    .stageClickable(scaleTo = 0.95f) { onQuit() },
                 contentAlignment = Alignment.Center,
             ) {
                 Text("退出本局", color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.Bold)

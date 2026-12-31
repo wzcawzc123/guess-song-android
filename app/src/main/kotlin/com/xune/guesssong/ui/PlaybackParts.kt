@@ -179,7 +179,7 @@ fun SoftPlayerBar(
                 .size(36.dp)
                 .clip(CircleShape)
                 .background(Brush.verticalGradient(listOf(Color(0xFF6FE0CB), Color(0xFF1FBBA2))))
-                .clickable { onTogglePause() },
+                .stageClickable(scaleTo = 0.95f) { onTogglePause() },
             contentAlignment = Alignment.Center,
         ) {
             PlayPauseGlyph(playing = playing, color = Color.White, modifier = Modifier.size(17.dp))

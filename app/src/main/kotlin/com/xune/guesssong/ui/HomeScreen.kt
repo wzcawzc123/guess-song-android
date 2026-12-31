@@ -131,6 +131,7 @@ private fun SkyBackdrop(overlay: Brush? = null) {
 @Composable
 fun HomeScreen(vm: GameViewModel) {
     val state by vm.gameState.collectAsState()
+    var showReset by remember { mutableStateOf(false) }
     LaunchedEffect(Unit) { vm.refreshHome() }
 
     Box(Modifier.fillMaxSize()) {
@@ -181,18 +182,20 @@ fun HomeScreen(vm: GameViewModel) {
                             .padding(start = 10.dp, top = 14.dp)
                             .width(162.dp),
                     )
+                    // 右上角：重置已出过的歌曲（设置入口在底部「个人中心」里，不重复）
                     GlassCircleButton(
                         size = 42.dp,
                         background = Color(0x8CFFFFFF),
                         borderColor = Color(0xCCFFFFFF),
-                        onClick = { vm.navigate(Screen.Settings) },
+                        onClick = { showReset = true },
                         modifier = Modifier.align(Alignment.TopEnd).padding(end = 12.dp, top = 12.dp),
                     ) {
+                        // 这批 icon 本身自带浅色圆形底，tint 会把整块涂成实心深色圆点，所以不 tint
                         Image(
-                            painter = painterResource(R.drawable.icon_04_settings),
-                            contentDescription = "设置",
-                            colorFilter = ColorFilter.tint(Color(0xFF0B4450)),
-                            modifier = Modifier.size(22.dp),
+                            painter = painterResource(R.drawable.icon_12_refresh),
+                            contentDescription = "重置已出歌曲",
+                            contentScale = ContentScale.Fit,
+                            modifier = Modifier.size(26.dp),
                         )
                     }
                 }
@@ -236,6 +239,19 @@ fun HomeScreen(vm: GameViewModel) {
                     }
                 }
             }
+        }
+        if (showReset) {
+            ConfirmDialog(
+                title = "重置已出歌曲？",
+                message = "已经出现过的 ${state.seen.size} 首歌会重新进入题池，分数与战绩保留。",
+                confirmText = "重置",
+                danger = true,
+                onConfirm = {
+                    vm.resetSeen()
+                    showReset = false
+                },
+                onDismiss = { showReset = false },
+            )
         }
         ToastHost(vm.toastMessage) { vm.consumeToast() }
         if (vm.preparing) PrepOverlay(vm.prepText)

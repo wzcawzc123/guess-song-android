@@ -261,7 +261,13 @@ fun ConfirmDialog(
     onConfirm: () -> Unit,
     onDismiss: () -> Unit,
 ) {
-    Dialog(onDismissRequest = onDismiss) {
+    // 确认与取消都要震动反馈：GhostButton 自带 tick，但确认用的 miuix Button 没有，
+    // 这里补上，保证两个按钮的触感一致。
+    val haptics = rememberStageHaptics()
+    Dialog(onDismissRequest = {
+        haptics.select()
+        onDismiss()
+    }) {
         DialogSurface(modifier = Modifier.fillMaxWidth()) {
             Text(text = title, style = MiuixTheme.textStyles.title4, color = Palette.TextPrimary)
             Spacer(Modifier.height(8.dp))
@@ -271,7 +277,10 @@ fun ConfirmDialog(
                 GhostButton(text = dismissText, onClick = onDismiss, modifier = Modifier.weight(1f), height = 48)
                 Spacer(Modifier.width(12.dp))
                 Button(
-                    onClick = onConfirm,
+                    onClick = {
+                        haptics.submit()
+                        onConfirm()
+                    },
                     modifier = Modifier.weight(1f),
                     colors = ButtonDefaults.buttonColorsPrimary(
                         color = if (danger) Palette.Danger else Palette.Mint,
@@ -301,7 +310,12 @@ fun PromptDialog(
     onDismiss: () -> Unit,
 ) {
     val state = androidx.compose.foundation.text.input.rememberTextFieldState(initial)
-    Dialog(onDismissRequest = onDismiss) {
+    // 与 ConfirmDialog 一致：取消/遮罩关闭都有震动反馈
+    val haptics = rememberStageHaptics()
+    Dialog(onDismissRequest = {
+        haptics.select()
+        onDismiss()
+    }) {
         DialogSurface(modifier = Modifier.fillMaxWidth()) {
             Text(text = title, style = MiuixTheme.textStyles.title4, color = Palette.TextPrimary)
             Spacer(Modifier.height(12.dp))
@@ -394,9 +408,11 @@ fun rememberStageHaptics(): StageHaptics = com.xune.guesssong.ui.design.remember
 fun Modifier.stageClickable(
     enabled: Boolean = true,
     scaleTo: Float = 0.965f,
+    haptic: Boolean = true,
     onClick: () -> Unit,
 ): Modifier = composed {
     val reduce = LocalReduceMotion.current
+    val haptics = rememberStageHaptics()
     val interactionSource = remember { MutableInteractionSource() }
     val pressed by interactionSource.collectIsPressedAsState()
     val scale by animateFloatAsState(
@@ -413,6 +429,11 @@ fun Modifier.stageClickable(
             interactionSource = interactionSource,
             indication = LocalIndication.current,
             enabled = enabled,
-            onClick = onClick,
+            onClick = {
+                // 所有 stageClickable 统一给一下轻触反馈（之前完全没震动，
+                // 导致「取消」有震动、「退出」和卡片按钮没有的割裂感）
+                if (haptic && enabled) haptics.tick()
+                onClick()
+            },
         )
 }

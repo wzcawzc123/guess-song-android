@@ -42,7 +42,7 @@ fun LobbyModeTile(
             .clip(RoundedCornerShape(22.dp))
             .background(Brush.verticalGradient(listOf(Color.White, Lobby.Card)))
             .border(1.dp, Lobby.Stroke, RoundedCornerShape(22.dp))
-            .clickable { onClick() }
+            .stageClickable(scaleTo = 0.97f) { onClick() }
             .padding(horizontal = 12.dp, vertical = 13.dp),
     ) {
         Image(
@@ -93,7 +93,7 @@ fun LobbyBottomBar(
                 modifier = Modifier
                     .weight(1f)
                     .clip(RoundedCornerShape(16.dp))
-                    .clickable { onSelect(tab) }
+                    .stageClickable(scaleTo = 0.97f) { onSelect(tab) }
                     .padding(vertical = 6.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {

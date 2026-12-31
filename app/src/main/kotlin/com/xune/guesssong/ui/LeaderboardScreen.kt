@@ -69,7 +69,7 @@ fun LeaderboardScreen(vm: GameViewModel) {
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Box(
-                    modifier = Modifier.size(40.dp).clip(androidx.compose.foundation.shape.CircleShape).background(Color(0xE6FFFFFF)).border(1.dp, Color.White, androidx.compose.foundation.shape.CircleShape).clickable { vm.navigate(Screen.Home) },
+                    modifier = Modifier.padding(start = 24.dp).size(40.dp).clip(androidx.compose.foundation.shape.CircleShape).background(Color(0xE6FFFFFF)).border(1.dp, Color.White, androidx.compose.foundation.shape.CircleShape).stageClickable(scaleTo = 0.92f) { vm.navigate(Screen.Home) },
                     contentAlignment = Alignment.Center,
                 ) {
                     ChevronGlyph(color = Color(0xFF0E5562), modifier = Modifier.size(18.dp), pointLeft = true)

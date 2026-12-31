@@ -148,7 +148,8 @@ fun GlossPillButton(
             .clip(shape)
             .background(if (enabled) brush else Brush.verticalGradient(listOf(Color(0xFF9CB9BD), Color(0xFF7F9EA2))), shape)
             .border(2.dp, Color.White.copy(alpha = 0.85f), shape)
-            .then(if (enabled) Modifier.stageClickable(scaleTo = 0.975f) { haptics.submit(); onClick() } else Modifier),
+            // 自身已给 submit() 语义震动，stageClickable 的轻触震动关掉避免双震
+            .then(if (enabled) Modifier.stageClickable(scaleTo = 0.975f, haptic = false) { haptics.submit(); onClick() } else Modifier),
         contentAlignment = Alignment.Center,
     ) {
         // 顶部高光条

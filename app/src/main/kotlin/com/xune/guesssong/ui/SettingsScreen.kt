@@ -125,7 +125,7 @@ fun SettingsScreen(vm: GameViewModel) {
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Box(
-                    modifier = Modifier.size(40.dp).clip(CircleShape).background(Color(0xE6FFFFFF)).border(1.dp, Color.White, CircleShape).clickable { vm.navigate(Screen.Home) },
+                    modifier = Modifier.padding(start = 24.dp).size(40.dp).clip(CircleShape).background(Color(0xE6FFFFFF)).border(1.dp, Color.White, CircleShape).stageClickable(scaleTo = 0.92f) { vm.navigate(Screen.Home) },
                     contentAlignment = Alignment.Center,
                 ) {
                     ChevronGlyph(color = Color(0xFF0E5562), modifier = Modifier.size(18.dp), pointLeft = true)
@@ -218,7 +218,7 @@ private fun MusicEntry(label: String, iconRes: Int, modifier: Modifier = Modifie
             .clip(RoundedCornerShape(16.dp))
             .background(Color(0xF2FFFFFF))
             .border(1.dp, Color(0x33FFFFFF), RoundedCornerShape(16.dp))
-            .clickable { onClick() }
+            .stageClickable(scaleTo = 0.97f) { onClick() }
             .padding(vertical = 12.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {

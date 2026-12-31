@@ -102,7 +102,7 @@ fun ListsScreen(vm: GameViewModel) {
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Box(
-                        modifier = Modifier.size(40.dp).clip(CircleShape).background(Color(0xE6FFFFFF)).border(1.dp, Color.White, CircleShape).clickable { vm.navigate(Screen.Home) },
+                        modifier = Modifier.padding(start = 24.dp).size(40.dp).clip(CircleShape).background(Color(0xE6FFFFFF)).border(1.dp, Color.White, CircleShape).stageClickable(scaleTo = 0.92f) { vm.navigate(Screen.Home) },
                         contentAlignment = Alignment.Center,
                     ) {
                         ChevronGlyph(color = Color(0xFF0E5562), modifier = Modifier.size(18.dp), pointLeft = true)
@@ -160,7 +160,7 @@ fun ListsScreen(vm: GameViewModel) {
                             .clip(RoundedCornerShape(50))
                             .background(Color(0xFFFFE0E6))
                             .border(1.dp, Color(0xFFD95270), RoundedCornerShape(50))
-                            .clickable { vm.resetSeen() }
+                            .stageClickable(scaleTo = 0.95f) { vm.resetSeen() }
                             .padding(horizontal = 14.dp, vertical = 8.dp),
                     )
                 }
@@ -170,7 +170,7 @@ fun ListsScreen(vm: GameViewModel) {
                     listOf("错题本（${state.wrongBook.size}）" to ListTab.WRONG, "收藏（${state.favorites.size}）" to ListTab.FAVORITES).forEach { (label, tabType) ->
                         val sel = tab == tabType
                         Box(
-                            modifier = Modifier.weight(1f).clip(RoundedCornerShape(50)).background(if (sel) Color(0xE6FFFFFF) else Color.Transparent).clickable { vm.selectListTab(tabType) }.padding(vertical = 8.dp),
+                            modifier = Modifier.weight(1f).clip(RoundedCornerShape(50)).background(if (sel) Color(0xE6FFFFFF) else Color.Transparent).stageClickable(scaleTo = 0.95f) { vm.selectListTab(tabType) }.padding(vertical = 8.dp),
                             contentAlignment = Alignment.Center,
                         ) {
                             Text(label, color = if (sel) Color(0xFF11433F) else Color.White.copy(alpha = 0.8f), fontSize = 13.sp, fontWeight = if (sel) FontWeight.Bold else FontWeight.Medium)

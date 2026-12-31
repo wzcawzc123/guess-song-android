@@ -38,6 +38,10 @@ fun Modifier.edgeSwipeToExit(
                 val fromLeft = startX <= edge
                 val fromRight = startX >= width - edge
                 var tracking = false
+                // 方向许可：左边缘只允许右滑，右边缘只允许左滑。
+                // 一旦方向不符就永久放弃（之前复用 tracking 标记，方向错了下一帧又会被设回 true，
+                // 导致屏幕中间任意位置滑够距离都会误触发退出）。
+                var directionOk = fromLeft || fromRight
 
                 while (true) {
                     val event = awaitPointerEvent(PointerEventPass.Initial)
@@ -47,15 +51,14 @@ fun Modifier.edgeSwipeToExit(
                     lastX = change.position.x
                     if (!tracking && abs(dx) > 8f) tracking = true
                     // 注意：这里不调用 change.consume()，保证页面内点击与滚动完全不受影响
-                    if (tracking) {
+                    if (tracking && directionOk) {
                         val rightward = dx > 0
-                        // 方向必须与起手边一致（左边缘右滑 / 右边缘左滑）
-                        if (fromLeft && !rightward) tracking = false
-                        if (fromRight && rightward) tracking = false
+                        if (fromLeft && !rightward) directionOk = false
+                        if (fromRight && rightward) directionOk = false
                     }
                 }
 
-                if (!tracking) continue
+                if (!tracking || !directionOk) continue
                 val total = lastX - startX
                 val triggered = if (fromLeft) total > edge * 1.6f else total < -edge * 1.6f
                 if (triggered) onTrigger()
