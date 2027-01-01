@@ -91,10 +91,55 @@ data class LastRequest(
 class GameViewModel(app: Application) : AndroidViewModel(app) {
     val settings = SettingsRepository(app)
     val battleClient = com.xune.guesssong.data.BattleClient({ settings.endpointValue() })
+    val profileStore = com.xune.guesssong.data.ProfileStore(app)
     val battleSession: BattleSession by lazy {
-        BattleSession(viewModelScope, battleClient) { req, cb ->
+        BattleSession(
+            scope = viewModelScope,
+            client = battleClient,
+            profile = profileStore,
+            battleSeen = { store.state.value.battleSeen.toSet() },
+            markBattleSeen = { keys -> store.markBattleSeen(keys) },
+        ) { req, cb ->
             engine.buildRun(req, cb)
         }
+    }
+
+    // 版本更新检查：冷启动只静默查一次；仅首页/我的页弹窗
+    var updateResult by mutableStateOf<com.xune.guesssong.data.UpdateCheckResult?>(null)
+        private set
+    var updateChecking by mutableStateOf(false)
+        private set
+    private var coldStartChecked = false
+    private val ignoredUpdateTag = androidx.compose.runtime.mutableStateOf<String?>(null)
+
+    fun runUpdateCheck(manual: Boolean = false) {
+        if (updateChecking) return
+        if (!manual) {
+            if (coldStartChecked) return
+            coldStartChecked = true
+        }
+        updateChecking = true
+        viewModelScope.launch {
+            val r = com.xune.guesssong.data.UpdateChecker.check()
+            updateChecking = false
+            if (manual) {
+                when (r) {
+                    is com.xune.guesssong.data.UpdateCheckResult.Available -> updateResult = r
+                    is com.xune.guesssong.data.UpdateCheckResult.UpToDate -> toast("已是最新版本 v${r.currentVersion}")
+                    com.xune.guesssong.data.UpdateCheckResult.Failed -> toast("检查更新失败：请检查网络（访问 GitHub 需联网通畅）")
+                }
+            } else if (r is com.xune.guesssong.data.UpdateCheckResult.Available && r.tag != ignoredUpdateTag.value) {
+                updateResult = r
+            }
+        }
+    }
+
+    fun dismissUpdate(ignoreThisVersion: Boolean = false) {
+        val cur = updateResult
+        if (ignoreThisVersion && cur is com.xune.guesssong.data.UpdateCheckResult.Available) {
+            ignoredUpdateTag.value = cur.tag
+        }
+        updateResult = null
     }
     val theme = com.xune.guesssong.ui.themekit.ThemeStore(app)
     val store = GameStore(app)

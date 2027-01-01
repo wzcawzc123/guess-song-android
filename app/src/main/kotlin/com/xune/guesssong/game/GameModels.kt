@@ -131,6 +131,12 @@ data class RunRequest(
     val endless: Boolean = false,
     /** 每日挑战：传当天日期换算出固定种子，同一天所有人出同一套题 */
     val dailySeed: Long? = null,
+    /** 对战隔离出歌：指定替代「已出记录」集合；不指定则用单机 seen */
+    val seenOverride: Set<String>? = null,
+    /** 不足题量时允许从曲池放宽补满，绝不因出过的歌多而开不了局 */
+    val relaxShortage: Boolean = false,
+    /** 是否写入单机 seen（对战传 false） */
+    val recordSeen: Boolean = true,
 )
 
 class GameException(message: String) : Exception(message)

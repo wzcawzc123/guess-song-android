@@ -42,6 +42,7 @@ import androidx.compose.ui.platform.LocalView
 import androidx.core.view.WindowCompat
 import androidx.core.content.ContextCompat
 import com.xune.guesssong.ui.ConfirmDialog
+import com.xune.guesssong.ui.ToastHost
 import com.xune.guesssong.ui.GameScreen
 import com.xune.guesssong.ui.design.Palette
 import com.xune.guesssong.ui.GuessSongTheme
@@ -89,6 +90,8 @@ private fun GuessSongApp(vm: GameViewModel) {
         controller.isAppearanceLightNavigationBars = lightBars
     }
 
+    LaunchedEffect(Unit) { vm.runUpdateCheck(manual = false) }
+
     // Android 17 起访问回环/局域网需要本地网络权限，进入首页时主动申请一次
     val permissionLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { }
     LaunchedEffect(Unit) {
@@ -120,6 +123,26 @@ private fun GuessSongApp(vm: GameViewModel) {
             }
         }
     }
+    // 新版本更新提示：只在首页或「我的」页弹出，绝不打断游戏局/对战
+    val pendingUpdate = vm.updateResult
+    if (pendingUpdate is com.xune.guesssong.data.UpdateCheckResult.Available &&
+        (vm.screen == Screen.Home || vm.screen == Screen.Settings)) {
+        val ctx = androidx.compose.ui.platform.LocalContext.current
+        ConfirmDialog(
+            title = "发现新版本 v${pendingUpdate.tag}",
+            message = pendingUpdate.notes,
+            confirmText = "去下载",
+            dismissText = "稍后再说",
+            onConfirm = {
+                vm.dismissUpdate()
+                runCatching {
+                    ctx.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(pendingUpdate.downloadUrl)))
+                }
+            },
+            onDismiss = { vm.dismissUpdate() },
+        )
+    }
+
     // 二次确认：只在首页、且已触发过一次返回时显示
     if (confirmExitApp && vm.screen == Screen.Home) {
         ConfirmDialog(
@@ -167,7 +190,12 @@ private fun GuessSongApp(vm: GameViewModel) {
                 Screen.Leaderboard -> LeaderboardScreen(vm)
                 Screen.Achievements -> AchievementsScreen(vm)
                 Screen.ServerSettings -> ServerSettingsScreen(vm)
-            Screen.Battle -> com.xune.guesssong.ui.BattleScreen(vm.battleSession) { vm.navigate(Screen.Home) }
+                Screen.Battle -> com.xune.guesssong.ui.BattleScreen(vm, vm.battleSession) { vm.navigate(Screen.Home) }
+            }
+        }
+        if (vm.screen in setOf(Screen.Settings, Screen.History, Screen.Leaderboard, Screen.Achievements)) {
+            Box(Modifier.fillMaxSize()) {
+                ToastHost(vm.toastMessage) { vm.consumeToast() }
             }
         }
     }

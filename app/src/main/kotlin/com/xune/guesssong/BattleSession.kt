@@ -7,9 +7,11 @@ import androidx.compose.runtime.setValue
 import com.xune.guesssong.audio.AudioController
 import com.xune.guesssong.core.Difficulty
 import com.xune.guesssong.core.GameMode
+import com.xune.guesssong.data.BattleApiException
 import com.xune.guesssong.data.BattleClient
 import com.xune.guesssong.data.BattleQuestion
 import com.xune.guesssong.data.BattleState
+import com.xune.guesssong.data.ProfileStore
 import com.xune.guesssong.game.RunRequest
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
@@ -20,12 +22,12 @@ import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
-/**
- * 局域网双机对战会话：独立于单机开局状态，持有自己的 AudioController 与轮询协程。
- */
 class BattleSession(
     private val scope: CoroutineScope,
     private val client: BattleClient,
+    private val profile: ProfileStore,
+    private val battleSeen: () -> Set<String>,
+    private val markBattleSeen: (List<String>) -> Unit,
     private val buildRun: suspend (RunRequest, (String) -> Unit) -> com.xune.guesssong.game.Run,
 ) {
     val audio = AudioController()
@@ -42,7 +44,7 @@ class BattleSession(
         private set
     var statusText by mutableStateOf("")
         private set
-    var error by mutableStateOf<String?>(null)
+    var notice by mutableStateOf<String?>(null)
         private set
 
     var remainMs by mutableLongStateOf(0L)
@@ -55,6 +57,9 @@ class BattleSession(
     private var revealPlayedKey: String = ""
     private var uploadStartedKey: String = ""
     private var answerSubmitting = false
+    private var localConfigVersion = 0L
+    private var lastAppliedConfigVersion = 0L
+
     var localChosen by mutableStateOf<Int?>(null)
         private set
 
@@ -64,21 +69,29 @@ class BattleSession(
 
     private fun estServerNow(): Long = System.currentTimeMillis() + clockOffsetMs
 
-    fun createRoom(mode: GameMode) {
+    fun createRoom(mode: GameMode, categoryKey: String, difficulty: Difficulty, artists: List<String> = emptyList()) {
         if (loading) return
         scope.launch {
             loading = true
-            error = null
             try {
-                val s = withContext(Dispatchers.IO) { client.create(hostName = "房主", mode = mode.key) }
+                val s = withContext(Dispatchers.IO) {
+                    client.create(
+                        hostName = profile.nickname.value,
+                        avatar = profile.avatarBase64.value,
+                        mode = mode.key,
+                        categoryKey = categoryKey,
+                        difficulty = difficulty.key,
+                        artists = artists,
+                    )
+                }
+                resetRoundTrackers()
                 code = s.code
                 token = s.token
                 side = s.side ?: "host"
-                uploadStartedKey = ""
                 applyState(s)
                 startLoops()
             } catch (e: Exception) {
-                error = e.message ?: "创建房间失败，请确认两台设备都连上了同一个网关"
+                notice = e.message ?: "创建房间失败，请确认两台设备都连上了同一个网关"
             } finally {
                 loading = false
             }
@@ -88,26 +101,37 @@ class BattleSession(
     fun joinRoom(rawCode: String) {
         val clean = rawCode.trim()
         if (clean.length != 4 || !clean.all { it.isDigit() }) {
-            error = "请输入 4 位数字房号"
+            notice = "请输入 4 位数字房号"
             return
         }
         if (loading) return
         scope.launch {
             loading = true
-            error = null
             try {
-                val s = withContext(Dispatchers.IO) { client.join(clean, "挑战者") }
+                val s = withContext(Dispatchers.IO) {
+                    client.join(clean, profile.nickname.value, profile.avatarBase64.value)
+                }
+                resetRoundTrackers()
                 code = s.code
                 token = s.token
                 side = s.side ?: "guest"
                 applyState(s)
                 startLoops()
             } catch (e: Exception) {
-                error = e.message ?: "加入失败，请核对房号"
+                notice = e.message ?: "加入失败，请核对房号"
             } finally {
                 loading = false
             }
         }
+    }
+
+    private fun resetRoundTrackers() {
+        playedRoundKey = ""
+        revealPlayedKey = ""
+        uploadStartedKey = ""
+        localConfigVersion = 0
+        lastAppliedConfigVersion = 0
+        localChosen = null
     }
 
     private fun startLoops() {
@@ -116,11 +140,9 @@ class BattleSession(
         clockJob = scope.launch {
             while (isActive) {
                 val s = state
-                if (s != null && s.phaseEndsAt > 0) {
-                    remainMs = (s.phaseEndsAt - estServerNow()).coerceAtLeast(0L)
-                } else {
-                    remainMs = 0L
-                }
+                remainMs = if (s != null && s.phaseEndsAt > 0) {
+                    (s.phaseEndsAt - estServerNow()).coerceAtLeast(0L)
+                } else 0L
                 delay(80)
             }
         }
@@ -129,14 +151,19 @@ class BattleSession(
                 try {
                     val s = withContext(Dispatchers.IO) { client.poll(code, token) }
                     applyState(s)
-                    val delayMs = when (s.phase) {
-                        "lobby" -> 900L
-                        "playing", "countdown", "reveal" -> 600L
-                        else -> 1200L
-                    }
-                    delay(delayMs)
+                    delay(when (s.phase) {
+                        "lobby" -> 800L
+                        "playing", "countdown", "reveal" -> 550L
+                        else -> 1000L
+                    })
                 } catch (e: CancellationException) {
                     throw e
+                } catch (e: BattleApiException) {
+                    when (e.code) {
+                        "ROOM_CLOSED", "ROOM_NOT_FOUND" -> { leaveLocal("房主已解散房间"); break }
+                        "KICKED" -> { leaveLocal("你已被房主移出房间"); break }
+                        else -> delay(1500)
+                    }
                 } catch (_: Exception) {
                     delay(1500)
                 }
@@ -150,8 +177,8 @@ class BattleSession(
         updateClock(withToken)
         state = withToken
 
-        if (withToken.phase == "uploading" && side == "host" && s.questions.isEmpty()) {
-            val upKey = "upload-${withToken.players.guest.joined}"
+        if (withToken.phase == "uploading" && side == "host") {
+            val upKey = "upload-${withToken.round}-${withToken.mode}-${withToken.categoryKey}"
             if (uploadStartedKey != upKey) {
                 uploadStartedKey = upKey
                 scope.launch { prepareAndUpload() }
@@ -169,7 +196,6 @@ class BattleSession(
                 }
                 if (withToken.answeredSelf) {
                     answerSubmitting = true
-                    withToken.answers?.get(if (side == "host") "host" else "guest")?.let { localChosen = it.choice }
                 }
             }
             "reveal", "finished" -> {
@@ -177,40 +203,30 @@ class BattleSession(
                 if (revealPlayedKey != key) {
                     revealPlayedKey = key
                     localChosen = withToken.roundResult?.get(if (side == "host") "host" else "guest")?.choice
-                    if (withToken.phase == "reveal") playChorusOfRound(withToken.round)
-                    else audio.stop()
+                    if (withToken.phase == "reveal") playChorusOfRound(withToken.round) else audio.stop()
                 }
             }
-            else -> {
-                audio.stop()
-            }
+            else -> audio.stop()
         }
     }
 
     private suspend fun prepareAndUpload() {
         statusText = "正在准备对战题目…"
-        error = null
         try {
             val s0 = state ?: return
-            val diff = when (s0.difficulty) {
-                "普通" -> Difficulty.NORMAL
-                "困难" -> Difficulty.HARD
-                else -> Difficulty.EASY
-            }
-            val mode = when (s0.mode) {
-                "artist" -> GameMode.ARTIST
-                "era" -> GameMode.ERA
-                else -> GameMode.TITLE
-            }
+            val diff = Difficulty.entries.firstOrNull { it.key == s0.difficulty } ?: Difficulty.EASY
+            val mode = GameMode.from(s0.mode)
+            // 对战独立已出：优先抽 battleSeen 之外的歌，不足时自动从池内补满，绝不卡开局
             val req = RunRequest(
                 categoryKey = s0.categoryKey,
                 difficulty = diff,
-                artists = emptyList(),
+                artists = s0.artists,
                 mode = mode,
+                seenOverride = battleSeen(),
+                relaxShortage = true,
+                recordSeen = false,
             )
-            val run = withContext(Dispatchers.Default) {
-                buildRun(req) { m -> statusText = m }
-            }
+            val run = withContext(Dispatchers.Default) { buildRun(req) { m -> statusText = m } }
             val items = run.questions.take(10).map { q ->
                 BattleQuestion(
                     song = q.song,
@@ -226,6 +242,7 @@ class BattleSession(
                     fullLength = q.fullLength,
                 )
             }
+            markBattleSeen(items.map { it.song.songKey })
             statusText = "正在同步题目给对手…"
             val s = withContext(Dispatchers.IO) { client.uploadQuestions(code, token, items) }
             statusText = ""
@@ -234,7 +251,34 @@ class BattleSession(
             throw e
         } catch (e: Exception) {
             statusText = ""
-            error = e.message ?: "备题失败，请重新建房"
+            notice = e.message ?: "备题失败，请重新建房"
+        }
+    }
+
+    fun updateRoomConfig(mode: GameMode, categoryKey: String, difficulty: Difficulty, artists: List<String>) {
+        if (side != "host") return
+        localConfigVersion++
+        val targetVersion = localConfigVersion
+        scope.launch {
+            try {
+                val s = withContext(Dispatchers.IO) {
+                    client.config(code, token, mode.key, categoryKey, difficulty.key, artists)
+                }
+                if (targetVersion == localConfigVersion) applyState(s)
+            } catch (_: Exception) {}
+        }
+    }
+
+    fun kickOpponent() {
+        if (side != "host") return
+        scope.launch {
+            try {
+                val s = withContext(Dispatchers.IO) { client.kick(code, token) }
+                notice = "已移出对手"
+                applyState(s)
+            } catch (e: Exception) {
+                notice = e.message ?: "操作失败"
+            }
         }
     }
 
@@ -245,7 +289,7 @@ class BattleSession(
                 val s = withContext(Dispatchers.IO) { client.setReady(code, token) }
                 applyState(s)
             } catch (e: Exception) {
-                error = e.message ?: "开局失败"
+                notice = e.message ?: "开局失败"
             }
         }
     }
@@ -289,22 +333,38 @@ class BattleSession(
         scope.launch {
             try {
                 val s = withContext(Dispatchers.IO) { client.rematch(code, token) }
-                playedRoundKey = ""
-                revealPlayedKey = ""
-                uploadStartedKey = ""
-                localChosen = null
+                resetRoundTrackers()
                 applyState(s)
             } catch (e: Exception) {
-                error = e.message ?: "操作失败"
+                notice = e.message ?: "操作失败"
             }
         }
     }
 
-    fun leave() {
+    /** 离开房间（主动退出 / 房主解散）：通知网关、清空本地状态与房间号 */
+    fun leave(message: String? = null) {
+        val oldCode = code
+        val oldToken = token
+        leaveLocal(message)
+        if (oldCode.isNotBlank()) {
+            scope.launch(Dispatchers.IO) { client.leaveRoom(oldCode, oldToken) }
+        }
+    }
+
+    private fun leaveLocal(message: String?) {
         pollJob?.cancel()
         clockJob?.cancel()
         audio.stop()
+        code = ""
+        token = ""
+        side = null
+        state = null
+        statusText = ""
+        localChosen = null
+        remainMs = 0L
+        resetRoundTrackers()
+        if (message != null) notice = message
     }
 
-    fun clearError() { error = null }
+    fun clearNotice() { notice = null }
 }

@@ -57,6 +57,8 @@ data class SavedSong(
 data class PersistedGame(
     /** 已出过的歌（title|artist 归一化 key），直到重置不再重复 */
     val seen: List<String> = emptyList(),
+    /** 双机对战独立已出记录：与单机 seen 完全隔离，互不影响 */
+    val battleSeen: List<String> = emptyList(),
     val stats: GameStats = GameStats(),
     val history: List<HistoryEntry> = emptyList(),
     val combos: List<Combo> = emptyList(),
@@ -104,6 +106,12 @@ class GameStore(context: Context) {
     }
 
     fun resetSeen() = update { it.copy(seen = emptyList()) }
+
+    fun markBattleSeen(keys: Collection<String>) = update { current ->
+        val merged = LinkedHashSet(current.battleSeen)
+        merged += keys
+        current.copy(battleSeen = merged.toList())
+    }
 
     fun recordRun(
         label: String,

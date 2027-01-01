@@ -96,7 +96,7 @@ class GameEngine(
 
     suspend fun buildRun(request: RunRequest, status: ((String) -> Unit)? = null): Run {
         val difficulty = request.difficulty
-        val seen = store.state.value.seen.toSet()
+        val seen = request.seenOverride ?: store.state.value.seen.toSet()
         val picked = mutableSetOf<String>()
         val categoryInfos = categories()
         // 每日挑战：同一天给同一个种子，所有人抽到同一套题；普通局沿用默认随机
@@ -128,8 +128,15 @@ class GameEngine(
                         chosen += pickUnseen(pools[key].orEmpty(), QUESTIONS_PER_RUN - chosen.size, seen, picked, request.mode, rng)
                     }
                 }
-                if (chosen.size < MIN_QUESTIONS) throw GameException("曲库里没出过的歌不够一局了（至少需要 $MIN_QUESTIONS 首），重置出歌记录再来")
-                planned = chosen.shuffled(rng).map { Planned(it, all) }
+                if (request.relaxShortage && chosen.size < QUESTIONS_PER_RUN) {
+                    for (key in usable) {
+                        if (chosen.size >= QUESTIONS_PER_RUN) break
+                        val extra = pickUnseen(pools[key].orEmpty(), QUESTIONS_PER_RUN - chosen.size, emptySet(), picked, request.mode, rng)
+                        chosen += extra
+                    }
+                }
+                if (chosen.size < MIN_QUESTIONS) throw GameException("曲库里可出的歌不够一局（至少需要 $MIN_QUESTIONS 首），换个分类试试")
+                planned = chosen.shuffled(random).map { Planned(it, all) }
                 label = "全曲库混搭"
             }
             else -> {
@@ -141,8 +148,11 @@ class GameEngine(
                 // 题量提到 20 后，小曲池分类（如 90 年代 101 首）出过多局后会不够 20 首。
                 // 这里放宽到「有多少出多少」，只要够 MIN_QUESTIONS 就照常开局，
                 // 不再因为差几首就整局开不了。
-                if (picks.size < MIN_QUESTIONS) throw GameException("这个曲库里没出过的歌凑不齐一局了（至少需要 $MIN_QUESTIONS 首），重置出歌记录或换个分类试试")
-                planned = picks.map { Planned(it, pool) }
+                val finalPicks = if (request.relaxShortage && picks.size < QUESTIONS_PER_RUN) {
+                    picks + pickUnseen(pool, QUESTIONS_PER_RUN - picks.size, emptySet(), picked.toMutableSet(), request.mode, rng)
+                } else picks
+                if (finalPicks.size < MIN_QUESTIONS) throw GameException("这个曲库里可出的歌凑不齐一局（至少需要 $MIN_QUESTIONS 首），换个分类试试")
+                planned = finalPicks.map { Planned(it, pool) }
                 label = displayName
             }
         }
@@ -183,7 +193,7 @@ class GameEngine(
         }
         val questions = results.filterNotNull().toMutableList()
         if (questions.size < total) throw GameException(modeFailHint(mode))
-        store.markSeen(questions.map { it.song.songKey })
+        if (request.recordSeen) store.markSeen(questions.map { it.song.songKey })
         return Run(
             id = UUID.randomUUID().toString(),
             label = label,
@@ -249,7 +259,7 @@ class GameEngine(
         // 否则会在 prepareQuestion 里失败再换歌，白跑一轮音源请求
         val candidates = pool
             .filter { it.songKey !in seen && it.songKey !in picked && canQuiz(it, mode) }
-            .shuffled(rng)
+            .shuffled(random)
         val chosen = mutableListOf<Song>()
         // 歌手去重：一局里同一位歌手最多出 MAX_PER_ARTIST 首，避免「整局都是周杰伦」。
         // 先按限额捡一遍；凑不够再放宽重捡（曲池小的分类不能因为限额直接报错）。
@@ -303,7 +313,7 @@ class GameEngine(
 
         val all = usable.flatMap { it.second }.distinctBy { it.songKey }
         val queues = usable.map { (_, songs) ->
-            songs.filter { it.songKey !in seen }.shuffled(random).toMutableList()
+            songs.filter { it.songKey !in seen && canQuiz(it, request.mode) }.shuffled(random).toMutableList()
         }
         val chosen = mutableListOf<Song>()
         var cursor = 0
@@ -325,7 +335,11 @@ class GameEngine(
             cursor++
             if (!progressed) break
         }
-        if (chosen.size < MIN_QUESTIONS) throw GameException("这个组合里没出过的歌凑不齐一局（至少需要 $MIN_QUESTIONS 首），重置出歌记录或多加几位歌手试试")
+        if (request.relaxShortage && chosen.size < QUESTIONS_PER_RUN) {
+            val extraPool = all.distinctBy { it.songKey }.filter { c -> chosen.none { it.songKey == c.songKey } && canQuiz(c, request.mode) }.shuffled(random)
+            chosen += extraPool.take(QUESTIONS_PER_RUN - chosen.size)
+        }
+        if (chosen.size < MIN_QUESTIONS) throw GameException("这个组合里可出的歌凑不齐一局（至少需要 $MIN_QUESTIONS 首），多加几位歌手试试")
 
         val defaultName = if (artists.size <= 3) artists.joinToString("、") else "${artists[0]} 等 ${artists.size} 位歌手混搭"
         var label = request.comboName?.trim()?.takeIf { it.isNotEmpty() } ?: defaultName

@@ -12,6 +12,19 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import kotlinx.coroutines.launch
+import androidx.compose.runtime.setValue
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.foundation.layout.size
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import com.xune.guesssong.ui.PromptDialog
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -35,15 +48,61 @@ import top.yukonga.miuix.kmp.basic.Text
 
 @Composable
 fun SettingsScreen(vm: GameViewModel) {
+    var showNickDialog by remember { mutableStateOf(false) }
+    val nickname by vm.profileStore.nickname.collectAsState()
+    val avatarB64 by vm.profileStore.avatarBase64.collectAsState()
+    val scope = androidx.compose.runtime.rememberCoroutineScope()
+    val avatarPicker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
+        if (uri != null) scope.launch { vm.profileStore.loadAvatarFromUri(uri) }
+    }
     val state by vm.gameState.collectAsState()
     val stats = state.stats
 
     SystemPage(title = "我的") {
+
         item(key = "profile") {
             MistGroup {
                 Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
                     Row(
                         Modifier.fillMaxWidth().padding(top = 18.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        // 头像：点击换相册图
+                        val bmp = remember(avatarB64) {
+                            runCatching {
+                                val raw = android.util.Base64.decode(avatarB64, android.util.Base64.DEFAULT)
+                                android.graphics.BitmapFactory.decodeByteArray(raw, 0, raw.size)?.asImageBitmap()
+                            }.getOrNull()
+                        }
+                        Box(
+                            modifier = Modifier
+                                .size(52.dp)
+                                .clip(CircleShape)
+                                .background(if (bmp != null) Color.Transparent else Brand.Mint.copy(alpha = 0.18f))
+                                .clickable { avatarPicker.launch("image/*") },
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            if (bmp != null) {
+                                Image(bitmap = bmp, contentDescription = "头像", modifier = Modifier.size(52.dp).clip(CircleShape))
+                            } else {
+                                Text(nickname.take(1), color = Brand.MintBright, fontSize = 22.sp, fontWeight = FontWeight.Medium)
+                            }
+                        }
+                        Spacer(Modifier.width(14.dp))
+                        Column(Modifier.weight(1f)) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                modifier = Modifier.clickable { showNickDialog = true },
+                            ) {
+                                Text(nickname, fontSize = 17.sp, fontWeight = FontWeight.Medium, color = Color.White)
+                                Spacer(Modifier.width(8.dp))
+                                Text("编辑", fontSize = 11.sp, color = Brand.MintBright)
+                            }
+                            Spacer(Modifier.height(3.dp))
+                        }
+                    }
+                    Row(
+                        Modifier.fillMaxWidth().padding(top = 12.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         Column(Modifier.weight(1f)) {
@@ -113,6 +172,12 @@ fun SettingsScreen(vm: GameViewModel) {
                     onClick = { vm.navigate(Screen.History) },
                 )
                 MistRow(
+                    title = "检查更新",
+                    subtitle = if (vm.updateChecking) "正在检查…" else "当前版本 v${BuildConfig.VERSION_NAME} · 每次冷启动自动检查",
+                    iconRes = R.drawable.ic_download,
+                    onClick = { if (!vm.updateChecking) vm.runUpdateCheck(manual = true) },
+                )
+                MistRow(
                     title = "服务器设置",
                     subtitle = "网关地址与 API Key",
                     iconRes = R.drawable.ic_settings,
@@ -126,5 +191,19 @@ fun SettingsScreen(vm: GameViewModel) {
         item(key = "footer") {
             FooterNote("弦音 ${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})")
         }
+    }
+
+    if (showNickDialog) {
+        PromptDialog(
+            title = "修改昵称",
+            initial = nickname,
+            placeholder = "输入你的昵称（12 字以内）",
+            confirmText = "保存",
+            onConfirm = { name ->
+                vm.profileStore.setNickname(name)
+                showNickDialog = false
+            },
+            onDismiss = { showNickDialog = false },
+        )
     }
 }

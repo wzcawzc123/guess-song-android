@@ -5,6 +5,8 @@ import kotlinx.coroutines.withContext
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.encodeToString
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.buildJsonObject
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
 import okhttp3.Request
@@ -15,6 +17,7 @@ import java.util.concurrent.TimeUnit
 data class BattlePlayer(
     val joined: Boolean = false,
     val name: String = "",
+    val avatar: String = "",
     val score: Int = 0,
     val online: Boolean = false,
 )
@@ -23,14 +26,6 @@ data class BattlePlayer(
 data class BattlePlayers(
     val host: BattlePlayer = BattlePlayer(),
     val guest: BattlePlayer = BattlePlayer(),
-)
-
-@Serializable
-data class BattleAnswerEntry(
-    val choice: Int = -1,
-    val elapsedMs: Long = 0L,
-    val correct: Boolean? = null,
-    val points: Int = 0,
 )
 
 @Serializable
@@ -61,18 +56,18 @@ data class BattleState(
     val ok: Boolean = false,
     val code: String = "",
     val side: String? = null,
-    val phase: String = "lobby",   // lobby / uploading / countdown / playing / reveal / finished
+    val phase: String = "lobby",
     @SerialName("serverNow") val serverNow: Long = 0L,
     @SerialName("phaseEndsAt") val phaseEndsAt: Long = 0L,
     val round: Int = 0,
     @SerialName("totalRounds") val totalRounds: Int = 10,
     val mode: String = "title",
-    val difficulty: String = "简单",
+    val difficulty: String = "easy",
     @SerialName("categoryKey") val categoryKey: String = "mix",
+    val artists: List<String> = emptyList(),
     val players: BattlePlayers = BattlePlayers(),
     @SerialName("answeredSelf") val answeredSelf: Boolean = false,
     @SerialName("opponentAnswered") val opponentAnswered: Boolean = false,
-    val answers: Map<String, BattleAnswerEntry>? = null,
     @SerialName("roundResult") val roundResult: Map<String, BattleSideResult>? = null,
     @SerialName("allResults") val allResults: Map<Int, Map<String, BattleSideResult>>? = null,
     val questions: List<BattleQuestion> = emptyList(),
@@ -101,43 +96,59 @@ class BattleClient(
         http.newCall(req).execute().use { resp ->
             val body = resp.body.string()
             if (!resp.isSuccessful) {
-                val msg = runCatching { json.decodeFromString<ErrorEnvelope>(body).error.message }.getOrNull()
-                throw Exception(msg ?: "服务器返回 HTTP ${resp.code}")
+                val err = runCatching { json.decodeFromString<ErrorEnvelope>(body).error }.getOrNull()
+                throw BattleApiException(err?.code ?: "HTTP_${resp.code}", err?.message ?: "服务器返回 HTTP ${resp.code}")
             }
             json.decodeFromString<BattleState>(body)
         }
     }
 
-    suspend fun create(hostName: String, mode: String = "title"): BattleState =
-        post("/battle/create", json.encodeToString(mapOf("hostName" to hostName, "mode" to mode)))
+    private fun obj(vararg pairs: Pair<String, Any>): String = buildJsonObject {
+        for ((k, v) in pairs) {
+            when (v) {
+                is String -> put(k, JsonPrimitive(v))
+                is Int -> put(k, JsonPrimitive(v))
+                is Long -> put(k, JsonPrimitive(v))
+            }
+        }
+    }.toString()
 
-    suspend fun join(code: String, name: String, token: String = ""): BattleState =
-        post("/battle/join", json.encodeToString(mapOf("code" to code.trim(), "name" to name, "token" to token)))
+    suspend fun create(hostName: String, avatar: String, mode: String, categoryKey: String, difficulty: String, artists: List<String>): BattleState {
+        val arr = json.encodeToString(artists)
+        return post("/battle/create", """{"hostName":${JsonPrimitive(hostName)},"avatar":${JsonPrimitive(avatar)},"mode":${JsonPrimitive(mode)},"categoryKey":${JsonPrimitive(categoryKey)},"difficulty":${JsonPrimitive(difficulty)},"artists":$arr}""")
+    }
+
+    suspend fun join(code: String, name: String, avatar: String, token: String = ""): BattleState =
+        post("/battle/join", obj("code" to code.trim(), "name" to name, "avatar" to avatar, "token" to token))
 
     suspend fun poll(code: String, token: String): BattleState =
-        post("/battle/poll", json.encodeToString(mapOf("code" to code, "token" to token)))
+        post("/battle/poll", obj("code" to code, "token" to token))
 
     suspend fun setReady(code: String, token: String): BattleState =
-        post("/battle/ready", json.encodeToString(mapOf("code" to code, "token" to token)))
+        post("/battle/ready", obj("code" to code, "token" to token))
+
+    suspend fun config(code: String, token: String, mode: String, categoryKey: String, difficulty: String, artists: List<String>): BattleState {
+        val arr = json.encodeToString(artists)
+        return post("/battle/config", """{"code":${JsonPrimitive(code)},"token":${JsonPrimitive(token)},"mode":${JsonPrimitive(mode)},"categoryKey":${JsonPrimitive(categoryKey)},"difficulty":${JsonPrimitive(difficulty)},"artists":$arr}""")
+    }
 
     suspend fun uploadQuestions(code: String, token: String, questions: List<BattleQuestion>): BattleState {
         val arr = json.encodeToString(questions)
-        // 小工具拼顶层 JSON，避免再造一个 wrapper 类
-        return post("/battle/questions", "{\"code\":\"$code\",\"token\":\"$token\",\"questions\":$arr}")
+        return post("/battle/questions", """{"code":${JsonPrimitive(code)},"token":${JsonPrimitive(token)},"questions":$arr}""")
     }
 
     suspend fun answer(code: String, token: String, round: Int, choice: Int, elapsedMs: Long): BattleState =
-        post("/battle/answer", kotlinx.serialization.json.buildJsonObject {
-            put("code", kotlinx.serialization.json.JsonPrimitive(code))
-            put("token", kotlinx.serialization.json.JsonPrimitive(token))
-            put("round", kotlinx.serialization.json.JsonPrimitive(round))
-            put("choice", kotlinx.serialization.json.JsonPrimitive(choice))
-            put("elapsedMs", kotlinx.serialization.json.JsonPrimitive(elapsedMs))
-        }.toString())
+        post("/battle/answer", obj("code" to code, "token" to token, "round" to round, "choice" to choice, "elapsedMs" to elapsedMs))
 
     suspend fun rematch(code: String, token: String): BattleState =
-        post("/battle/rematch", kotlinx.serialization.json.buildJsonObject {
-            put("code", kotlinx.serialization.json.JsonPrimitive(code))
-            put("token", kotlinx.serialization.json.JsonPrimitive(token))
-        }.toString())
+        post("/battle/rematch", obj("code" to code, "token" to token))
+
+    suspend fun kick(code: String, token: String): BattleState =
+        post("/battle/kick", obj("code" to code, "token" to token))
+
+    suspend fun leaveRoom(code: String, token: String) {
+        runCatching { post("/battle/leave", obj("code" to code, "token" to token)) }
+    }
 }
+
+class BattleApiException(val code: String, override val message: String) : Exception(message)
