@@ -85,9 +85,13 @@ android {
             isMinifyEnabled = false
         }
         release {
-            // 首版未开启 R8：serialization / miuix 反射面尚未做完整 keep 回归，先用体积换稳定
-            isMinifyEnabled = false
-            isShrinkResources = false
+            // 开启 R8 代码压缩 + 资源裁剪（serialization keep 规则见 proguard-rules.pro）
+            isMinifyEnabled = true
+            isShrinkResources = true
+            proguardFiles(
+                getDefaultProguardFile("proguard-android-optimize.txt"),
+                "proguard-rules.pro",
+            )
             signingConfig = signingConfigs.findByName("release")
         }
     }
@@ -112,7 +116,7 @@ android {
 androidComponents {
     onVariants { variant ->
         variant.outputs.forEach { output ->
-            output.outputFileName.set(output.versionName.map { "GuessSong-v$it.apk" })
+            output.outputFileName.set(output.versionName.map { "XianYin-v$it.apk" })
         }
     }
 }
@@ -120,7 +124,15 @@ androidComponents {
 dependencies {
     implementation(libs.miuix.ui)
     implementation(libs.miuix.icons.symbol)
+    implementation(libs.miuix.glass)
+    implementation(libs.miuix.blur)
+    implementation(libs.miuix.preference)
+    implementation(libs.coui)
+    implementation(libs.coui.material3)
+    implementation(libs.coui.icons)
     implementation(libs.lottie.compose)
+    implementation(libs.confettikit)
+    implementation(libs.koreography)
     implementation(libs.coil.compose)
     implementation(libs.coil.network.okhttp)
     implementation(libs.palette.ktx)

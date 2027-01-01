@@ -54,16 +54,17 @@ import com.xune.guesssong.GameViewModel
 import com.xune.guesssong.R
 import com.xune.guesssong.Screen
 import com.xune.guesssong.data.Endpoints
+import com.xune.guesssong.ui.kit.GroupCard
+import com.xune.guesssong.ui.kit.SystemPage
 import com.xune.guesssong.ui.design.ChevronGlyph
 import com.xune.guesssong.ui.design.Gloss
 import com.xune.guesssong.ui.design.GlossPillButton
-import com.xune.guesssong.ui.design.WhiteCard
-import com.xune.guesssong.ui.design.StageContentFrame
 import com.xune.guesssong.ui.stageClickable
 import top.yukonga.miuix.kmp.basic.InfiniteProgressIndicator
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.basic.TextButton
 import top.yukonga.miuix.kmp.basic.TextField
+import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 private const val LOCAL_NET_PERM = "android.permission.ACCESS_LOCAL_NETWORK"
 
@@ -101,72 +102,114 @@ fun ServerSettingsScreen(vm: GameViewModel) {
     }
 
     Box(Modifier.fillMaxSize()) {
-        Image(painter = painterResource(R.drawable.bg_04_sky_city_v2), contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
-        Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color(0x3310606E), Color(0x5509404E), Color(0x77062F3C)))))
-        StageContentFrame {
-        Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing)) {
-            Row(modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-                Box(modifier = Modifier.size(40.dp).clip(CircleShape).background(Color(0xE6FFFFFF)).border(1.dp, Color.White, CircleShape).stageClickable(scaleTo = 0.92f) { vm.goBack() }, contentAlignment = Alignment.Center) {
-                    ChevronGlyph(color = Color(0xFF0E5562), modifier = Modifier.size(18.dp), pointLeft = true)
-                }
-                Text("设置", color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.Black, textAlign = TextAlign.Center, modifier = Modifier.weight(1f))
-                Spacer(Modifier.size(40.dp))
-            }
-            Column(modifier = Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                WhiteCard(modifier = Modifier.fillMaxWidth(), radius = 24, padding = PaddingValues(horizontal = 16.dp, vertical = 14.dp)) {
-                    Text("服务器地址", color = Color(0xFF11433F), fontSize = 18.sp, fontWeight = FontWeight.Black)
-                    Spacer(Modifier.height(8.dp))
-                    Text("快速预设", color = Color(0xFF129381), fontSize = 12.sp, fontWeight = FontWeight.Bold)
-                    Spacer(Modifier.height(6.dp))
-                    PresetRow("本机 · 回环地址", Endpoints.LOOPBACK_URL) { urlState.replaceAllText(Endpoints.LOOPBACK_URL) }
+    SystemPage(title = "设置", onBack = { vm.goBack() }) {
+        item {
+            com.xune.guesssong.ui.kit.MistGroup {
+                Spacer(Modifier.height(4.dp))
+                Column(
+                    Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    Text("服务器地址", fontSize = 16.sp, fontWeight = FontWeight.Medium, color = Color.White)
+                    Text(
+                        "快速预设",
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = MiuixTheme.colorScheme.primary,
+                    )
+                    PresetRow("本机 · 回环地址", Endpoints.LOOPBACK_URL) {
+                        urlState.replaceAllText(Endpoints.LOOPBACK_URL)
+                    }
                     for (lan in lanUrls) {
-                        PresetRow("局域网 · " + lan.removePrefix("http://").substringBefore(":"), lan) { urlState.replaceAllText(lan) }
+                        PresetRow("局域网 · " + lan.removePrefix("http://").substringBefore(":"), lan) {
+                            urlState.replaceAllText(lan)
+                        }
                     }
                     if (lanUrls.isEmpty()) {
-                        Text("未检测到局域网 IPv4 地址", color = Color(0xFF6E9A94), fontSize = 11.sp)
+                        Text(
+                            "未检测到局域网 IPv4 地址",
+                            fontSize = 11.sp,
+                            color = MiuixTheme.colorScheme.onSurfaceSecondary,
+                        )
                     }
-                    Spacer(Modifier.height(10.dp))
-                    Box(Modifier.fillMaxWidth().height(1.dp).background(Color(0xFFE0F2EF)))
-                    Spacer(Modifier.height(10.dp))
-                    TextField(state = urlState, modifier = Modifier.fillMaxWidth(), label = "网关地址（http://主机:端口）", useLabelAsPlaceholder = true, lineLimits = TextFieldLineLimits.SingleLine, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri))
-                    Spacer(Modifier.height(10.dp))
-                    TextField(state = keyState, modifier = Modifier.fillMaxWidth(), label = "API Key（X-API-Key）", useLabelAsPlaceholder = true, lineLimits = TextFieldLineLimits.SingleLine, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password))
-                    Spacer(Modifier.height(8.dp))
-                    Text("API Key 只保存在本机，用于请求头 X-API-Key。", color = Color(0xFF6E9A94), fontSize = 11.sp)
-                    Spacer(Modifier.height(10.dp))
-                    Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                        TextButton(text = "测试连接", onClick = {
-                            savedHint = null
-                            val url = urlState.text.toString()
-                            val key = keyState.text.toString()
-                            withLocalPermission(url) { vm.testConnection(url, key) }
-                        }, enabled = !vm.testing)
+                    TextField(
+                        state = urlState,
+                        modifier = Modifier.fillMaxWidth(),
+                        label = "网关地址（http://主机:端口）",
+                        useLabelAsPlaceholder = true,
+                        lineLimits = TextFieldLineLimits.SingleLine,
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri),
+                    )
+                    TextField(
+                        state = keyState,
+                        modifier = Modifier.fillMaxWidth(),
+                        label = "API Key（X-API-Key）",
+                        useLabelAsPlaceholder = true,
+                        lineLimits = TextFieldLineLimits.SingleLine,
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
+                    )
+                    Text(
+                        "API Key 只保存在本机，用于请求头 X-API-Key。",
+                        fontSize = 11.sp,
+                        color = MiuixTheme.colorScheme.onSurfaceSecondary,
+                    )
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        GhostButton(
+                            modifier = Modifier.weight(1f),
+                            text = "测试连接",
+                            enabled = !vm.testing,
+                            onClick = {
+                                savedHint = null
+                                val url = urlState.text.toString()
+                                val key = keyState.text.toString()
+                                withLocalPermission(url) { vm.testConnection(url, key) }
+                            },
+                        )
                         Spacer(Modifier.width(10.dp))
-                        GlossPillButton(text = "保存", onClick = {
-                            val url = urlState.text.toString()
-                            val key = keyState.text.toString()
-                            savedHint = if (vm.saveSettings(url, key)) "已保存" else "保存失败"
-                        }, height = 44.dp, textSize = 15.sp)
+                        GhostButton(
+                            modifier = Modifier.weight(1f),
+                            text = "保存",
+                            onClick = {
+                                val url = urlState.text.toString()
+                                val key = keyState.text.toString()
+                                savedHint = if (vm.saveSettings(url, key)) "已保存" else "保存失败"
+                            },
+                        )
                     }
                     vm.connectionResult?.let { result ->
-                        Spacer(Modifier.height(8.dp))
                         Row(verticalAlignment = Alignment.CenterVertically) {
-                            Text(result.title, color = if (result.ok) Color(0xFF129381) else Color(0xFFD95270), fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                            Text(
+                                result.title,
+                                fontSize = 13.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = if (result.ok) MiuixTheme.colorScheme.primary else MiuixTheme.colorScheme.error,
+                            )
                             Spacer(Modifier.width(6.dp))
-                            Text(result.detail, color = Color(0xFF6E9A94), fontSize = 11.sp, maxLines = 2)
+                            Text(
+                                result.detail,
+                                fontSize = 11.sp,
+                                color = MiuixTheme.colorScheme.onSurfaceSecondary,
+                                maxLines = 2,
+                            )
                         }
-                        Spacer(Modifier.height(4.dp))
-                        TextButton(text = "关闭", onClick = { vm.clearConnectionResult() })
+                        GhostButton(text = "关闭", onClick = { vm.clearConnectionResult() }, height = 34, insideH = 12)
                     }
                     savedHint?.let { hint ->
-                        Spacer(Modifier.height(8.dp))
-                        Text(hint, color = Color(0xFF129381), fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                        Text(
+                            hint,
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = MiuixTheme.colorScheme.primary,
+                        )
                     }
                 }
             }
         }
-        }
-        ToastHost(vm.toastMessage) { vm.consumeToast() }
+    }
+    ToastHost(vm.toastMessage) { vm.consumeToast() }
     }
 }
 
@@ -174,9 +217,9 @@ fun ServerSettingsScreen(vm: GameViewModel) {
 private fun PresetRow(title: String, url: String, onClick: () -> Unit) {
     Row(modifier = Modifier.fillMaxWidth().padding(vertical = 3.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
         Column(modifier = Modifier.weight(1f)) {
-            Text(title, color = Color(0xFF11433F), fontSize = 14.sp, fontWeight = FontWeight.Bold)
-            Text(url, color = Color(0xFF6E9A94), fontSize = 11.sp)
+            Text(title, color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+            Text(url, color = MiuixTheme.colorScheme.onSurfaceSecondary, fontSize = 11.sp)
         }
-        TextButton(text = "选用", onClick = onClick)
+        GhostButton(text = "选用", onClick = onClick, height = 34, insideH = 14)
     }
 }

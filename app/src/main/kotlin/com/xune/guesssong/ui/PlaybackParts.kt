@@ -6,6 +6,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.ui.graphics.Brush
 import com.xune.guesssong.ui.design.SoftSeekBar
 import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -15,6 +16,15 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -22,11 +32,13 @@ import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import com.xune.guesssong.ui.design.Brand
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.shape.CircleShape
@@ -94,51 +106,99 @@ fun ChorusPlayerBar(
     progress: Float,
     playing: Boolean,
     modifier: Modifier = Modifier,
+    extraLabel: String? = null,
+    onExtra: (() -> Unit)? = null,
 ) {
     val haptics = rememberStageHaptics()
-    val shape = RoundedCornerShape(50)
     val ready = vm.playMode == PlayMode.CHORUS
     Column(modifier, horizontalAlignment = Alignment.CenterHorizontally) {
         Row(
-            modifier = Modifier.fillMaxWidth().height(54.dp).clip(shape)
-                .background(Color(0x2EFFFFFF)).border(1.dp, Color(0x59FFFFFF), shape)
-                .padding(start = 5.dp, end = 12.dp),
+            modifier = Modifier.fillMaxWidth().height(42.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Box(
-                modifier = Modifier.size(40.dp).clip(CircleShape)
-                    .background(Gloss.mintButtonBrush)
-                    .stageClickable(scaleTo = 0.9f) { haptics.select(); vm.toggleChorus() },
+                modifier = Modifier.width(82.dp),
+                contentAlignment = Alignment.CenterStart,
+            ) {
+            Box(
+                modifier = Modifier
+                    .size(36.dp)
+                    .clip(CircleShape)
+                    .background(Color(0x1A2AC6AB))
+                    .stageClickable(scaleTo = 0.9f, haptic = false) { haptics.select(); vm.toggleChorus() },
                 contentAlignment = Alignment.Center,
             ) {
-                PlayPauseGlyph(playing = playing, color = Color.White, modifier = Modifier.size(18.dp))
+                PlayPauseGlyph(
+                    playing = playing,
+                    color = com.xune.guesssong.ui.design.Brand.MintBright,
+                    modifier = Modifier.size(15.dp),
+                )
             }
-            Spacer(Modifier.width(8.dp))
+            }
             LightSeekBar(
                 progress = progress, onSeek = { vm.seekChorus(it) }, enabled = ready,
                 modifier = Modifier.weight(1f),
             )
-            Spacer(Modifier.width(6.dp))
-            Text(fmtClock(pos) + " / " + fmtClock(range), color = Color.White.copy(alpha = 0.92f),
-                fontSize = 10.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+            Text(
+                text = fmtClock(pos) + " / " + fmtClock(range),
+                color = Color(0x99FFFFFF),
+                fontSize = 11.sp,
+                maxLines = 1,
+                textAlign = androidx.compose.ui.text.style.TextAlign.End,
+                modifier = Modifier.width(82.dp),
+            )
         }
-        Spacer(Modifier.height(8.dp))
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            GlassPillControl(
-                text = "后退 5 秒",
-                leading = { ChevronGlyph(color = Color.White, modifier = Modifier.size(14.dp), pointLeft = true) },
-                onClick = { haptics.select(); vm.nudgeChorus(-5000L) },
-            )
-            Spacer(Modifier.width(10.dp))
-            GlassPillControl(
-                text = "前进 5 秒",
-                trailing = { ChevronGlyph(color = Color.White, modifier = Modifier.size(14.dp), pointLeft = false) },
-                onClick = { haptics.select(); vm.nudgeChorus(5000L) },
-            )
+        Row(
+            modifier = Modifier.fillMaxWidth().height(36.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Box(
+                modifier = Modifier.weight(1f),
+                contentAlignment = Alignment.Center,
+            ) {
+                Text(
+                    text = "快退 5s",
+                    fontSize = 12.sp,
+                    color = Color(0x99FFFFFF),
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(50))
+                        .stageClickable(scaleTo = 0.95f) { haptics.select(); vm.nudgeChorus(-5000L) }
+                        .padding(horizontal = 12.dp, vertical = 6.dp),
+                )
+            }
+            Box(
+                modifier = Modifier.weight(1f),
+                contentAlignment = Alignment.Center,
+            ) {
+                if (extraLabel != null && onExtra != null) {
+                    Text(
+                        text = extraLabel,
+                        fontSize = 12.sp,
+                        color = Brand.MintBright,
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(50))
+                            .stageClickable(scaleTo = 0.95f) { haptics.select(); onExtra() }
+                            .padding(horizontal = 12.dp, vertical = 6.dp),
+                    )
+                }
+            }
+            Box(
+                modifier = Modifier.weight(1f),
+                contentAlignment = Alignment.Center,
+            ) {
+                Text(
+                    text = "快进 5s",
+                    fontSize = 12.sp,
+                    color = Color(0x99FFFFFF),
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(50))
+                        .stageClickable(scaleTo = 0.95f) { haptics.select(); vm.nudgeChorus(5000L) }
+                        .padding(horizontal = 12.dp, vertical = 6.dp),
+                )
+            }
         }
         if (audioState.phase == AudioController.Phase.PREPARING && ready) {
-            Spacer(Modifier.height(6.dp))
-            Text("正在缓冲高潮片段…", color = Color.White.copy(alpha = 0.8f), fontSize = 11.sp)
+            Text("正在缓冲…", color = Color(0x80FFFFFF), fontSize = 10.sp)
         }
     }
 }
@@ -150,9 +210,7 @@ private fun fmtClock(ms: Long): String {
 
 
 /**
- * 浅色播放器条（错题本/收藏页试听用）。
- * 与 [ChorusPlayerBar] 共用同一套零件：PlayPauseGlyph 播放键、SoftSeekBar 进度、ChevronGlyph 快进快退，
- * 只是配色反相（浅底深字），避免两处各画各的。
+ * 深色极简试听进度条（错题本/收藏行内展开）：无白底外框，薄荷细进度线 + 拖动圆点 + 时间。
  */
 @Composable
 fun SoftPlayerBar(
@@ -164,35 +222,91 @@ fun SoftPlayerBar(
     onNudge: (Long) -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val progress = if (durationMs > 0) (positionMs.toFloat() / durationMs).coerceIn(0f, 1f) else 0f
+    val shown = progress
+
     Row(
-        modifier = modifier
-            .fillMaxWidth()
-            .height(46.dp)
-            .clip(RoundedCornerShape(50))
-            .background(Color(0xFFF1FAF7))
-            .border(1.dp, Color(0xFFD8EFE8), RoundedCornerShape(50))
-            .padding(start = 5.dp, end = 10.dp),
+        modifier = modifier.fillMaxWidth().height(28.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
+        Text(
+            text = fmtClock((shown * durationMs).toLong()),
+            color = Color(0x8CFFFFFF),
+            fontSize = 10.sp,
+            modifier = Modifier.width(34.dp),
+        )
         Box(
             modifier = Modifier
-                .size(36.dp)
-                .clip(CircleShape)
-                .background(Brush.verticalGradient(listOf(Color(0xFF6FE0CB), Color(0xFF1FBBA2))))
-                .stageClickable(scaleTo = 0.95f) { onTogglePause() },
-            contentAlignment = Alignment.Center,
+                .weight(1f)
+                .height(28.dp)
+                .pointerInputUnitHelper({ f -> onSeek(f) }),
+            contentAlignment = Alignment.CenterStart,
         ) {
-            PlayPauseGlyph(playing = playing, color = Color.White, modifier = Modifier.size(17.dp))
+            Canvas(Modifier.fillMaxSize()) {
+                val cy = size.height / 2f
+                val sw = 2.dp.toPx()
+                drawLine(Color(0x26FFFFFF), Offset(0f, cy), Offset(size.width, cy), strokeWidth = sw)
+                val px = (size.width * shown).coerceIn(0f, size.width)
+                drawLine(Brand.MintBright, Offset(0f, cy), Offset(px, cy), strokeWidth = sw + 0.6.dp.toPx())
+                drawCircle(Brand.MintBright, radius = 4.dp.toPx(), center = Offset(px, cy))
+            }
         }
-        Spacer(Modifier.width(8.dp))
-        SoftSeekBar(
-            progress = if (durationMs > 0) positionMs.toFloat() / durationMs else 0f,
-            onSeek = onSeek,
-            modifier = Modifier.weight(1f),
+        Text(
+            text = fmtClock(durationMs),
+            color = Color(0x66FFFFFF),
+            fontSize = 10.sp,
+            modifier = Modifier.width(34.dp),
+            textAlign = androidx.compose.ui.text.style.TextAlign.End,
         )
-        Spacer(Modifier.width(6.dp))
-        ChevronGlyph(color = Color(0xFF5D8983), modifier = Modifier.size(15.dp), pointLeft = true, strokeWidth = 2.4.dp)
-        Spacer(Modifier.width(2.dp))
-        ChevronGlyph(color = Color(0xFF5D8983), modifier = Modifier.size(15.dp), pointLeft = false, strokeWidth = 2.4.dp)
+    }
+}
+
+private fun Modifier.pointerInputUnitHelper(onSeek: (Float) -> Unit): Modifier = this
+    .pointerInput(Unit) {
+        detectHorizontalDragGestures(
+            onDragStart = { offset ->
+                val f = (offset.x / size.width.toFloat()).coerceIn(0f, 1f)
+                onSeek(f)
+            },
+        ) { change, _ ->
+            val f = (change.position.x / size.width.toFloat()).coerceIn(0f, 1f)
+            onSeek(f)
+        }
+    }
+    .pointerInput(Unit) {
+        detectTapGestures { offset ->
+            val f = (offset.x / size.width.toFloat()).coerceIn(0f, 1f)
+            onSeek(f)
+        }
+    }
+
+/** 加粗 45° 外链箭头（圆头粗线，比细字符 ↗ 更醒目）。 */
+@Composable
+fun OpenExternalGlyph(color: Color, heightDp: Float = 14f, modifier: Modifier = Modifier) {
+    Canvas(modifier = modifier) {
+        val w = size.width
+        val h = size.height
+        val sw = w * 0.17f
+        drawLine(
+            color = color,
+            start = Offset(w * 0.24f, h * 0.76f),
+            end = Offset(w * 0.76f, h * 0.24f),
+            strokeWidth = sw,
+            cap = androidx.compose.ui.graphics.StrokeCap.Round,
+        )
+        drawLine(
+            color = color,
+            start = Offset(w * 0.36f, h * 0.24f),
+            end = Offset(w * 0.76f, h * 0.24f),
+            strokeWidth = sw,
+            cap = androidx.compose.ui.graphics.StrokeCap.Round,
+        )
+        drawLine(
+            color = color,
+            start = Offset(w * 0.76f, h * 0.24f),
+            end = Offset(w * 0.76f, h * 0.64f),
+            strokeWidth = sw,
+            cap = androidx.compose.ui.graphics.StrokeCap.Round,
+        )
     }
 }

@@ -26,6 +26,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -45,8 +46,6 @@ import com.xune.guesssong.ui.GameScreen
 import com.xune.guesssong.ui.design.Palette
 import com.xune.guesssong.ui.GuessSongTheme
 import com.xune.guesssong.ui.HistoryScreen
-import com.xune.guesssong.ui.HomeScreen
-import com.xune.guesssong.ui.SetupScreen
 import com.xune.guesssong.ui.LeaderboardScreen
 import com.xune.guesssong.ui.AchievementsScreen
 import com.xune.guesssong.ui.ListsScreen
@@ -66,7 +65,8 @@ class MainActivity : ComponentActivity() {
             navigationBarStyle = SystemBarStyle.dark(Color.TRANSPARENT),
         )
         setContent {
-            GuessSongTheme {
+            val themeState by vm.theme.state.collectAsState()
+            com.xune.guesssong.ui.themekit.AppTheme(themeState) {
                 CompositionLocalProvider(LocalReduceMotion provides vm.reduceMotion) {
                     GuessSongApp(vm)
                 }
@@ -80,10 +80,11 @@ private fun GuessSongApp(vm: GameViewModel) {
     val context = LocalContext.current
     val view = LocalView.current
     val activity = context as? android.app.Activity
-    // 浅色游戏大厅使用深色系统图标，深色答题舞台切回浅色系统图标。
+    // 系统栏图标跟随主题深浅：深色底用浅色图标，浅色底用深色图标。
+    val appDark = com.xune.guesssong.ui.themekit.LocalAppDark.current
     SideEffect {
         val controller = WindowCompat.getInsetsController((view.context as android.app.Activity).window, view)
-        val lightBars = vm.screen == Screen.Settings
+        val lightBars = !appDark
         controller.isAppearanceLightStatusBars = lightBars
         controller.isAppearanceLightNavigationBars = lightBars
     }
@@ -122,7 +123,7 @@ private fun GuessSongApp(vm: GameViewModel) {
     if (confirmExitApp && vm.screen == Screen.Home) {
         ConfirmDialog(
             title = "退出应用？",
-            message = "再按一次返回退出「听歌猜歌名」。",
+            message = "再按一次返回退出「弦音」。",
             confirmText = "退出",
             dismissText = "取消",
             danger = true,
@@ -131,26 +132,33 @@ private fun GuessSongApp(vm: GameViewModel) {
         )
     }
 
-    Box(modifier = Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(ComposeColor(0xFF35BECB), ComposeColor(0xFF1B96A9), ComposeColor(0xFF0B5B70))))) {
+    com.xune.guesssong.ui.kit.AppShell(current = vm.screen, onSelect = { vm.navigate(it) }) { shellPadding ->
+    Box(modifier = Modifier.fillMaxSize().background(top.yukonga.miuix.kmp.theme.MiuixTheme.colorScheme.background)) {
         val reduce = vm.reduceMotion || LocalReduceMotion.current
         AnimatedContent(
             targetState = vm.screen,
             transitionSpec = {
                 if (reduce) {
-                    fadeIn(tween(0)) togetherWith fadeOut(tween(0))
+                    // 减少动态效果：剥离位移与缩放，只保留柔和淡入淡出（120ms）
+                    fadeIn(tween(120)) togetherWith fadeOut(tween(120))
                 } else {
+                    // 进场 200ms / 离场 130ms（离场短 35%，符合「退场比进场短」的规范）
                     val enteringHome = targetState == Screen.Home
-                    val enter = fadeIn(tween(240)) + scaleIn(tween(280), initialScale = if (enteringHome) 0.96f else 1.03f) +
-                        slideInHorizontally(tween(280)) { if (enteringHome) -it / 16 else it / 16 }
-                    val exit = fadeOut(tween(180)) + scaleOut(tween(220), targetScale = if (enteringHome) 1.03f else 0.97f)
+                    val enterDur = 200
+                    val exitDur = 130
+                    val enter = fadeIn(tween(enterDur)) +
+                        scaleIn(tween(enterDur), initialScale = if (enteringHome) 0.97f else 1.02f) +
+                        slideInHorizontally(tween(enterDur)) { if (enteringHome) -it / 18 else it / 18 }
+                    val exit = fadeOut(tween(exitDur)) +
+                        scaleOut(tween(exitDur), targetScale = if (enteringHome) 1.02f else 0.98f)
                     enter togetherWith exit
                 }
             },
             label = "stageScreen",
         ) { screen ->
             when (screen) {
-                Screen.Home -> HomeScreen(vm)
-                Screen.Setup -> SetupScreen(vm)
+                Screen.Home -> com.xune.guesssong.ui.home.HomeScreen(vm, shellPadding)
+                Screen.Setup -> com.xune.guesssong.ui.setup.SetupScreen(vm)
                 Screen.Lists -> ListsScreen(vm)
                 Screen.Game -> GameScreen(vm)
                 Screen.Settings -> SettingsScreen(vm)
@@ -160,5 +168,6 @@ private fun GuessSongApp(vm: GameViewModel) {
                 Screen.ServerSettings -> ServerSettingsScreen(vm)
             }
         }
+    }
     }
 }

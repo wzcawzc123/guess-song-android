@@ -86,3 +86,44 @@ object StageMotion {
     /** 快速淡入 */
     fun <T> fadeInFast() = tween<T>(durationMillis = Quick)
 }
+
+/**
+ * oil-motion-effect 的进离场缓动与预设（补进 StageMotion，不另开第二个库）。
+ *
+ * - [EaseEnter]：进场 / 展开，起步干脆、尾段柔和（指数减速 cubic-bezier 0.22, 1, 0.36, 1）
+ * - [EaseExit]：离场 / 收起，加速曲线，比进场短 30–40%
+ *
+ * 弹簧预设对应 oil-motion-effect 的四个 preset：
+ * - [snap]：开关、选中滑块、勾选、小控件换位
+ * - [glide]：面板、抽屉、展开收起
+ * - [flow]：视图切换、大面积位移、首屏主角
+ * - [pop]：徽章、点赞、成功标记（小物件专用，明显回弹）
+ */
+object Motion {
+
+    /** 进场 / 展开：起步干脆、尾段柔和（指数减速）。 */
+    val EaseEnter: androidx.compose.animation.core.Easing =
+        androidx.compose.animation.core.CubicBezierEasing(0.22f, 1f, 0.36f, 1f)
+
+    /** 离场 / 收起：加速曲线，比进场短。 */
+    val EaseExit: androidx.compose.animation.core.Easing =
+        androidx.compose.animation.core.CubicBezierEasing(0.4f, 0f, 1f, 1f)
+
+    /** 进场时长。 */
+    const val ENTER = 200
+
+    /** 离场时长（比进场短 35%）。 */
+    const val EXIT = 130
+
+    /** 开关、选中滑块、勾选、小控件换位：快、微回弹。 */
+    fun <T> snap(): SpringSpec<T> = SpringSpec(dampingRatio = 0.559f, stiffness = 503.6f)
+
+    /** 面板、抽屉、展开收起：稳、不回弹。 */
+    fun <T> glide(): SpringSpec<T> = SpringSpec(dampingRatio = 1f, stiffness = 223.8f)
+
+    /** 视图切换、大面积位移、首屏主角：慢、稳。 */
+    fun <T> flow(): SpringSpec<T> = SpringSpec(dampingRatio = 1f, stiffness = 157.9f)
+
+    /** 徽章、点赞、成功标记：小物件专用，明显回弹。 */
+    fun <T> pop(): SpringSpec<T> = SpringSpec(dampingRatio = 0.341f, stiffness = 385.5f)
+}

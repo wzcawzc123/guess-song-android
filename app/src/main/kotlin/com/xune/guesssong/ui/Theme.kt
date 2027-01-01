@@ -3,6 +3,7 @@ package com.xune.guesssong.ui
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.graphics.Color
+import com.xune.guesssong.ui.design.Brand
 import com.xune.guesssong.ui.design.Palette
 import top.yukonga.miuix.kmp.theme.ColorSchemeMode
 import top.yukonga.miuix.kmp.theme.MiuixTheme
@@ -20,77 +21,67 @@ import top.yukonga.miuix.kmp.theme.lightColorScheme
  * 用 lightColorScheme 是因为 miuix 的「Light」指它自己的配色槽位映射方式，
  * 我们喂进去的仍然是深色值。
  */
-private val StageColors = lightColorScheme(
-    // ---------- 主色：薄荷青绿 ----------
-    primary = Palette.Mint,
-    onPrimary = Palette.OnMint,
-    primaryVariant = Palette.MintPressed,
-    onPrimaryVariant = Palette.MintBright,
-    primaryContainer = Palette.Mint.copy(alpha = 0.18f),
-    onPrimaryContainer = Palette.MintBright,
+val StageColors = lightColorScheme(
+    primary = Brand.Mint,
+    onPrimary = Color(0xFF06202A),
+    primaryVariant = Brand.MintDeep,
+    onPrimaryVariant = Brand.MintBright,
+    primaryContainer = Brand.Mint.copy(alpha = 0.20f),
+    onPrimaryContainer = Brand.MintBright,
 
-    // ---------- 语义：错误 ----------
-    error = Palette.Danger,
+    error = Brand.Danger,
     onError = Color(0xFF2B0606),
-    errorContainer = Palette.Danger.copy(alpha = 0.16f),
+    errorContainer = Brand.Danger.copy(alpha = 0.18f),
     onErrorContainer = Color(0xFFFFD9D5),
 
-    // ---------- 禁用态 ----------
-    disabledPrimary = Palette.Mint.copy(alpha = 0.35f),
-    disabledOnPrimary = Palette.OnMint.copy(alpha = 0.5f),
-    disabledPrimaryButton = Palette.Mint.copy(alpha = 0.25f),
-    disabledOnPrimaryButton = Palette.OnMint.copy(alpha = 0.45f),
-    disabledPrimarySlider = Palette.Mint.copy(alpha = 0.2f),
+    disabledPrimary = Brand.Mint.copy(alpha = 0.35f),
+    disabledOnPrimary = Color(0x80FFFFFF),
+    disabledPrimaryButton = Color(0x22FFFFFF),
+    disabledOnPrimaryButton = Color(0x66FFFFFF),
+    disabledPrimarySlider = Brand.Mint.copy(alpha = 0.22f),
 
-    // ---------- 次级（中性面） ----------
-    secondary = Palette.SurfaceHigh,
-    onSecondary = Palette.TextPrimary,
-    secondaryVariant = Palette.Surface,
-    onSecondaryVariant = Palette.TextPrimary,
-    disabledSecondary = Palette.Surface,
-    disabledOnSecondary = Palette.TextTertiary,
-    disabledSecondaryVariant = Palette.SurfaceSunken,
-    disabledOnSecondaryVariant = Palette.TextTertiary,
-    secondaryContainer = Palette.SurfaceHigh,
-    onSecondaryContainer = Palette.TextSecondary,
-    secondaryContainerVariant = Palette.Surface,
-    onSecondaryContainerVariant = Palette.TextSecondary,
+    secondary = Color(0x1FFFFFFF),
+    onSecondary = Color.White,
+    secondaryVariant = Color(0x14FFFFFF),
+    onSecondaryVariant = Color.White,
+    disabledSecondary = Color(0x10FFFFFF),
+    disabledOnSecondary = Color(0x66FFFFFF),
+    disabledSecondaryVariant = Color(0x10FFFFFF),
+    disabledOnSecondaryVariant = Color(0x66FFFFFF),
+    secondaryContainer = Color(0x1FFFFFFF),
+    onSecondaryContainer = Color.White,
+    secondaryContainerVariant = Color(0x14FFFFFF),
+    onSecondaryContainerVariant = Color(0xB3FFFFFF),
 
-    // ---------- 三级容器 ----------
-    tertiaryContainer = Palette.Mint.copy(alpha = 0.10f),
-    onTertiaryContainer = Palette.Mint,
-    tertiaryContainerVariant = Palette.SurfaceHigh,
+    tertiaryContainer = Brand.Mint.copy(alpha = 0.12f),
+    onTertiaryContainer = Brand.Mint,
+    tertiaryContainerVariant = Color(0x1FFFFFFF),
 
+    background = Color(0xFF0A1A22),
+    onBackground = Color.White,
+    onBackgroundVariant = Color(0x99FFFFFF),
+    surface = Color(0xFF0A1A22),
+    onSurface = Color.White,
+    surfaceVariant = Color(0x1FFFFFFF),
+    onSurfaceSecondary = Color(0x99FFFFFF),
+    onSurfaceVariantSummary = Color(0x99FFFFFF),
+    onSurfaceVariantActions = Color(0x80FFFFFF),
+    disabledOnSurface = Color(0x66FFFFFF),
+    surfaceContainer = Color(0x14FFFFFF),
+    onSurfaceContainer = Color.White,
+    onSurfaceContainerVariant = Color(0x99FFFFFF),
+    surfaceContainerHigh = Color(0x1FFFFFFF),
+    onSurfaceContainerHigh = Color.White,
+    surfaceContainerHighest = Color(0x28FFFFFF),
+    onSurfaceContainerHighest = Color.White,
 
-    // ---------- 背景与表面 ----------
-    background = Palette.BgBottom,
-    onBackground = Palette.TextPrimary,
-    onBackgroundVariant = Palette.TextSecondary,
-    surface = Palette.BgBottom,
-    onSurface = Palette.TextPrimary,
-    surfaceVariant = Palette.SurfaceSunken,
-    onSurfaceSecondary = Palette.TextSecondary,
-    onSurfaceVariantSummary = Palette.TextSecondary,
-    onSurfaceVariantActions = Palette.TextTertiary,
-    disabledOnSurface = Palette.TextTertiary,
-    surfaceContainer = Palette.Surface,
-    onSurfaceContainer = Palette.TextPrimary,
-    onSurfaceContainerVariant = Palette.TextSecondary,
-    surfaceContainerHigh = Palette.SurfaceHigh,
-    onSurfaceContainerHigh = Palette.TextPrimary,
-    surfaceContainerHighest = Palette.SurfaceHigh,
-    onSurfaceContainerHighest = Palette.TextPrimary,
+    outline = Color(0x33FFFFFF),
+    dividerLine = Color(0x22FFFFFF),
+    windowDimming = Color.Black.copy(alpha = 0.65f),
 
-    // ---------- 描边与分割 ----------
-    outline = Palette.StrokeStrong,
-    dividerLine = Palette.Stroke,
-    windowDimming = Color.Black.copy(alpha = 0.72f),
-
-    // ---------- 滑条 ----------
-    sliderKeyPoint = Palette.TextTertiary,
-    sliderKeyPointForeground = Palette.MintBright,
-    sliderBackground = Palette.StrokeStrong,
-)
+    sliderKeyPoint = Color(0x66FFFFFF),
+    sliderKeyPointForeground = Brand.MintBright,
+    sliderBackground = Color(0x26FFFFFF),)
 
 @Composable
 fun GuessSongTheme(content: @Composable () -> Unit) {

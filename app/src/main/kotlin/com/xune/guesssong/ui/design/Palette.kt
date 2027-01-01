@@ -34,40 +34,40 @@ object Palette {
     val MintFaint = Color(0x121AC3A6)
 
     /** 主题色上的文字：深墨绿，不用纯黑 */
-    val OnMint = Color(0xFF04332C)
+    val OnMint = Color(0xFF06202A)
 
     // ---------- 背景与表面 ----------
     /** 背景渐变顶（偏青灰） */
-    val BgTop = Color(0xFFE7FBF4)
+    val BgTop = Color(0xFF0C2029)
 
     /** 背景渐变底 */
-    val BgBottom = Color(0xFFF5FDFB)
+    val BgBottom = Color(0xFF060E14)
 
     /** 卡片底面 */
-    val Surface = Color(0xFFF3FCFA)
+    val Surface = Color(0xFF122A34)
 
     /** 卡片高亮面（选中、悬浮） */
-    val SurfaceHigh = Color(0xFFDCF7EF)
+    val SurfaceHigh = Color(0xFF1A3A44)
 
     /** 更深一层的凹陷面（输入框、进度槽） */
-    val SurfaceSunken = Color(0xFFE4F7F2)
+    val SurfaceSunken = Color(0xFF0B1D26)
 
     // ---------- 文字 ----------
     /** 主文字：带一点青的米白 */
-    val TextPrimary = Color(0xFF0E3B36)
+    val TextPrimary = Color(0xFFFFFFFF)
 
     /** 次要文字 */
-    val TextSecondary = Color(0xFF5A8A83)
+    val TextSecondary = Color(0x99FFFFFF)
 
     /** 弱化文字：提示、路径、版权 */
-    val TextTertiary = Color(0xFF7DA9A2)
+    val TextTertiary = Color(0x80FFFFFF)
 
     // ---------- 描边 ----------
     /** 常规描边（8% 白） */
-    val Stroke = Color(0xFFCFEDE5)
+    val Stroke = Color(0x22FFFFFF)
 
     /** 强调描边 */
-    val StrokeStrong = Color(0x80A6DED1)
+    val StrokeStrong = Color(0x33FFFFFF)
 
     // ---------- 语义色（固定，不随主题） ----------
     /** 答对 */

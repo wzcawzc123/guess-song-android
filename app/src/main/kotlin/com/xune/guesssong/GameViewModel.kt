@@ -89,6 +89,7 @@ data class LastRequest(
 
 class GameViewModel(app: Application) : AndroidViewModel(app) {
     val settings = SettingsRepository(app)
+    val theme = com.xune.guesssong.ui.themekit.ThemeStore(app)
     val store = GameStore(app)
     private val http = Http.defaultClient()
     private val gateway = GatewayClient({ settings.endpointValue() }, http)

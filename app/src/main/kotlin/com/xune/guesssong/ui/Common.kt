@@ -1,6 +1,8 @@
 package com.xune.guesssong.ui
 
+import com.xune.guesssong.ui.design.Brand
 import com.xune.guesssong.ui.design.Palette
+import com.xune.guesssong.ui.design.Tokens
 
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
@@ -20,6 +22,7 @@ import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -40,6 +43,11 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.composed
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedback
@@ -51,7 +59,9 @@ import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.TextRange
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -180,16 +190,30 @@ fun GoldButton(
     trailing: (@Composable () -> Unit)? = null,
 ) {
     val haptics = rememberStageHaptics()
-    Button(
-        onClick = { haptics.tick(); onClick() },
-        modifier = modifier,
-        enabled = enabled,
-        colors = ButtonDefaults.buttonColorsPrimary(),
-        minHeight = height.dp,
-        cornerRadius = cornerRadius.dp,
-        insideMargin = PaddingValues(horizontal = insideH.dp, vertical = insideV.dp),
+    Row(
+        modifier = modifier
+            .heightIn(min = height.dp)
+            .clip(RoundedCornerShape(percent = 50))
+            .background(
+                if (enabled) Brush.horizontalGradient(listOf(Brand.MintDeep, Brand.Mint, Brand.MintBright))
+                else Brush.horizontalGradient(listOf(Color(0x22FFFFFF), Color(0x22FFFFFF))),
+            )
+            .stageClickable(enabled = enabled, scaleTo = 0.965f, haptic = false) {
+                haptics.submit()
+                onClick()
+            }
+            .padding(horizontal = insideH.dp, vertical = insideV.dp),
+        horizontalArrangement = Arrangement.Center,
+        verticalAlignment = Alignment.CenterVertically,
     ) {
-        Text(text = text, style = MiuixTheme.textStyles.title4, color = if (enabled) Palette.OnMint else Palette.OnMint.copy(alpha = 0.55f), maxLines = 1, softWrap = false)
+        Text(
+            text = text,
+            fontSize = 15.sp,
+            fontWeight = FontWeight.Bold,
+            color = if (enabled) Color.White else Color(0x99FFFFFF),
+            maxLines = 1,
+            softWrap = false,
+        )
         if (trailing != null) { Spacer(Modifier.width(8.dp)); trailing() }
     }
 }
@@ -210,26 +234,22 @@ fun GhostButton(
     trailingIcon: VariableSymbol? = null,
 ) {
     val haptics = rememberStageHaptics()
-    val contentColor = if (enabled) (if (active) Palette.MintBright else Palette.TextPrimary) else Palette.TextTertiary
-    Button(
-        onClick = { haptics.tick(); onClick() },
-        modifier = modifier,
-        enabled = enabled,
-        colors = ButtonDefaults.buttonColors(
-            color = if (active) Palette.MintSoft else Color.White.copy(alpha = 0.06f),
-            contentColor = if (active) Palette.MintBright else Palette.TextPrimary,
-            disabledColor = Color.White.copy(alpha = 0.03f),
-            disabledContentColor = Palette.TextTertiary,
-        ),
-        minHeight = height.dp,
-        cornerRadius = cornerRadius.dp,
-        insideMargin = PaddingValues(horizontal = insideH.dp, vertical = insideV.dp),
+    val contentColor = if (enabled) Color.White else Color.White.copy(alpha = 0.32f)
+    Row(
+        modifier = modifier
+            .heightIn(min = height.dp)
+            .clip(RoundedCornerShape(percent = 50))
+            .background(if (active) Color(0x3D1AC8A8) else Color(0x14FFFFFF))
+            .stageClickable(enabled = enabled, scaleTo = 0.965f, haptic = false) { haptics.tick(); onClick() }
+            .padding(horizontal = insideH.dp, vertical = insideV.dp),
+        horizontalArrangement = Arrangement.Center,
+        verticalAlignment = Alignment.CenterVertically,
     ) {
         if (leadingIcon != null) {
             Icon(painter = rememberSymbolPainter(leadingIcon), contentDescription = null, tint = contentColor, modifier = Modifier.size(18.dp))
             Spacer(Modifier.width(6.dp))
         }
-        Text(text = text, style = MiuixTheme.textStyles.button, color = contentColor, maxLines = 1, softWrap = false)
+        Text(text = text, fontSize = 14.sp, fontWeight = FontWeight.Medium, color = contentColor, maxLines = 1, softWrap = false)
         if (trailingIcon != null) {
             Spacer(Modifier.width(6.dp))
             Icon(painter = rememberSymbolPainter(trailingIcon), contentDescription = null, tint = contentColor, modifier = Modifier.size(18.dp))
@@ -273,30 +293,29 @@ fun ConfirmDialog(
         onDismiss()
     }) {
         DialogSurface(modifier = Modifier.fillMaxWidth()) {
-            Text(text = title, style = MiuixTheme.textStyles.title4, color = Palette.TextPrimary)
+            Text(text = title, style = MiuixTheme.textStyles.title4, color = Palette.TextPrimary, textAlign = androidx.compose.ui.text.style.TextAlign.Center, modifier = Modifier.fillMaxWidth())
             Spacer(Modifier.height(8.dp))
-            Text(text = message, style = MiuixTheme.textStyles.body2, color = Palette.TextSecondary)
+            Text(text = message, style = MiuixTheme.textStyles.body2, color = Palette.TextSecondary, textAlign = androidx.compose.ui.text.style.TextAlign.Center, modifier = Modifier.fillMaxWidth(), lineHeight = 21.sp)
             Spacer(Modifier.height(16.dp))
             Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 GhostButton(text = dismissText, onClick = onDismiss, modifier = Modifier.weight(1f), height = 48)
                 Spacer(Modifier.width(12.dp))
-                Button(
-                    onClick = {
-                        haptics.submit()
-                        onConfirm()
-                    },
-                    modifier = Modifier.weight(1f),
-                    colors = ButtonDefaults.buttonColorsPrimary(
-                        color = if (danger) Palette.Danger else Palette.Mint,
-                        contentColor = if (danger) Color.White else Palette.OnMint,
-                    ),
-                    minHeight = 48.dp,
-                    cornerRadius = 24.dp,
-                    insideMargin = PaddingValues(0.dp),
+                Box(
+                    modifier = Modifier
+                        .weight(1f)
+                        .height(48.dp)
+                        .clip(RoundedCornerShape(50))
+                        .background(if (danger) Color(0xD9E5657F) else Brand.Mint.copy(alpha = 0.85f))
+                        .stageClickable(enabled = true, scaleTo = 0.97f, haptic = false) { haptics.submit(); onConfirm() },
+                    contentAlignment = Alignment.Center,
                 ) {
-                    Box(Modifier.fillMaxWidth().padding(vertical = 8.dp), contentAlignment = Alignment.Center) {
-                        Text(text = confirmText, style = MiuixTheme.textStyles.button, color = if (danger) Color.White else Palette.OnMint, maxLines = 1, softWrap = false)
-                    }
+                    Text(
+                        text = confirmText,
+                        fontSize = 14.sp,
+                        fontWeight = FontWeight.Medium,
+                        color = if (danger) Color.White else Color(0xFF06201A),
+                        maxLines = 1,
+                    )
                 }
             }
         }
@@ -321,7 +340,7 @@ fun PromptDialog(
         onDismiss()
     }) {
         DialogSurface(modifier = Modifier.fillMaxWidth()) {
-            Text(text = title, style = MiuixTheme.textStyles.title4, color = Palette.TextPrimary)
+            Text(text = title, style = MiuixTheme.textStyles.title4, color = Palette.TextPrimary, textAlign = androidx.compose.ui.text.style.TextAlign.Center, modifier = Modifier.fillMaxWidth())
             Spacer(Modifier.height(12.dp))
             TextField(
                 state = state,
@@ -415,27 +434,42 @@ fun Modifier.stageClickable(
     haptic: Boolean = true,
     onClick: () -> Unit,
 ): Modifier = composed {
+    val pressTargetScale = scaleTo
     val reduce = LocalReduceMotion.current
     val haptics = rememberStageHaptics()
     val interactionSource = remember { MutableInteractionSource() }
     val pressed by interactionSource.collectIsPressedAsState()
     val scale by animateFloatAsState(
-        targetValue = if (pressed && enabled && !reduce) scaleTo else 1f,
+        targetValue = if (pressed && enabled && !reduce) pressTargetScale else 1f,
         animationSpec = spring(dampingRatio = 0.6f, stiffness = 900f),
         label = "stagePressScale",
+    )
+    val pressAlpha by animateFloatAsState(
+        targetValue = if (pressed && enabled) 0.15f else 0f,
+        animationSpec = androidx.compose.animation.core.tween(durationMillis = 130),
+        label = "stagePressAlpha",
     )
     this
         .graphicsLayer {
             scaleX = scale
             scaleY = scale
         }
+        .drawBehind {
+            if (pressAlpha > 0.004f) {
+                val r = size.height / 2f
+                drawRoundRect(
+                    color = Color.White.copy(alpha = pressAlpha),
+                    topLeft = Offset(0f, 0f),
+                    size = Size(size.width, size.height),
+                    cornerRadius = CornerRadius(r, r),
+                )
+            }
+        }
         .clickable(
             interactionSource = interactionSource,
-            indication = LocalIndication.current,
+            indication = null,
             enabled = enabled,
             onClick = {
-                // 所有 stageClickable 统一给一下轻触反馈（之前完全没震动，
-                // 导致「取消」有震动、「退出」和卡片按钮没有的割裂感）
                 if (haptic && enabled) haptics.tick()
                 onClick()
             },
