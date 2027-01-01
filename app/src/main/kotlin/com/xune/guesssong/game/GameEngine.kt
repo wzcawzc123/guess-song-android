@@ -129,11 +129,10 @@ class GameEngine(
                     }
                 }
                 if (request.relaxShortage && chosen.size < QUESTIONS_PER_RUN) {
-                    for (key in usable) {
-                        if (chosen.size >= QUESTIONS_PER_RUN) break
-                        val extra = pickUnseen(pools[key].orEmpty(), QUESTIONS_PER_RUN - chosen.size, emptySet(), picked, request.mode, rng)
-                        chosen += extra
-                    }
+                    // 可用新歌不够时重出旧歌：按「最久没打过」的顺序回补，避免刚玩过的歌立刻重现
+                    val ordered = request.seenOrder.ifEmpty { seen.toList() }
+                    val short = QUESTIONS_PER_RUN - chosen.size
+                    chosen += pickOldestFirst(usable.flatMap { pools[it].orEmpty() }, short, ordered, picked, request.mode)
                 }
                 if (chosen.size < MIN_QUESTIONS) throw GameException("曲库里可出的歌不够一局（至少需要 $MIN_QUESTIONS 首），换个分类试试")
                 planned = chosen.shuffled(random).map { Planned(it, all) }
@@ -149,7 +148,8 @@ class GameEngine(
                 // 这里放宽到「有多少出多少」，只要够 MIN_QUESTIONS 就照常开局，
                 // 不再因为差几首就整局开不了。
                 val finalPicks = if (request.relaxShortage && picks.size < QUESTIONS_PER_RUN) {
-                    picks + pickUnseen(pool, QUESTIONS_PER_RUN - picks.size, emptySet(), picked.toMutableSet(), request.mode, rng)
+                    val ordered = request.seenOrder.ifEmpty { seen.toList() }
+                    picks + pickOldestFirst(pool, QUESTIONS_PER_RUN - picks.size, ordered, picked, request.mode)
                 } else picks
                 if (finalPicks.size < MIN_QUESTIONS) throw GameException("这个曲库里可出的歌凑不齐一局（至少需要 $MIN_QUESTIONS 首），换个分类试试")
                 planned = finalPicks.map { Planned(it, pool) }
@@ -308,6 +308,45 @@ class GameEngine(
         return chosen
     }
 
+    /**
+     * 题量不足必须重出旧歌时的选法：严格按「最久没打过」的顺序回补。
+     *
+     * 之前直接 emptySet() 随机抓，导致 100 首的曲库打到第三局就频繁抽到刚玩过的歌，
+     * 体感上「一直在重复」。这里用 seenOrder（最旧在前）保证同一首歌的重现间隔最大化。
+     */
+    private fun pickOldestFirst(
+        pool: List<Song>,
+        count: Int,
+        seenOrder: List<String>,
+        picked: MutableSet<String>,
+        mode: com.xune.guesssong.core.GameMode,
+    ): List<Song> {
+        if (count <= 0) return emptyList()
+        val byKey = pool.associateBy { it.songKey }
+        val out = mutableListOf<Song>()
+        val taken: MutableSet<String> = picked
+        // 先按最旧顺序整轮扫一遍
+        for (k in seenOrder) {
+            if (out.size >= count) break
+            if (k in taken) continue
+            val song = byKey[k] ?: continue
+            if (!canQuiz(song, mode)) continue
+            taken += k
+            out += song
+        }
+        // 还差就说明曲池里没被记录过的漏网歌曲，按池序补齐
+        if (out.size < count) {
+            for (song in pool) {
+                if (out.size >= count) break
+                if (song.songKey in taken) continue
+                if (!canQuiz(song, mode)) continue
+                taken += song.songKey
+                out += song
+            }
+        }
+        return out
+    }
+
     private suspend fun planCustom(
         request: RunRequest,
         seen: Set<String>,
@@ -360,8 +399,8 @@ class GameEngine(
             if (!progressed) break
         }
         if (request.relaxShortage && chosen.size < QUESTIONS_PER_RUN) {
-            val extraPool = all.distinctBy { it.songKey }.filter { c -> chosen.none { it.songKey == c.songKey } && canQuiz(c, request.mode) }.shuffled(random)
-            chosen += extraPool.take(QUESTIONS_PER_RUN - chosen.size)
+            val ordered = request.seenOrder.ifEmpty { seen.toList() }
+            chosen += pickOldestFirst(all, QUESTIONS_PER_RUN - chosen.size, ordered, picked, request.mode)
         }
         if (chosen.size < MIN_QUESTIONS) throw GameException("这个组合里可出的歌凑不齐一局（至少需要 $MIN_QUESTIONS 首），多加几位歌手试试")
 
@@ -672,7 +711,9 @@ class GameEngine(
         /** 一局最少出几题：曲池不够 20 首时的兜底下限 */
         const val MIN_QUESTIONS = 8
         const val POOL_PAGE_SIZE = 100
-        const val POOL_PAGES_PER_CATEGORY = 3
+        // 单分类最多拉 8 页（每页 100 首 ≈ 800 首）；网关曲池扩量后单分类可达上千首，
+        // 拉得太少会让玩家一直在同一小批歌里打转（旧版 3 页 = 300 首）。
+        const val POOL_PAGES_PER_CATEGORY = 8
 
         /** 一局里同一位歌手最多出几首；曲池太小时会自动放宽，不会因此报错 */
         const val MAX_PER_ARTIST = 2

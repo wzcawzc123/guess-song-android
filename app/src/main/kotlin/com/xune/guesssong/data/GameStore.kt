@@ -88,7 +88,43 @@ class GameStore(context: Context) {
     @Synchronized
     private fun load(): PersistedGame {
         val raw = prefs.getString(KEY_STATE, null) ?: return PersistedGame()
-        return runCatching { json.decodeFromString<PersistedGame>(raw) }.getOrElse { PersistedGame() }
+        val loaded = runCatching { json.decodeFromString<PersistedGame>(raw) }.getOrElse { PersistedGame() }
+        return migrateSongKeys(loaded)
+    }
+
+    /**
+     * 旧版本的曲目 key 形如「歌名|歌手A/歌手B」，歌手未排序；
+     * 现在 canonicalKey 会把歌手集合排序，因此旧 key 认不出来会导致「刚打过的歌又出现」。
+     * 这里把历史记录里的 key 重新按新规则归一（去重并保序）。
+     */
+    private fun migrateSongKeys(state: PersistedGame): PersistedGame {
+        fun fix(keys: List<String>): List<String> {
+            if (keys.isEmpty()) return keys
+            val out = LinkedHashSet<String>(keys.size)
+            var changed = false
+            for (k in keys) {
+                val parts = k.split('|')
+                if (parts.size != 2) { out += k; continue }
+                val title = parts[0]
+                val artistKey = parts[1]
+                    .split('/', '&', '、', ',', '，', '·', '+', ';', '；')
+                    .filter { it.isNotBlank() }
+                    .distinct()
+                    .sorted()
+                    .joinToString("/")
+                val fixed = "$title|$artistKey"
+                if (fixed != k) changed = true
+                out += fixed
+            }
+            if (!changed && out.size == keys.size) return keys
+            return out.toList()
+        }
+        val seen = fix(state.seen)
+        val battleSeen = fix(state.battleSeen)
+        if (seen === state.seen && battleSeen === state.battleSeen) return state
+        val migrated = state.copy(seen = seen, battleSeen = battleSeen)
+        runCatching { prefs.edit().putString(KEY_STATE, json.encodeToString(migrated)).apply() }
+        return migrated
     }
 
     @Synchronized
@@ -287,7 +323,9 @@ class GameStore(context: Context) {
          * v6：曲池元数据新增 release_year（猜年代玩法必需），
          *     v5 及更早的缓存里没有这个字段，会被误判成「无年份」而开不了局。
          */
-        const val CHORUS_VERSION = 6
+        // 7：旧缓存的曲池每分类只拉了 1 页（100 首），升级后强制重拉；
+    // 8：网关曲池已扩量（单分类可达上千首），客户端改为最多拉 8 页 ≈800 首，旧缓存作废。
+    const val CHORUS_VERSION = 8
 
         fun comboKey(artists: Collection<String>): String = artists.map { SongText.normalize(it) }.sorted().joinToString("|")
     }

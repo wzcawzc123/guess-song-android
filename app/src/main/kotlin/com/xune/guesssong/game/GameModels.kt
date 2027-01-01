@@ -135,6 +135,8 @@ data class RunRequest(
     val seenOverride: Set<String>? = null,
     /** 不足题量时允许从曲池放宽补满，绝不因出过的歌多而开不了局 */
     val relaxShortage: Boolean = false,
+    /** 已出记录的时间顺序（最旧在前）：题量不足必须重出时，优先回补最久没打过的歌 */
+    val seenOrder: List<String> = emptyList(),
     /** 是否写入单机 seen（对战传 false） */
     val recordSeen: Boolean = true,
 )

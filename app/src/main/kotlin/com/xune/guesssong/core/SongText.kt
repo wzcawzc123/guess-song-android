@@ -92,7 +92,16 @@ object SongText {
             }
             if (!changed) break
         }
-        return normalize(t) + "|" + normalize(artist)
+        // 歌手必须按「集合」处理：合作曲在不同平台/不同曲目里顺序会反过来
+        // （「卢巧音 / 王力宏」vs「王力宏 / 卢巧音」），不排序会被当成两首歌 → 同局重复、跨局记忆失效
+        val artistKey = (artist ?: "")
+            .split('/', '&', '、', ',', '，', '·', '+', ';', '；')
+            .map { normalize(it) }
+            .filter { it.isNotEmpty() }
+            .distinct()
+            .sorted()
+            .joinToString("/")
+        return normalize(t) + "|" + artistKey
     }
 
     /**

@@ -27,6 +27,7 @@ class BattleSession(
     private val client: BattleClient,
     private val profile: ProfileStore,
     private val battleSeen: () -> Set<String>,
+    private val battleSeenOrdered: () -> List<String> = { emptyList() },
     private val markBattleSeen: (List<String>) -> Unit,
     private val buildRun: suspend (RunRequest, (String) -> Unit) -> com.xune.guesssong.game.Run,
 ) {
@@ -254,6 +255,7 @@ class BattleSession(
                 mode = mode,
                 seenOverride = battleSeen(),
                 relaxShortage = true,
+                seenOrder = battleSeenOrdered(),
                 recordSeen = false,
             )
             val run = withContext(Dispatchers.Default) { buildRun(req) { m -> statusText = m } }

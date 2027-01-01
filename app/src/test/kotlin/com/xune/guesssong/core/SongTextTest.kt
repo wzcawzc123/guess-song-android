@@ -90,4 +90,17 @@ class SongTextTest {
         val b = Song(id = "t2", title = "后来", artist = "陈奕迅")
         assertEquals(a.songKey, b.songKey)
     }
+
+    /** 合作曲换个歌手顺序必须仍是同一首，否则一局里会各抽一次 → 看起来就是重复。 */
+    @Test
+    fun canonicalKeyIgnoresArtistOrder() {
+        assertEquals(
+            SongText.canonicalKey("好心分手", "卢巧音 / 王力宏"),
+            SongText.canonicalKey("好心分手", "王力宏 / 卢巧音"),
+        )
+        assertEquals(
+            SongText.canonicalKey("今天你要嫁给我", "陶喆/蔡依林"),
+            SongText.canonicalKey("今天你要嫁给我", "蔡依林、陶喆"),
+        )
+    }
 }

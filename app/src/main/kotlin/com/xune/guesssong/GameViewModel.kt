@@ -98,6 +98,7 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
             client = battleClient,
             profile = profileStore,
             battleSeen = { store.state.value.battleSeen.toSet() },
+            battleSeenOrdered = { store.state.value.battleSeen },
             markBattleSeen = { keys -> store.markBattleSeen(keys) },
         ) { req, cb ->
             engine.buildRun(req, cb)
