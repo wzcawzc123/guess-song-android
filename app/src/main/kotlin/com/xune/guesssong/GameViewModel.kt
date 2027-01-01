@@ -58,6 +58,7 @@ sealed interface Screen {
     data object Leaderboard : Screen
     data object Achievements : Screen
     data object ServerSettings : Screen
+    data object Battle : Screen
 }
 
 enum class ListTab { WRONG, FAVORITES }
@@ -89,6 +90,12 @@ data class LastRequest(
 
 class GameViewModel(app: Application) : AndroidViewModel(app) {
     val settings = SettingsRepository(app)
+    val battleClient = com.xune.guesssong.data.BattleClient({ settings.endpointValue() })
+    val battleSession: BattleSession by lazy {
+        BattleSession(viewModelScope, battleClient) { req, cb ->
+            engine.buildRun(req, cb)
+        }
+    }
     val theme = com.xune.guesssong.ui.themekit.ThemeStore(app)
     val store = GameStore(app)
     private val http = Http.defaultClient()
@@ -634,7 +641,8 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
             while (isActive) {
                 val rem = (deadline - SystemClock.elapsedRealtime()).coerceAtLeast(0L)
                 countdownMs = rem
-                if (rem <= Scoring.OPTIONS_REVEAL_MS && !revealed && !answered) revealOptions()
+                val revealAt = if (currentQuestion?.mode == GameMode.INTRO) Scoring.QUESTION_TIME_MS - 2300L else Scoring.OPTIONS_REVEAL_MS
+                if (rem <= revealAt && !revealed && !answered) revealOptions()
                 if (rem <= 0L) {
                     if (!answered) submitAnswer(-1, 0L)
                     break

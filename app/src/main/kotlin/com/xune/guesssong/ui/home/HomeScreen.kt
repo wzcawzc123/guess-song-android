@@ -182,6 +182,18 @@ private fun PortraitHome(
                 color = Color(0x80FFFFFF),
                 letterSpacing = 0.5.sp,
             )
+                Spacer(Modifier.height(14.dp))
+                Text(
+                    text = "局域网双机对战",
+                    fontSize = 12.sp,
+                    color = Brand.MintBright.copy(alpha = 0.88f),
+                    letterSpacing = 2.sp,
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier
+                        .stageClickable(scaleTo = 0.95f) { vm.navigate(Screen.Battle) }
+                        .padding(horizontal = 12.dp, vertical = 4.dp),
+                )
+
         }
 
         // 底部：三种玩法入口（无卡框，竖细线分隔）
@@ -272,6 +284,18 @@ private fun LandscapeHome(
                     letterSpacing = 0.5.sp,
                     textAlign = TextAlign.Center,
                 )
+                Spacer(Modifier.height(14.dp))
+                    Text(
+                        text = "局域网双机对战",
+                        fontSize = 12.sp,
+                        color = Brand.MintBright.copy(alpha = 0.88f),
+                        letterSpacing = 2.sp,
+                        textAlign = TextAlign.Center,
+                        modifier = Modifier
+                            .stageClickable(scaleTo = 0.95f) { vm.navigate(Screen.Battle) }
+                            .padding(horizontal = 12.dp, vertical = 4.dp),
+                    )
+
                 Spacer(Modifier.height(20.dp))
                 ModeStrip(
                     vm = vm,
@@ -586,6 +610,16 @@ private fun TabletPortraitHome(
                     color = Color(0x80FFFFFF),
                     letterSpacing = 1.sp,
                 )
+                    Spacer(Modifier.height(12.dp))
+                    Text(
+                        text = "局域网双机对战",
+                        fontSize = 12.sp,
+                        color = Brand.MintBright.copy(alpha = 0.88f),
+                        letterSpacing = 2.sp,
+                        modifier = Modifier
+                            .stageClickable(scaleTo = 0.95f) { vm.navigate(Screen.Battle) }
+                            .padding(horizontal = 12.dp, vertical = 4.dp),
+                    )
                 Spacer(Modifier.height(36.dp))
                 ModeStrip(
                     vm = vm,

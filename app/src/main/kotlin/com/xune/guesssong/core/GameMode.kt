@@ -15,11 +15,21 @@ import kotlin.random.Random
 enum class GameMode(val key: String, val label: String, val hint: String, val optionNoun: String) {
     TITLE("title", "猜歌名", "听片段，从四个歌名里选", "歌名"),
     ARTIST("artist", "猜歌手", "听片段，从四位歌手里选", "歌手"),
-    ERA("era", "猜年代", "听片段，猜这首歌的出年代", "年代");
+    ERA("era", "猜年代", "听片段，猜这首歌的出年代", "年代"),
+    INTRO("intro", "前奏极速", "只听 2 秒前奏，从四个歌名里选", "歌名"),
+    LYRIC("lyric", "看词猜歌", "读歌词，从四个歌名里选", "歌名");
 
     /** 题面提示：待播放 / 播放中 / 播完 / 选项揭示，四句都按玩法拼 */
-    fun playHint(): String = "点播放听片段，猜${optionNoun}"
-    fun playingHint(): String = "听片段猜${optionNoun}，选项稍后自动显示"
+    fun playHint(): String = when (this) {
+        LYRIC -> "读上方歌词选出歌名，也可点播放听歌辅助"
+        INTRO -> "点击播放 2 秒前奏，拼手速猜歌名"
+        else -> "点播放听片段，猜${optionNoun}"
+    }
+    fun playingHint(): String = when (this) {
+        INTRO -> "前奏极速，2 秒听音猜${optionNoun}！"
+        LYRIC -> "对照歌词猜${optionNoun}，也可听片段辅助"
+        else -> "听片段猜${optionNoun}，选项稍后自动显示"
+    }
     fun endedHint(): String = "片段播完了，可以重听，或直接选${optionNoun}"
     fun revealedHint(): String = "选项已揭示，选一个${optionNoun}吧"
 

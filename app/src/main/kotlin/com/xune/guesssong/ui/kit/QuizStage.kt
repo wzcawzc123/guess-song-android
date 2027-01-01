@@ -64,6 +64,7 @@ import com.xune.guesssong.GameViewModel
 import com.xune.guesssong.PlayMode
 import com.xune.guesssong.R
 import com.xune.guesssong.audio.AudioController
+import com.xune.guesssong.core.GameMode
 import com.xune.guesssong.core.Scoring
 import com.xune.guesssong.game.Question
 import com.xune.guesssong.game.Run
@@ -233,7 +234,11 @@ fun QuizStage(
                         horizontalArrangement = Arrangement.spacedBy(40.dp),
                     ) {
                         Box(Modifier.weight(0.9f).fillMaxWidth(), contentAlignment = Alignment.Center) {
-                            Turntable(active = playing || chorusPlaying, size = if (!form.isTablet) 170.dp else if (form.heightDp >= 700) 280.dp else 230.dp)
+                            if (question.mode == GameMode.LYRIC) {
+                                LyricQuizStage(question.lyrics, size = if (!form.isTablet) 170.dp else 240.dp)
+                            } else {
+                                Turntable(active = playing || chorusPlaying, size = if (!form.isTablet) 170.dp else if (form.heightDp >= 700) 280.dp else 230.dp)
+                            }
                         }
                         Column(Modifier.weight(1.1f)) {
                             QuizHud(
@@ -267,11 +272,19 @@ fun QuizStage(
                             horizontalAlignment = Alignment.CenterHorizontally,
                         ) {
                             Spacer(Modifier.height(if (tabletPortrait) 36.dp else 26.dp))
-                            Turntable(
-                                active = playing || chorusPlaying,
-                                size = if (tabletPortrait) 232.dp else 186.dp,
-                                modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
-                            )
+                            if (question.mode == GameMode.LYRIC) {
+                                LyricQuizStage(
+                                    question.lyrics,
+                                    size = if (tabletPortrait) 210.dp else 165.dp,
+                                    modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
+                                )
+                            } else {
+                                Turntable(
+                                    active = playing || chorusPlaying,
+                                    size = if (tabletPortrait) 232.dp else 186.dp,
+                                    modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
+                                )
+                            }
                             Spacer(Modifier.height(if (tabletPortrait) 18.dp else 10.dp))
                             QuizControls(vm, question, audioState, playing, chorusPlaying) {
                                 introActive = true

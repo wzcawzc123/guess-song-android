@@ -197,9 +197,25 @@ class GameEngine(
     }
 
     /** 出不了题时按玩法给不同提示——「猜年代」缺年份和「音源失效」是两回事 */
+    /** 从全曲歌词挑两句不含歌名的句子作为「看词猜歌」题干（存进 lyrics 供页面展示） */
+    private fun pickLyricQuizLines(lines: List<com.xune.guesssong.data.LyricLine>, title: String): List<com.xune.guesssong.data.LyricLine> {
+        val normTitle = SongText.normalize(title)
+        val clean = lines.filter { line ->
+            val t = line.text.trim()
+            t.length in 4..22 && (normTitle.isEmpty() || !SongText.normalize(t).contains(normTitle))
+        }
+        if (clean.size < 2) return emptyList()
+        val start = if (clean.size > 2) random.nextInt(clean.size - 1) else 0
+        val pair = clean.subList(start, start + 2)
+        // 返回恰好这两句（截到 2 句），UI 层直接展示
+        return listOf(pair.first(), pair.last()).distinctBy { it.text }.ifEmpty { clean.take(2) }
+    }
+
     private fun modeFailHint(mode: GameMode): String = when (mode) {
         GameMode.ERA -> "这个曲库里带发行年份的歌不够出一局「猜年代」，换个分类或改玩猜歌名"
         GameMode.ARTIST -> "这个曲库里可用的歌手不够凑一局「猜歌手」，换个分类或改玩猜歌名"
+        GameMode.INTRO -> "前奏曲目的可用音源不足，换个曲库试试"
+        GameMode.LYRIC -> "这个曲库里带歌词的歌不够出一局「看词猜歌」，换个分类试试"
         GameMode.TITLE -> "有歌曲音源全部失效且无可替换歌曲，请稍后重试"
     }
 
@@ -359,6 +375,7 @@ class GameEngine(
         rng: Random = random,
     ): Question? {
         val resolved = resolveSources(song) ?: return null
+        if (mode == GameMode.LYRIC && pickLyricQuizLines(resolved.lyrics, song.title).isEmpty()) return null
         val (options, correctIndex) = buildOptions(song, distractPool, mode, rng)
         if (options.size < 2 || correctIndex < 0) return null
         val timing = QuestionPlanner.timing(
@@ -374,12 +391,16 @@ class GameEngine(
         return Question(
             song = showSong,
             sources = resolved.sources,
-            lyrics = resolved.lyrics,
+            lyrics = if (mode == GameMode.LYRIC) pickLyricQuizLines(resolved.lyrics, song.title) else resolved.lyrics,
             options = options,
             correctIndex = correctIndex,
             mode = mode,
             guessStartSec = timing.guessStartSec,
-            clipSeconds = QuestionPlanner.clipSeconds(difficulty, questionIndex),
+            clipSeconds = when (mode) {
+                GameMode.INTRO -> 2
+                GameMode.LYRIC -> 12
+                else -> QuestionPlanner.clipSeconds(difficulty, questionIndex)
+            },
             chorusStartSec = timing.chorusStartSec,
             chorusSeconds = timing.chorusSeconds,
             fullLength = resolved.fullLength,
@@ -394,7 +415,7 @@ class GameEngine(
         rng: Random = random,
     ): Pair<List<String>, Int> =
         when (mode) {
-            GameMode.TITLE -> QuestionPlanner.makeOptions(song.title, distractPool.map { it.title }, rng)
+            GameMode.TITLE, GameMode.INTRO, GameMode.LYRIC -> QuestionPlanner.makeOptions(song.title, distractPool.map { it.title }, rng)
             GameMode.ARTIST -> ArtistPlanner.makeOptions(song, distractPool, rng)
             GameMode.ERA -> {
                 val bucket = EraPlanner.bucketOf(song.releaseYear)
@@ -404,7 +425,8 @@ class GameEngine(
 
     /** 这首歌能否用于指定玩法（年代题需要发行年份，歌手题需要歌手名） */
     private fun canQuiz(song: Song, mode: GameMode): Boolean = when (mode) {
-        GameMode.TITLE -> song.title.isNotBlank()
+        GameMode.TITLE, GameMode.INTRO -> song.title.isNotBlank()
+        GameMode.LYRIC -> song.title.isNotBlank()
         GameMode.ARTIST -> ArtistPlanner.canQuiz(song)
         GameMode.ERA -> EraPlanner.canQuiz(song)
     }
@@ -481,7 +503,8 @@ class GameEngine(
         val correct = !timedOut && optionIndex == question.correctIndex
         val itemPenalty = items.sumOf { it.cost }
         val streakAfter = if (correct) run.streak + 1 else 0
-        val bd = Scoring.breakdown(correct, run.difficulty, remainingMs, streakAfter, replays, itemPenalty)
+        val rawBd = Scoring.breakdown(correct, run.difficulty, remainingMs, streakAfter, replays, itemPenalty)
+        val bd = if (correct && question.mode == GameMode.INTRO) rawBd.copy(total = rawBd.total * 3 / 2) else rawBd
         var movedOut = 0
         var movedOutTitle: String? = null
         val key = question.song.songKey

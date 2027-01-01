@@ -343,6 +343,7 @@ fun RevealStage(
                             LyricLines(
                                 lines = question.lyrics,
                                 currentMs = (question.chorusStartSec * 1000).toLong() + chorusPos,
+                                highlightAll = question.mode == GameMode.LYRIC,
                             )
                         }
                         Spacer(Modifier.height(6.dp))
@@ -513,6 +514,7 @@ fun RevealStage(
                             LyricLines(
                                 lines = question.lyrics,
                                 currentMs = (question.chorusStartSec * 1000).toLong() + chorusPos,
+                                highlightAll = question.mode == GameMode.LYRIC,
                             )
                         }
                         Spacer(Modifier.height(6.dp))

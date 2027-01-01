@@ -446,6 +446,7 @@ fun LyricLines(
     lines: List<com.xune.guesssong.data.LyricLine>,
     currentMs: Long,
     modifier: Modifier = Modifier,
+    highlightAll: Boolean = false,
 ) {
     val idx = lines.indexOfLast { it.ms <= currentMs }.coerceAtLeast(0)
     val start = (idx - 1).coerceAtLeast(0)
@@ -461,7 +462,7 @@ fun LyricLines(
             if (item == null) {
                 Text(text = " ", fontSize = 13.sp, modifier = Modifier.fillMaxWidth(), textAlign = TextAlign.Center)
             } else {
-                val live = (start + slot) == idx
+                val live = highlightAll || (start + slot) == idx
                 Text(
                     text = item.text.ifBlank { " " },
                     color = if (live) Brand.MintBright else Color(0x73FFFFFF),

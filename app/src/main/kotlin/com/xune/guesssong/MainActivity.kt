@@ -105,6 +105,7 @@ private fun GuessSongApp(vm: GameViewModel) {
     BackHandler(enabled = true) {
         when (vm.screen) {
             Screen.Game -> vm.askQuit()
+            Screen.Battle -> { vm.battleSession.leave(); vm.navigate(Screen.Home) }
             Screen.Home -> {
                 if (confirmExitApp) {
                     activity?.finishAffinity()
@@ -166,6 +167,7 @@ private fun GuessSongApp(vm: GameViewModel) {
                 Screen.Leaderboard -> LeaderboardScreen(vm)
                 Screen.Achievements -> AchievementsScreen(vm)
                 Screen.ServerSettings -> ServerSettingsScreen(vm)
+            Screen.Battle -> com.xune.guesssong.ui.BattleScreen(vm.battleSession) { vm.navigate(Screen.Home) }
             }
         }
     }

@@ -20,7 +20,7 @@ class GameModeTest {
 
     @Test
     fun modesHaveDistinctKeysAndHints() {
-        assertEquals(listOf("title", "artist", "era"), GameMode.entries.map { it.key })
+        assertEquals(listOf("title", "artist", "era", "intro", "lyric"), GameMode.entries.map { it.key })
         assertEquals(GameMode.TITLE, GameMode.from("title"))
         assertEquals(GameMode.ARTIST, GameMode.from("artist"))
         assertEquals(GameMode.ERA, GameMode.from("era"))
