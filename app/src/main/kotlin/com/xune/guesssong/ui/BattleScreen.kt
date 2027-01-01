@@ -14,11 +14,25 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.ime
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
+import androidx.compose.ui.focus.onFocusChanged
+import kotlinx.coroutines.launch
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBars
+import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.statusBars
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -26,6 +40,7 @@ import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -61,6 +76,12 @@ import com.xune.guesssong.ui.kit.MistGroup
 import com.xune.guesssong.ui.kit.MistSegmented
 import com.xune.guesssong.ui.kit.SubSectionLabel
 import com.xune.guesssong.ui.kit.VinylDisc
+import com.xune.guesssong.ui.kit.FrostedBand
+import com.xune.guesssong.ui.kit.SharedStageBackdrop
+import com.xune.guesssong.ui.kit.CollapsibleCategoryPicker
+import com.xune.guesssong.ui.kit.defaultCategoryOptions
+import top.yukonga.miuix.kmp.blur.layerBackdrop
+import top.yukonga.miuix.kmp.blur.rememberLayerBackdrop
 import com.xune.guesssong.ui.stageClickable
 import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.Text
@@ -101,50 +122,52 @@ private fun catLabelOf(key: String): String = when (key) {
     else -> Categories.FALLBACK.firstOrNull { it.key == key }?.label ?: key
 }
 
-@Composable
-private fun ModeChipGroup(modes: List<GameMode>, selectedIndex: Int, onSelect: (Int) -> Unit) {
-    Column(
-        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp),
-    ) {
-        modes.chunked(3).forEach { row ->
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                row.forEach { m ->
-                    val idx = modes.indexOf(m)
-                    val sel = idx == selectedIndex
-                    Box(
-                        modifier = Modifier
-                            .weight(1f)
-                            .clip(RoundedCornerShape(50))
-                            .background(if (sel) Brand.Mint.copy(alpha = 0.28f) else Color(0x0AFFFFFF))
-                            .stageClickable(scaleTo = 0.97f) { onSelect(idx) }
-                            .padding(vertical = 10.dp),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        Text(m.label, fontSize = 13.sp, color = if (sel) Color.White else Color(0x99FFFFFF), fontWeight = if (sel) FontWeight.Medium else FontWeight.Normal)
-                    }
-                }
-                repeat(3 - row.size) { Spacer(Modifier.weight(1f)) }
-            }
-        }
-    }
-}
+
 
 @Composable
 fun BattleScreen(vm: GameViewModel, battle: BattleSession, onExit: () -> Unit) {
     val s = battle.state
     var confirmLeave by remember { mutableStateOf(false) }
+    var showJoinDialog by remember { mutableStateOf(false) }
+    val backdrop = rememberLayerBackdrop()
+    val inRoom = battle.code.isNotEmpty()
+    var entryMode by remember { mutableStateOf(GameMode.TITLE) }
+    var entryCategory by remember { mutableStateOf(Categories.MIX) }
+    var entryRounds by remember { mutableStateOf(10) }
+    var entryArtistsText by remember { mutableStateOf("") }
 
-    Box(
-        Modifier
-            .fillMaxSize()
-            .background(Brush.verticalGradient(listOf(Color(0xFF091B24), Color(0xFF08151D), Color(0xFF050B10))))
-            .windowInsetsPadding(WindowInsets.statusBars),
-    ) {
-        Column(Modifier.fillMaxSize()) {
-            // 顶栏：返回 + 标题 + 右侧房间操作（退出/解散）
+    Box(Modifier.fillMaxSize()) {
+        // 背景 + 内容统一放进磨砂采样层：顶栏磨砂模糊能看到下方滑过的内容
+        Box(Modifier.fillMaxSize().layerBackdrop(backdrop)) {
+            SharedStageBackdrop()
+            Box(Modifier.fillMaxSize()) {
+                when {
+                    battle.code.isEmpty() -> BattleEntryView(
+                        vm = vm,
+                        battle = battle,
+                        selectedMode = entryMode, onModeChange = { entryMode = it },
+                        categoryKey = entryCategory, onCategoryChange = { entryCategory = it },
+                        rounds = entryRounds, onRoundsChange = { entryRounds = it },
+                        customArtistsText = entryArtistsText, onCustomArtistsChange = { entryArtistsText = it },
+                    )
+                    s == null || s.phase == "lobby" || s.phase == "uploading" -> BattleRoomLobby(vm, battle)
+                    s.phase == "finished" -> BattleFinishedView(battle)
+                    else -> BattlePlayView(battle)
+                }
+            }
+        }
+
+        // 顶部全宽横向渐进模糊带（FrostedBand 统一令牌，与排行榜/我的页一致）
+        FrostedBand(
+            backdrop = backdrop,
+            isTop = true,
+            modifier = Modifier.fillMaxWidth(),
+        ) {
             Row(
-                modifier = Modifier.fillMaxWidth().height(58.dp).padding(horizontal = 20.dp),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .windowInsetsPadding(WindowInsets.statusBars)
+                    .padding(horizontal = 20.dp, vertical = 10.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Box(
@@ -169,7 +192,7 @@ fun BattleScreen(vm: GameViewModel, battle: BattleSession, onExit: () -> Unit) {
                     Text("双机对战", fontSize = 22.sp, fontWeight = FontWeight.Light, color = Color.White, letterSpacing = 2.sp)
                     Text(
                         when {
-                            battle.code.isEmpty() -> "局域网 1v1 抢答 · 与单机已出歌曲互不干扰"
+                            battle.code.isEmpty() -> "局域网 1v1 抢答"
                             s?.phase == "lobby" || s?.phase == "uploading" -> "房间 ${battle.code} · 准备大厅"
                             else -> "房间 ${battle.code} · 第 ${(s?.round ?: 0) + 1} / ${s?.totalRounds ?: 10} 题"
                         },
@@ -177,11 +200,23 @@ fun BattleScreen(vm: GameViewModel, battle: BattleSession, onExit: () -> Unit) {
                         color = Brand.MintBright.copy(alpha = 0.85f),
                     )
                 }
+                if (!inRoom) {
+                    Box(
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(50))
+                            .background(Color(0x14FFFFFF))
+                            .border(1.dp, Color(0x22FFFFFF), RoundedCornerShape(50))
+                            .stageClickable(scaleTo = 0.94f) { showJoinDialog = true }
+                            .padding(horizontal = 14.dp, vertical = 7.dp),
+                    ) {
+                        Text("加入房间", color = Brand.MintBright, fontSize = 12.sp)
+                    }
+                }
                 if (battle.code.isNotEmpty()) {
                     Box(
                         modifier = Modifier
                             .clip(RoundedCornerShape(50))
-                            .background(Color(0x0DFFFFFF))
+                            .background(Color(0x14FFFFFF))
                             .stageClickable(scaleTo = 0.94f) { confirmLeave = true }
                             .padding(horizontal = 12.dp, vertical = 7.dp),
                     ) {
@@ -193,12 +228,34 @@ fun BattleScreen(vm: GameViewModel, battle: BattleSession, onExit: () -> Unit) {
                     }
                 }
             }
+        }
 
-            when {
-                battle.code.isEmpty() -> BattleEntryView(vm, battle)
-                s == null || s.phase == "lobby" || s.phase == "uploading" -> BattleRoomLobby(vm, battle)
-                s.phase == "finished" -> BattleFinishedView(battle)
-                else -> BattlePlayView(battle)
+        if (!inRoom) {
+            FrostedBand(
+                backdrop = backdrop,
+                isTop = false,
+                modifier = Modifier.align(Alignment.BottomCenter).fillMaxWidth(),
+            ) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .windowInsetsPadding(WindowInsets.navigationBars)
+                        .padding(horizontal = 24.dp, vertical = 12.dp),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    if (battle.loading) {
+                        Text("正在创建房间…", fontSize = 15.sp, color = Brand.WhiteDim)
+                    } else {
+                        LineActionButton(
+                            text = "创建房间",
+                            onClick = {
+                                val artists = entryArtistsText.split(',', '，', '、').map { it.trim() }.filter { it.isNotEmpty() }
+                                battle.createRoom(entryMode, entryCategory, entryRounds, artists)
+                            },
+                            fontSize = 20,
+                        )
+                    }
+                }
             }
         }
 
@@ -207,10 +264,20 @@ fun BattleScreen(vm: GameViewModel, battle: BattleSession, onExit: () -> Unit) {
             ToastHost(notice) { battle.clearNotice() }
         }
 
-        // 3-2-1 倒计时复用单机令牌组件 CountdownOverlay（带扩散环动画）
         if (s != null && s.phase == "countdown") {
             val n = ceil(battle.remainMs / 1000.0).toInt()
             if (n in 1..3) CountdownOverlay(number = n)
+        }
+
+        if (showJoinDialog) {
+            JoinRoomDialog(
+                loading = battle.loading,
+                onJoin = { codeText ->
+                    showJoinDialog = false
+                    battle.joinRoom(codeText)
+                },
+                onDismiss = { showJoinDialog = false },
+            )
         }
 
         if (confirmLeave) {
@@ -224,7 +291,6 @@ fun BattleScreen(vm: GameViewModel, battle: BattleSession, onExit: () -> Unit) {
                 onConfirm = {
                     confirmLeave = false
                     battle.leave()
-                    if (battle.code.isEmpty()) onExit()
                 },
                 onDismiss = { confirmLeave = false },
             )
@@ -233,120 +299,197 @@ fun BattleScreen(vm: GameViewModel, battle: BattleSession, onExit: () -> Unit) {
 }
 
 @Composable
-private fun BattleEntryView(vm: GameViewModel, battle: BattleSession) {
-    var modeIdx by remember { mutableStateOf(0) }
-    var joinCode by remember { mutableStateOf("") }
-    var catIdx by remember { mutableStateOf(0) } // 0=全曲库混搭，1..N=分类，最后=自定义歌手
-    var diffIdx by remember { mutableStateOf(0) }
-    var customArtistsText by remember { mutableStateOf("") }
-    val state by vm.gameState.collectAsState()
+private fun BattleEntryView(
+    vm: GameViewModel,
+    battle: BattleSession,
+    selectedMode: GameMode,
+    onModeChange: (GameMode) -> Unit,
+    categoryKey: String,
+    onCategoryChange: (String) -> Unit,
+    rounds: Int,
+    onRoundsChange: (Int) -> Unit,
+    customArtistsText: String,
+    onCustomArtistsChange: (String) -> Unit,
+) {
+    val catOptions = remember { defaultCategoryOptions() }
+    val isCustom = categoryKey == Categories.CUSTOM
+    val scrollState = rememberScrollState()
+    val scope = androidx.compose.runtime.rememberCoroutineScope()
+    val bringIntoView = remember { BringIntoViewRequester() }
+    val focusManager = androidx.compose.ui.platform.LocalFocusManager.current
 
-    val modes = GameMode.entries
-    val diffs = Difficulty.entries
-    val catLabels = listOf("全曲库混搭") + Categories.FALLBACK.map { it.label } + "自定义歌手"
-    val isCustom = catIdx == catLabels.lastIndex
+    LaunchedEffect(isCustom) {
+        if (isCustom) {
+            kotlinx.coroutines.delay(180)
+            scrollState.animateScrollTo(scrollState.maxValue)
+        }
+    }
 
     Column(
-        modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp),
+        modifier = Modifier
+            .fillMaxSize()
+            .imePadding()
+            .verticalScroll(scrollState)
+            .padding(horizontal = 24.dp),
     ) {
-        SubSectionLabel("开房间（做房主出题）")
-        MistGroup {
-            Text("玩法题型（与单机全部 5 种一致）", fontSize = 13.sp, color = Brand.WhiteDim, modifier = Modifier.padding(start = 16.dp, top = 14.dp))
-            ModeChipGroup(modes, modeIdx) { modeIdx = it }
-            Spacer(Modifier.height(8.dp))
-            Text("曲库选择", fontSize = 13.sp, color = Brand.WhiteDim, modifier = Modifier.padding(start = 16.dp))
-            // 曲库：横向两列简化列表
-            Column(Modifier.padding(horizontal = 16.dp, vertical = 6.dp)) {
-                catLabels.chunked(3).forEachIndexed { r, rowItems ->
-                    Row(Modifier.fillMaxWidth().padding(vertical = 3.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        rowItems.forEach { label ->
-                            val idx = catLabels.indexOf(label)
-                            val sel = catIdx == idx
-                            Box(
-                                modifier = Modifier
-                                    .weight(1f)
-                                    .clip(RoundedCornerShape(50))
-                                    .background(if (sel) Brand.Mint.copy(alpha = 0.24f) else Color(0x08FFFFFF))
-                                    .stageClickable(scaleTo = 0.97f) { catIdx = idx }
-                                    .padding(vertical = 7.dp),
-                                contentAlignment = Alignment.Center,
-                            ) {
-                                Text(label, fontSize = 11.sp, color = if (sel) Brand.MintBright else Color.White, maxLines = 1)
+        Spacer(Modifier.height(124.dp))
+        Column(
+            modifier = Modifier.fillMaxWidth(),
+            verticalArrangement = Arrangement.spacedBy(18.dp),
+        ) {
+        // 与单机选玩法页完全一致的「玩法」列表（同一共享组件）
+        com.xune.guesssong.ui.kit.ChoiceSectionLabel("玩法")
+        com.xune.guesssong.ui.kit.GameModeChoiceList(
+            selectedMode = selectedMode,
+            onSelect = { onModeChange(it) },
+        )
+
+        // 题数：与单机「难度」同一款下划线横排选择
+        com.xune.guesssong.ui.kit.ChoiceSectionLabel("题数")
+        Column {
+            com.xune.guesssong.ui.kit.UnderlineChoiceRow(
+                labels = listOf("10 题", "20 题"),
+                selectedIndex = if (rounds == 20) 1 else 0,
+                onSelect = { idx -> onRoundsChange(if (idx == 1) 20 else 10) },
+            )
+            Text(
+                text = "$rounds 题 · 每题 20 秒，答得越快分越高",
+                fontSize = 11.sp,
+                color = Brand.MintBright.copy(alpha = 0.85f),
+                modifier = Modifier.padding(top = 8.dp),
+            )
+        }
+
+        // 曲库：与单机共用 CollapsibleCategoryPicker
+        com.xune.guesssong.ui.kit.ChoiceSectionLabel("曲库")
+        CollapsibleCategoryPicker(
+            options = catOptions,
+            selectedKey = categoryKey,
+            onSelect = { onCategoryChange(it) },
+        )
+        if (isCustom) {
+            BasicTextField(
+                value = customArtistsText,
+                onValueChange = { onCustomArtistsChange(it) },
+                singleLine = true,
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Text, imeAction = ImeAction.Done),
+                keyboardActions = KeyboardActions(onDone = { focusManager.clearFocus() }),
+                textStyle = TextStyle(fontSize = 14.sp, color = Color.White),
+                cursorBrush = SolidColor(Brand.MintBright),
+                modifier = Modifier.fillMaxWidth()
+                    .bringIntoViewRequester(bringIntoView)
+                    .onFocusChanged { st ->
+                        if (st.isFocused) {
+                            scope.launch {
+                                kotlinx.coroutines.delay(320)
+                                runCatching { bringIntoView.bringIntoView() }
+                                runCatching { scrollState.animateScrollTo(scrollState.maxValue) }
                             }
                         }
-                        repeat(3 - rowItems.size) { Spacer(Modifier.weight(1f)) }
                     }
+                    .background(Color(0x0AFFFFFF), RoundedCornerShape(12.dp))
+                    .border(1.dp, Color(0x22FFFFFF), RoundedCornerShape(12.dp))
+                    .padding(horizontal = 14.dp, vertical = 13.dp),
+                decorationBox = { inner ->
+                    Box(contentAlignment = Alignment.CenterStart) {
+                        if (customArtistsText.isEmpty()) Text("歌手名，多个用逗号分隔", fontSize = 13.sp, color = Color(0x66FFFFFF))
+                        inner()
+                    }
+                },
+            )
+        }
+
+        }
+        Spacer(Modifier.height(120.dp))
+    }
+}
+
+@Composable
+private fun JoinRoomDialog(
+    loading: Boolean,
+    onJoin: (String) -> Unit,
+    onDismiss: () -> Unit,
+) {
+    var codeText by remember { mutableStateOf("") }
+    androidx.compose.ui.window.Dialog(onDismissRequest = onDismiss) {
+        Column(
+            modifier = Modifier
+                .widthIn(max = 420.dp)
+                .fillMaxWidth()
+                .imePadding()
+                .clip(RoundedCornerShape(24.dp))
+                .background(Color(0xF2141B1E))
+                .border(1.dp, Color(0x22FFFFFF), RoundedCornerShape(24.dp))
+                .padding(24.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp),
+        ) {
+            Text("加入房间", fontSize = 20.sp, fontWeight = FontWeight.Medium, color = Color.White)
+            Text("输入房主告诉你的 4 位房号，进入同一房间对战", fontSize = 12.sp, color = Color(0x99FFFFFF))
+            BasicTextField(
+                value = codeText,
+                onValueChange = { v -> codeText = v.filter { it.isDigit() }.take(4) },
+                singleLine = true,
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword, imeAction = ImeAction.Done),
+                keyboardActions = KeyboardActions(onDone = {
+                    if (codeText.length == 4 && !loading) onJoin(codeText)
+                }),
+                textStyle = TextStyle(
+                    fontSize = 32.sp,
+                    fontWeight = FontWeight.Light,
+                    color = Color.White,
+                    letterSpacing = 12.sp,
+                    textAlign = TextAlign.Center,
+                ),
+                cursorBrush = SolidColor(Brand.MintBright),
+                modifier = Modifier.fillMaxWidth().height(64.dp),
+                decorationBox = { inner ->
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(64.dp)
+                            .background(Color(0x10FFFFFF), RoundedCornerShape(14.dp))
+                            .border(1.dp, Color(0x22FFFFFF), RoundedCornerShape(14.dp)),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        if (codeText.isEmpty()) {
+                            Text("输入 4 位房号", color = Color(0x55FFFFFF), fontSize = 15.sp, letterSpacing = 2.sp)
+                        }
+                        inner()
+                    }
+                },
+            )
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                Box(
+                    modifier = Modifier
+                        .weight(1f)
+                        .height(46.dp)
+                        .clip(RoundedCornerShape(50))
+                        .background(Color(0x14FFFFFF))
+                        .stageClickable(scaleTo = 0.97f) { onDismiss() },
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text("取消", color = Color.White, fontSize = 14.sp)
                 }
-            }
-            if (isCustom) {
-                Box(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp)) {
-                    BasicTextField(
-                        value = customArtistsText,
-                        onValueChange = { customArtistsText = it },
-                        singleLine = true,
-                        textStyle = TextStyle(fontSize = 13.sp, color = Color.White),
-                        cursorBrush = SolidColor(Brand.Mint),
-                        decorationBox = { inner ->
-                            Box(
-                                Modifier.fillMaxWidth().height(42.dp).background(Color(0x0AFFFFFF), RoundedCornerShape(12.dp)).padding(horizontal = 12.dp),
-                                contentAlignment = Alignment.CenterStart,
-                            ) {
-                                if (customArtistsText.isEmpty()) Text("输入歌手，多个用逗号分隔（如：薛之谦,林俊杰）", fontSize = 11.sp, color = Color(0x59FFFFFF))
-                                inner()
-                            }
+                Box(
+                    modifier = Modifier
+                        .weight(1f)
+                        .height(46.dp)
+                        .clip(RoundedCornerShape(50))
+                        .background(if (codeText.length == 4 && !loading) Brand.Mint else Brand.Mint.copy(alpha = 0.3f))
+                        .stageClickable(scaleTo = 0.97f) {
+                            if (codeText.length == 4 && !loading) onJoin(codeText)
                         },
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text(
+                        text = if (loading) "加入中…" else "加入",
+                        color = if (codeText.length == 4 && !loading) Color(0xFF06201A) else Color(0xAAFFFFFF),
+                        fontSize = 14.sp,
+                        fontWeight = FontWeight.Medium,
                     )
                 }
             }
-            Text("难度", fontSize = 13.sp, color = Brand.WhiteDim, modifier = Modifier.padding(start = 16.dp, top = 8.dp))
-            MistSegmented(items = diffs.map { it.label }, selectedIndex = diffIdx, onSelect = { diffIdx = it })
-            Text(
-                if (modeIdx == 4) "看词猜歌：读两句不含歌名的歌词选歌名" else if (modeIdx == 3) "前奏极速：只听 2 秒前奏，拼手速！"
-                else "10 题 · 每题 20 秒，答得越快分越高 · 与单机已出记录隔离",
-                fontSize = 11.sp,
-                color = Brand.MintBright.copy(alpha = 0.7f),
-                modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
-            )
-            Box(Modifier.fillMaxWidth().padding(vertical = 10.dp), contentAlignment = Alignment.Center) {
-                LineActionButton(
-                    text = if (battle.loading) "正在建房…" else "创建对战房间",
-                    onClick = {
-                        val categoryKey = when {
-                            catIdx == 0 -> Categories.MIX
-                            isCustom -> Categories.CUSTOM
-                            else -> Categories.FALLBACK.getOrNull(catIdx - 1)?.key ?: Categories.MIX
-                        }
-                        val artists = customArtistsText.split(',', '，', '、').map { it.trim() }.filter { it.isNotEmpty() }
-                        battle.createRoom(modes[modeIdx], categoryKey, diffs[diffIdx], artists)
-                    },
-                    fontSize = 18,
-                )
-            }
         }
-
-        SubSectionLabel("加入房间（输 4 位房号）")
-        MistGroup {
-            Box(modifier = Modifier.fillMaxWidth().padding(top = 14.dp, bottom = 4.dp).height(52.dp), contentAlignment = Alignment.Center) {
-                BasicTextField(
-                    value = joinCode,
-                    onValueChange = { v -> joinCode = v.filter { it.isDigit() }.take(4) },
-                    textStyle = TextStyle(fontSize = 28.sp, fontWeight = FontWeight.Light, color = Color.White, letterSpacing = 10.sp, textAlign = TextAlign.Center),
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword, imeAction = ImeAction.Done),
-                    cursorBrush = SolidColor(Brand.Mint),
-                    singleLine = true,
-                    decorationBox = { inner ->
-                        Box(Modifier.fillMaxWidth().height(52.dp).background(Color(0x0AFFFFFF), RoundedCornerShape(14.dp)), contentAlignment = Alignment.Center) {
-                            if (joinCode.isEmpty()) Text("输入 4 位房号", color = Color(0x4DFFFFFF), fontSize = 16.sp, letterSpacing = 2.sp)
-                            inner()
-                        }
-                    },
-                )
-            }
-            Box(Modifier.fillMaxWidth().padding(vertical = 10.dp), contentAlignment = Alignment.Center) {
-                LineActionButton(text = if (battle.loading) "正在加入…" else "加入对战", onClick = { battle.joinRoom(joinCode) }, fontSize = 18)
-            }
-        }
-        Spacer(Modifier.height(32.dp))
     }
 }
 
@@ -361,7 +504,7 @@ private fun BattleRoomLobby(vm: GameViewModel, battle: BattleSession) {
         modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        Spacer(Modifier.height(16.dp))
+        Spacer(Modifier.height(124.dp))
         Text("房间号（告诉对方这 4 个数字）", color = Brand.WhiteDim, fontSize = 12.sp)
         Spacer(Modifier.height(8.dp))
         Text(battle.code, color = Color.White, fontSize = 50.sp, fontWeight = FontWeight.Light, letterSpacing = 12.sp, modifier = Modifier.padding(start = 12.dp))
@@ -393,39 +536,48 @@ private fun BattleRoomLobby(vm: GameViewModel, battle: BattleSession) {
             }
         }
 
-        // 房主可在大厅直接改题型（双方实时同步看到）
-        if (isHost && s.phase == "lobby") {
-            Spacer(Modifier.height(12.dp))
-            MistGroup {
-                Text("题型（当前：${GameMode.from(s.mode).label}）", fontSize = 12.sp, color = Brand.WhiteDim, modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp))
-                val allModes = GameMode.entries
-                ModeChipGroup(allModes, allModes.indexOfFirst { it.key == s.mode }.coerceAtLeast(0)) { newI ->
-                    battle.updateRoomConfig(allModes[newI], s.categoryKey, Difficulty.entries.firstOrNull { it.key == s.difficulty } ?: Difficulty.EASY, s.artists)
-                }
-                Text(
-                    "曲库：${catLabelOf(s.categoryKey)} · 难度：${Difficulty.entries.firstOrNull { it.key == s.difficulty }?.label ?: s.difficulty}",
-                    fontSize = 11.sp,
-                    color = Brand.WhiteDim,
-                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
-                )
-            }
-        } else if (!isHost) {
-            Spacer(Modifier.height(10.dp))
-            Text("题型：${GameMode.from(s.mode).label} · 难度：${Difficulty.entries.firstOrNull { it.key == s.difficulty }?.label ?: s.difficulty}", color = Brand.MintBright, fontSize = 13.sp)
+        Spacer(Modifier.height(20.dp))
+        Text(
+            text = "${GameMode.from(s.mode).label} · ${s.rounds} 题 · ${catLabelOf(s.categoryKey)}",
+            color = Brand.MintBright,
+            fontSize = 15.sp,
+            fontWeight = FontWeight.Medium,
+            textAlign = TextAlign.Center,
+        )
+        if (s.categoryKey == Categories.CUSTOM && s.artists.isNotEmpty()) {
+            Spacer(Modifier.height(6.dp))
+            Text(
+                text = s.artists.joinToString("、"),
+                color = Color(0xB3FFFFFF),
+                fontSize = 12.sp,
+                textAlign = TextAlign.Center,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+            )
         }
+        Text(
+            text = "每题 20 秒 · 答得越快分越高",
+            color = Color(0x80FFFFFF),
+            fontSize = 11.sp,
+            modifier = Modifier.padding(top = 6.dp),
+        )
 
-        Spacer(Modifier.height(14.dp))
+        Spacer(Modifier.height(28.dp))
         when {
             s.phase == "uploading" -> {
                 Text(battle.statusText.ifBlank { "房主正在备题…" }, color = Brand.MintBright, fontSize = 14.sp, textAlign = TextAlign.Center)
             }
             isHost -> {
                 val canStart = s.players.guest.joined
-                LineActionButton(text = if (canStart) "开始对战" else "等待对手加入…", onClick = { battle.startAsHost() }, fontSize = 20)
+                if (canStart) {
+                    LineActionButton(text = "开始对战", onClick = { battle.startAsHost() }, fontSize = 20)
+                } else {
+                    Text("对手加入后即可开始对战", color = Brand.WhiteDim, fontSize = 13.sp)
+                }
             }
             else -> Text("已就位，等待房主开局…", color = Brand.WhiteDim, fontSize = 14.sp)
         }
-        Spacer(Modifier.height(32.dp))
+        Spacer(Modifier.height(48.dp))
     }
 
     if (showKickConfirm) {
@@ -453,7 +605,7 @@ private fun BattlePlayView(battle: BattleSession) {
     val oppPlayer = if (mySide == "host") s.players.guest else s.players.host
     val q = s.questions.getOrNull(s.round) ?: return
 
-    Column(Modifier.fillMaxSize().padding(horizontal = 22.dp)) {
+    Column(Modifier.fillMaxSize().statusBarsPadding().padding(top = 64.dp).padding(horizontal = 22.dp)) {
         // 顶部对决比分条（带头像昵称）
         Row(Modifier.fillMaxWidth().padding(top = 4.dp), verticalAlignment = Alignment.CenterVertically) {
             Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) {

@@ -61,6 +61,7 @@ data class BattleState(
     @SerialName("phaseEndsAt") val phaseEndsAt: Long = 0L,
     val round: Int = 0,
     @SerialName("totalRounds") val totalRounds: Int = 10,
+    val rounds: Int = 10,
     val mode: String = "title",
     val difficulty: String = "easy",
     @SerialName("categoryKey") val categoryKey: String = "mix",
@@ -113,9 +114,9 @@ class BattleClient(
         }
     }.toString()
 
-    suspend fun create(hostName: String, avatar: String, mode: String, categoryKey: String, difficulty: String, artists: List<String>): BattleState {
+    suspend fun create(hostName: String, avatar: String, mode: String, categoryKey: String, rounds: Int, artists: List<String>): BattleState {
         val arr = json.encodeToString(artists)
-        return post("/battle/create", """{"hostName":${JsonPrimitive(hostName)},"avatar":${JsonPrimitive(avatar)},"mode":${JsonPrimitive(mode)},"categoryKey":${JsonPrimitive(categoryKey)},"difficulty":${JsonPrimitive(difficulty)},"artists":$arr}""")
+        return post("/battle/create", """{"hostName":${JsonPrimitive(hostName)},"avatar":${JsonPrimitive(avatar)},"mode":${JsonPrimitive(mode)},"categoryKey":${JsonPrimitive(categoryKey)},"rounds":$rounds,"artists":$arr}""")
     }
 
     suspend fun join(code: String, name: String, avatar: String, token: String = ""): BattleState =
@@ -127,9 +128,9 @@ class BattleClient(
     suspend fun setReady(code: String, token: String): BattleState =
         post("/battle/ready", obj("code" to code, "token" to token))
 
-    suspend fun config(code: String, token: String, mode: String, categoryKey: String, difficulty: String, artists: List<String>): BattleState {
+    suspend fun config(code: String, token: String, mode: String, categoryKey: String, rounds: Int, artists: List<String>): BattleState {
         val arr = json.encodeToString(artists)
-        return post("/battle/config", """{"code":${JsonPrimitive(code)},"token":${JsonPrimitive(token)},"mode":${JsonPrimitive(mode)},"categoryKey":${JsonPrimitive(categoryKey)},"difficulty":${JsonPrimitive(difficulty)},"artists":$arr}""")
+        return post("/battle/config", """{"code":${JsonPrimitive(code)},"token":${JsonPrimitive(token)},"mode":${JsonPrimitive(mode)},"categoryKey":${JsonPrimitive(categoryKey)},"rounds":$rounds,"artists":$arr}""")
     }
 
     suspend fun uploadQuestions(code: String, token: String, questions: List<BattleQuestion>): BattleState {

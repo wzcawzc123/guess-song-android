@@ -69,7 +69,7 @@ class BattleSession(
 
     private fun estServerNow(): Long = System.currentTimeMillis() + clockOffsetMs
 
-    fun createRoom(mode: GameMode, categoryKey: String, difficulty: Difficulty, artists: List<String> = emptyList()) {
+    fun createRoom(mode: GameMode, categoryKey: String, rounds: Int, artists: List<String> = emptyList()) {
         if (loading) return
         scope.launch {
             loading = true
@@ -80,7 +80,7 @@ class BattleSession(
                         avatar = profile.avatarBase64.value,
                         mode = mode.key,
                         categoryKey = categoryKey,
-                        difficulty = difficulty.key,
+                        rounds = if (rounds == 20) 20 else 10,
                         artists = artists,
                     )
                 }
@@ -227,7 +227,8 @@ class BattleSession(
                 recordSeen = false,
             )
             val run = withContext(Dispatchers.Default) { buildRun(req) { m -> statusText = m } }
-            val items = run.questions.take(10).map { q ->
+            val want = (state?.rounds ?: state?.totalRounds ?: 10).let { if (it >= 20) 20 else 10 }
+            val items = run.questions.take(want).map { q ->
                 BattleQuestion(
                     song = q.song,
                     sources = q.sources,
@@ -255,14 +256,14 @@ class BattleSession(
         }
     }
 
-    fun updateRoomConfig(mode: GameMode, categoryKey: String, difficulty: Difficulty, artists: List<String>) {
+    fun updateRoomConfig(mode: GameMode, categoryKey: String, rounds: Int, artists: List<String>) {
         if (side != "host") return
         localConfigVersion++
         val targetVersion = localConfigVersion
         scope.launch {
             try {
                 val s = withContext(Dispatchers.IO) {
-                    client.config(code, token, mode.key, categoryKey, difficulty.key, artists)
+                    client.config(code, token, mode.key, categoryKey, if (rounds == 20) 20 else 10, artists)
                 }
                 if (targetVersion == localConfigVersion) applyState(s)
             } catch (_: Exception) {}

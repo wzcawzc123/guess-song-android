@@ -128,82 +128,21 @@ fun SetupScreen(vm: GameViewModel) {
                             .padding(horizontal = 24.dp),
                         verticalArrangement = Arrangement.spacedBy(18.dp),
                     ) {
-                    // 1. 玩法
+                    // 1. 玩法（与对战建房/大厅共用 GameModeChoiceList）
                     SectionLabel("玩法")
-                    Column {
-                        GameMode.entries.forEachIndexed { idx, mode ->
-                            val sel = vm.gameMode == mode
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .stageClickable(scaleTo = 0.985f) {
-                                        haptics.select()
-                                        vm.selectGameMode(mode)
-                                    }
-                                    .padding(vertical = 13.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                            ) {
-                                Box(
-                                    Modifier
-                                        .align(Alignment.Top)
-                                        .padding(top = 9.dp)
-                                        .size(7.dp)
-                                        .clip(CircleShape)
-                                        .background(if (sel) Brand.Mint else Color(0x22FFFFFF)),
-                                )
-                                Spacer(Modifier.width(14.dp))
-                                Column(Modifier.weight(1f)) {
-                                    Text(
-                                        text = mode.label,
-                                        fontSize = if (sel) 20.sp else 18.sp,
-                                        fontWeight = if (sel) FontWeight.Black else FontWeight.Medium,
-                                        color = if (sel) Color.White else Color(0x99FFFFFF),
-                                    )
-                                    Text(
-                                        text = mode.hint,
-                                        fontSize = 11.sp,
-                                        color = Color(0x80FFFFFF),
-                                        modifier = Modifier.padding(top = 2.dp),
-                                    )
-                                }
-                            }
-                            if (idx < GameMode.entries.size - 1) {
-                                Box(Modifier.fillMaxWidth().height(1.dp).background(Color(0x14FFFFFF)))
-                            }
-                        }
-                    }
+                    com.xune.guesssong.ui.kit.GameModeChoiceList(
+                        selectedMode = vm.gameMode,
+                        onSelect = { mode -> vm.selectGameMode(mode) },
+                    )
 
-                    // 2. 难度
+                    // 2. 难度（与对战题数共用 UnderlineChoiceRow）
                     SectionLabel("难度")
                     Column {
-                        Row(Modifier.fillMaxWidth()) {
-                            Difficulty.entries.forEach { diff ->
-                                val sel = vm.difficulty == diff
-                                Column(
-                                    modifier = Modifier.weight(1f)
-                                        .stageClickable(scaleTo = 0.96f) {
-                                            haptics.select()
-                                            vm.selectDifficulty(diff)
-                                        }
-                                        .padding(vertical = 8.dp),
-                                    horizontalAlignment = Alignment.CenterHorizontally,
-                                    verticalArrangement = Arrangement.spacedBy(8.dp),
-                                ) {
-                                    Text(
-                                        text = diff.label,
-                                        fontSize = 18.sp,
-                                        fontWeight = if (sel) FontWeight.Black else FontWeight.Normal,
-                                        color = if (sel) Color.White else Color(0x80FFFFFF),
-                                    )
-                                    Box(
-                                        Modifier.width(34.dp).height(2.dp)
-                                            .clip(RoundedCornerShape(50))
-                                            .background(if (sel) Brand.Mint else Color.Transparent),
-                                    )
-                                }
-                            }
-                        }
-                        Box(Modifier.fillMaxWidth().height(1.dp).background(Color(0x14FFFFFF)))
+                        com.xune.guesssong.ui.kit.UnderlineChoiceRow(
+                            labels = Difficulty.entries.map { it.label },
+                            selectedIndex = Difficulty.entries.indexOf(vm.difficulty).coerceAtLeast(0),
+                            onSelect = { idx -> vm.selectDifficulty(Difficulty.entries[idx]) },
+                        )
                         Text(
                             text = vm.difficulty.description,
                             fontSize = 11.sp,
@@ -214,30 +153,14 @@ fun SetupScreen(vm: GameViewModel) {
 
                     // 3. 曲库：两列曲风牌网格
                     SectionLabel("曲库")
-                    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                        catKeys.chunked(2).forEach { pair ->
-                            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                                pair.forEach { key ->
-                                    val idx = catKeys.indexOf(key)
-                                    CategoryTile(
-                                        label = catLabels[idx],
-                                        desc = when {
-                                            key == Categories.MIX -> "12 个分类轮转"
-                                            key == Categories.CUSTOM -> "指定歌手任意混搭"
-                                            else -> Categories.descOf(key).ifBlank { "分类曲库" }
-                                        },
-                                        accent = categoryAccent(key, idx),
-                                        selected = vm.selectedCategory == key,
-                                        modifier = Modifier.weight(1f),
-                                    ) {
-                                        haptics.select()
-                                        vm.selectCategory(key)
-                                    }
-                                }
-                                if (pair.size == 1) Spacer(Modifier.weight(1f))
-                            }
-                        }
-                    }
+                    com.xune.guesssong.ui.kit.CollapsibleCategoryPicker(
+                        options = com.xune.guesssong.ui.kit.defaultCategoryOptions(),
+                        selectedKey = vm.selectedCategory,
+                        onSelect = { key ->
+                            haptics.select()
+                            vm.selectCategory(key)
+                        },
+                    )
 
                     // 自定义歌手（条件展开）：键盘避让 + 回车添加 + 最多 10 个组合预设（载入/重命名/删除）
                     if (vm.selectedCategory == Categories.CUSTOM) {
