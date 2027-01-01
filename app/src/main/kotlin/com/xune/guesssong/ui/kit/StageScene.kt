@@ -33,7 +33,7 @@ import kotlinx.coroutines.withContext
 /** 舞台底景：封面大图 + 重模糊 + 夜色压暗 + 极淡星点。 */
 @Composable
 fun SharedStageBackdrop(cover: ImageBitmap? = null, coverUrl: String? = null) {
-    val effectiveUrl = coverUrl ?: com.xune.guesssong.ui.kit.cachedStageCoverUrl()
+    val effectiveUrl = coverUrl.orEmpty()
     val remoteCover by produceState<ImageBitmap?>(initialValue = null, effectiveUrl) {
         if (effectiveUrl.isBlank()) return@produceState
         value = withContext(Dispatchers.IO) { runCatching { CoverLoader.load(effectiveUrl)?.asImageBitmap() }.getOrNull() }

@@ -85,7 +85,7 @@ fun AppShell(
     val isLand = rememberIsLandscape()
 
     Box(Modifier.fillMaxSize()) {
-        val shellPadding = if (isLand) PaddingValues(start = 72.dp) else PaddingValues(bottom = 104.dp)
+        val shellPadding = if (isLand) PaddingValues(start = ShellNavStart) else PaddingValues(bottom = 104.dp)
         Box(Modifier.fillMaxSize().layerBackdrop(backdrop)) {
             CompositionLocalProvider(LocalShellPadding provides shellPadding) {
                 content(shellPadding)
@@ -131,7 +131,7 @@ private fun VerticalCapsuleNav(
 ) {
     Column(
         modifier = modifier
-            .width(56.dp)
+            .width(64.dp)
             .clip(RoundedCornerShape(50))
             .background(Color(0x1AFFFFFF))
             .border(1.dp, Color(0x26FFFFFF), RoundedCornerShape(50))
@@ -143,8 +143,8 @@ private fun VerticalCapsuleNav(
             val isSel = i == selected
             Column(
                 modifier = Modifier
-                    .width(46.dp)
-                    .height(58.dp)
+                    .width(54.dp)
+                    .height(62.dp)
                     .clip(RoundedCornerShape(50))
                     .background(
                         if (isSel) Brand.Mint.copy(alpha = 0.28f) else Color.Transparent,
@@ -157,12 +157,12 @@ private fun VerticalCapsuleNav(
                     imageVector = tab.iconVector(),
                     contentDescription = null,
                     tint = if (isSel) Brand.MintBright else Color(0xB3FFFFFF),
-                    modifier = Modifier.size(21.dp),
+                    modifier = Modifier.size(23.dp),
                 )
                 Spacer(Modifier.height(3.dp))
                 Text(
                     text = tab.label,
-                    fontSize = 9.sp,
+                    fontSize = 10.sp,
                     fontWeight = if (isSel) FontWeight.Bold else FontWeight.Normal,
                     color = if (isSel) Brand.MintBright else Color(0xB3FFFFFF),
                     maxLines = 1,

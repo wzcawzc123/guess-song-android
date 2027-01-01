@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -449,24 +450,31 @@ fun LyricLines(
     val idx = lines.indexOfLast { it.ms <= currentMs }.coerceAtLeast(0)
     val start = (idx - 1).coerceAtLeast(0)
     val window = lines.drop(start).take(3)
+    // 三行槽位固定写满（不足 3 行用空行补齐），行距紧凑、容器自适应高度，任何窗口比例都不裁切歌词
     Column(
-        modifier = modifier.fillMaxWidth().height(100.dp),
+        modifier = modifier.fillMaxWidth().heightIn(min = 96.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(10.dp, Alignment.CenterVertically),
+        verticalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterVertically),
     ) {
-        window.forEachIndexed { i, line ->
-            val live = (start + i) == idx
-            Text(
-                text = line.text,
-                color = if (live) Brand.MintBright else Color(0x73FFFFFF),
-                fontSize = if (live) 18.sp else 13.sp,
-                fontWeight = if (live) FontWeight.Medium else FontWeight.Normal,
-                letterSpacing = 1.sp,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.fillMaxWidth(),
-                textAlign = TextAlign.Center,
-            )
+        repeat(3) { slot ->
+            val item = window.getOrNull(slot)
+            if (item == null) {
+                Text(text = " ", fontSize = 13.sp, modifier = Modifier.fillMaxWidth(), textAlign = TextAlign.Center)
+            } else {
+                val live = (start + slot) == idx
+                Text(
+                    text = item.text.ifBlank { " " },
+                    color = if (live) Brand.MintBright else Color(0x73FFFFFF),
+                    fontSize = if (live) 17.sp else 13.sp,
+                    fontWeight = if (live) FontWeight.Medium else FontWeight.Normal,
+                    letterSpacing = 1.sp,
+                    lineHeight = if (live) 24.sp else 20.sp,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.fillMaxWidth(),
+                    textAlign = TextAlign.Center,
+                )
+            }
         }
     }
 }

@@ -168,172 +168,361 @@ fun RevealStage(
                 }
             }
 
-            Box(Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.TopCenter) {
-            Column(
-                Modifier
-                    .widthIn(max = 620.dp)
-                    .fillMaxWidth()
-                    .verticalScroll(rememberScrollState())
-                    .graphicsLayer { alpha = appear.value },
-            ) {
-                // 判定徽标 + 标题
+            val isWideTwoPane = rememberDeviceForm().isLandscapeTwoPane
+
+            if (isWideTwoPane) {
+                // 横屏双栏：左「判定+黑胶+歌名+你的选择/正确答案」，右「三栏统计+播放器+完整三行歌词」
                 Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.Center,
+                    modifier = Modifier
+                        .widthIn(max = 1040.dp)
+                        .fillMaxWidth()
+                        .weight(1f)
+                        .align(Alignment.CenterHorizontally)
+                        .verticalScroll(rememberScrollState())
+                        .graphicsLayer { alpha = appear.value },
                     verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(40.dp),
                 ) {
-                    VerdictBadge(correct = correct, size = 58.dp)
-                    Spacer(Modifier.width(12.dp))
-                    Column {
+                    Column(
+                        modifier = Modifier.weight(0.95f),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                    ) {
+                // 判定徽标 + 标题
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.Center,
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            VerdictBadge(correct = correct, size = 58.dp)
+                            Spacer(Modifier.width(12.dp))
+                            Column {
+                                Text(
+                                    text = when {
+                                        outcome.timedOut -> "超时了"
+                                        correct -> "答对了"
+                                        else -> "答错了"
+                                    },
+                                    color = Color.White,
+                                    fontSize = 28.sp,
+                                    fontWeight = FontWeight.Black,
+                                )
+                                if (correct && run.streak >= 2) {
+                                    Text(
+                                        text = "连对 ×${run.streak}",
+                                        color = Brand.Gold,
+                                        fontSize = 12.sp,
+                                        fontWeight = FontWeight.Bold,
+                                    )
+                                }
+                            }
+                        }
+
+                        Spacer(Modifier.height(6.dp))
+
+                        Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+                            RevealTurntable(coverUrl = song.coverUrl, size = 176.dp)
+                        }
+
+                        Spacer(Modifier.height(6.dp))
                         Text(
-                            text = when {
-                                outcome.timedOut -> "超时了"
-                                correct -> "答对了"
-                                else -> "答错了"
-                            },
+                            text = song.title,
                             color = Color.White,
-                            fontSize = 28.sp,
+                            fontSize = 24.sp,
                             fontWeight = FontWeight.Black,
+                            textAlign = TextAlign.Center,
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.fillMaxWidth(),
                         )
-                        if (correct && run.streak >= 2) {
+                        Spacer(Modifier.height(3.dp))
+                        Text(
+                            text = listOfNotNull(song.artist, song.album.takeIf { it.isNotBlank() })
+                                .joinToString(" · "),
+                            color = Brand.WhiteDim,
+                            fontSize = 13.sp,
+                            textAlign = TextAlign.Center,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+                        if (question.mode != GameMode.TITLE) {
+                            Spacer(Modifier.height(4.dp))
                             Text(
-                                text = "连对 ×${run.streak}",
+                                text = "${question.mode.label}：${question.correctAnswer}",
                                 color = Brand.Gold,
                                 fontSize = 12.sp,
                                 fontWeight = FontWeight.Bold,
+                                textAlign = TextAlign.Center,
+                                modifier = Modifier.fillMaxWidth(),
                             )
                         }
+
+                        // 答错时交代「你选了什么」
+                        if (!correct) {
+                            Spacer(Modifier.height(10.dp))
+                            Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 6.dp, vertical = 6.dp)) {
+                                    AnswerRow(
+                                        label = "你选择",
+                                        value = when {
+                                            outcome.timedOut -> "超时未作答"
+                                            else -> question.options.getOrNull(vm.questionChosenIndex ?: -1) ?: "—"
+                                        },
+                                        color = Brand.Danger,
+                                    )
+                                    Spacer(Modifier.height(7.dp))
+                                    Box(Modifier.fillMaxWidth().height(1.dp).background(Color(0x1AFFFFFF)))
+                                    Spacer(Modifier.height(7.dp))
+                                    AnswerRow(label = "正确答案", value = question.correctAnswer, color = Brand.MintBright)
+                            }
+                        }
+
+
                     }
-                }
+                    Column(
+                        modifier = Modifier.weight(1.05f),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                    ) {
+                Spacer(Modifier.height(12.dp))
 
-                Spacer(Modifier.height(6.dp))
-
-                Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
-                    RevealTurntable(coverUrl = song.coverUrl, size = 176.dp)
-                }
-
-                Spacer(Modifier.height(6.dp))
-                Text(
-                    text = song.title,
-                    color = Color.White,
-                    fontSize = 24.sp,
-                    fontWeight = FontWeight.Black,
-                    textAlign = TextAlign.Center,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.fillMaxWidth(),
-                )
-                Spacer(Modifier.height(3.dp))
-                Text(
-                    text = listOfNotNull(song.artist, song.album.takeIf { it.isNotBlank() })
-                        .joinToString(" · "),
-                    color = Brand.WhiteDim,
-                    fontSize = 13.sp,
-                    textAlign = TextAlign.Center,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.fillMaxWidth(),
-                )
-                if (question.mode != GameMode.TITLE) {
-                    Spacer(Modifier.height(4.dp))
-                    Text(
-                        text = "${question.mode.label}：${question.correctAnswer}",
-                        color = Brand.Gold,
-                        fontSize = 12.sp,
-                        fontWeight = FontWeight.Bold,
-                        textAlign = TextAlign.Center,
-                        modifier = Modifier.fillMaxWidth(),
-                    )
-                }
-
-                // 答错时交代「你选了什么」
-                if (!correct) {
-                    Spacer(Modifier.height(10.dp))
-                    Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 6.dp, vertical = 6.dp)) {
-                            AnswerRow(
-                                label = "你选择",
-                                value = when {
-                                    outcome.timedOut -> "超时未作答"
-                                    else -> question.options.getOrNull(vm.questionChosenIndex ?: -1) ?: "—"
-                                },
-                                color = Brand.Danger,
+                        // 三栏统计
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            StatLine(
+                                label = "本题得分",
+                                value = if (outcome.review) "—" else "+${outcome.scoreDelta}",
+                                valueColor = if (correct) Brand.Gold else Brand.Danger,
+                                modifier = Modifier.weight(1f),
                             )
-                            Spacer(Modifier.height(7.dp))
-                            Box(Modifier.fillMaxWidth().height(1.dp).background(Color(0x1AFFFFFF)))
-                            Spacer(Modifier.height(7.dp))
-                            AnswerRow(label = "正确答案", value = question.correctAnswer, color = Brand.MintBright)
+                            StatLine(
+                                label = "连击",
+                                value = "×${run.streak}",
+                                valueColor = Brand.Gold,
+                                modifier = Modifier.weight(1f),
+                            )
+                            StatLine(
+                                label = "正确率",
+                                value = "$accuracy%",
+                                modifier = Modifier.weight(1f),
+                            )
+                        }
+
+                        val bd = outcome.breakdown
+                        val extra = buildList {
+                            if (bd.timeBonus > 0) add("速度 +${bd.timeBonus}")
+                            if (bd.streakBonus > 0) add("连对 +${bd.streakBonus}")
+                            if (bd.replayPenalty > 0) add("重听 -${bd.replayPenalty}")
+                            if (bd.itemPenalty > 0) add("道具 -${bd.itemPenalty}")
+                        }
+                        if (extra.isNotEmpty()) {
+                            Spacer(Modifier.height(6.dp))
+                            Text(
+                                text = extra.joinToString(" · "),
+                                color = Brand.WhiteDim,
+                                fontSize = 10.sp,
+                                textAlign = TextAlign.Center,
+                                modifier = Modifier.fillMaxWidth(),
+                            )
+                        }
+
+                        Spacer(Modifier.height(12.dp))
+                        ChorusPlayerBar(
+                            vm = vm,
+                            audioState = audioState,
+                            pos = chorusPos,
+                            range = chorusRange,
+                            progress = chorusProgress,
+                            playing = chorusPlaying,
+                            modifier = Modifier.fillMaxWidth(),
+                            extraLabel = if (song.externalUrl.isNotBlank()) "完整版" else null,
+                            onExtra = if (song.externalUrl.isNotBlank()) {
+                                { com.xune.guesssong.ui.openFullVersion(revealContext, song.externalUrl) }
+                            } else null,
+                        )
+
+                        if (question.lyrics.isNotEmpty()) {
+                            Spacer(Modifier.height(14.dp))
+                            LyricLines(
+                                lines = question.lyrics,
+                                currentMs = (question.chorusStartSec * 1000).toLong() + chorusPos,
+                            )
+                        }
+                        Spacer(Modifier.height(6.dp))
+
                     }
                 }
+            } else {
+                Box(
+                    Modifier
+                        .fillMaxWidth()
+                        .weight(1f),
+                    contentAlignment = Alignment.TopCenter,
+                ) {
+                    Column(
+                        Modifier
+                            .widthIn(max = 620.dp)
+                            .fillMaxWidth()
+                            .verticalScroll(rememberScrollState())
+                            .graphicsLayer { alpha = appear.value },
+                    ) {
+                // 判定徽标 + 标题
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.Center,
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            VerdictBadge(correct = correct, size = 58.dp)
+                            Spacer(Modifier.width(12.dp))
+                            Column {
+                                Text(
+                                    text = when {
+                                        outcome.timedOut -> "超时了"
+                                        correct -> "答对了"
+                                        else -> "答错了"
+                                    },
+                                    color = Color.White,
+                                    fontSize = 28.sp,
+                                    fontWeight = FontWeight.Black,
+                                )
+                                if (correct && run.streak >= 2) {
+                                    Text(
+                                        text = "连对 ×${run.streak}",
+                                        color = Brand.Gold,
+                                        fontSize = 12.sp,
+                                        fontWeight = FontWeight.Bold,
+                                    )
+                                }
+                            }
+                        }
 
-                Spacer(Modifier.height(12.dp))
+                        Spacer(Modifier.height(6.dp))
 
-                // 三栏统计
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    StatLine(
-                        label = "本题得分",
-                        value = if (outcome.review) "—" else "+${outcome.scoreDelta}",
-                        valueColor = if (correct) Brand.Gold else Brand.Danger,
-                        modifier = Modifier.weight(1f),
-                    )
-                    StatLine(
-                        label = "连击",
-                        value = "×${run.streak}",
-                        valueColor = Brand.Gold,
-                        modifier = Modifier.weight(1f),
-                    )
-                    StatLine(
-                        label = "正确率",
-                        value = "$accuracy%",
-                        modifier = Modifier.weight(1f),
-                    )
+                        Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+                            RevealTurntable(coverUrl = song.coverUrl, size = 176.dp)
+                        }
+
+                        Spacer(Modifier.height(6.dp))
+                        Text(
+                            text = song.title,
+                            color = Color.White,
+                            fontSize = 24.sp,
+                            fontWeight = FontWeight.Black,
+                            textAlign = TextAlign.Center,
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+                        Spacer(Modifier.height(3.dp))
+                        Text(
+                            text = listOfNotNull(song.artist, song.album.takeIf { it.isNotBlank() })
+                                .joinToString(" · "),
+                            color = Brand.WhiteDim,
+                            fontSize = 13.sp,
+                            textAlign = TextAlign.Center,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+                        if (question.mode != GameMode.TITLE) {
+                            Spacer(Modifier.height(4.dp))
+                            Text(
+                                text = "${question.mode.label}：${question.correctAnswer}",
+                                color = Brand.Gold,
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.Bold,
+                                textAlign = TextAlign.Center,
+                                modifier = Modifier.fillMaxWidth(),
+                            )
+                        }
+
+                        // 答错时交代「你选了什么」
+                        if (!correct) {
+                            Spacer(Modifier.height(10.dp))
+                            Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 6.dp, vertical = 6.dp)) {
+                                    AnswerRow(
+                                        label = "你选择",
+                                        value = when {
+                                            outcome.timedOut -> "超时未作答"
+                                            else -> question.options.getOrNull(vm.questionChosenIndex ?: -1) ?: "—"
+                                        },
+                                        color = Brand.Danger,
+                                    )
+                                    Spacer(Modifier.height(7.dp))
+                                    Box(Modifier.fillMaxWidth().height(1.dp).background(Color(0x1AFFFFFF)))
+                                    Spacer(Modifier.height(7.dp))
+                                    AnswerRow(label = "正确答案", value = question.correctAnswer, color = Brand.MintBright)
+                            }
+                        }
+
+                        Spacer(Modifier.height(12.dp))
+
+                        // 三栏统计
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            StatLine(
+                                label = "本题得分",
+                                value = if (outcome.review) "—" else "+${outcome.scoreDelta}",
+                                valueColor = if (correct) Brand.Gold else Brand.Danger,
+                                modifier = Modifier.weight(1f),
+                            )
+                            StatLine(
+                                label = "连击",
+                                value = "×${run.streak}",
+                                valueColor = Brand.Gold,
+                                modifier = Modifier.weight(1f),
+                            )
+                            StatLine(
+                                label = "正确率",
+                                value = "$accuracy%",
+                                modifier = Modifier.weight(1f),
+                            )
+                        }
+
+                        val bd = outcome.breakdown
+                        val extra = buildList {
+                            if (bd.timeBonus > 0) add("速度 +${bd.timeBonus}")
+                            if (bd.streakBonus > 0) add("连对 +${bd.streakBonus}")
+                            if (bd.replayPenalty > 0) add("重听 -${bd.replayPenalty}")
+                            if (bd.itemPenalty > 0) add("道具 -${bd.itemPenalty}")
+                        }
+                        if (extra.isNotEmpty()) {
+                            Spacer(Modifier.height(6.dp))
+                            Text(
+                                text = extra.joinToString(" · "),
+                                color = Brand.WhiteDim,
+                                fontSize = 10.sp,
+                                textAlign = TextAlign.Center,
+                                modifier = Modifier.fillMaxWidth(),
+                            )
+                        }
+
+                        Spacer(Modifier.height(12.dp))
+                        ChorusPlayerBar(
+                            vm = vm,
+                            audioState = audioState,
+                            pos = chorusPos,
+                            range = chorusRange,
+                            progress = chorusProgress,
+                            playing = chorusPlaying,
+                            modifier = Modifier.fillMaxWidth(),
+                            extraLabel = if (song.externalUrl.isNotBlank()) "完整版" else null,
+                            onExtra = if (song.externalUrl.isNotBlank()) {
+                                { com.xune.guesssong.ui.openFullVersion(revealContext, song.externalUrl) }
+                            } else null,
+                        )
+
+                        if (question.lyrics.isNotEmpty()) {
+                            Spacer(Modifier.height(14.dp))
+                            LyricLines(
+                                lines = question.lyrics,
+                                currentMs = (question.chorusStartSec * 1000).toLong() + chorusPos,
+                            )
+                        }
+                        Spacer(Modifier.height(6.dp))
+
+                    }
                 }
-
-                val bd = outcome.breakdown
-                val extra = buildList {
-                    if (bd.timeBonus > 0) add("速度 +${bd.timeBonus}")
-                    if (bd.streakBonus > 0) add("连对 +${bd.streakBonus}")
-                    if (bd.replayPenalty > 0) add("重听 -${bd.replayPenalty}")
-                    if (bd.itemPenalty > 0) add("道具 -${bd.itemPenalty}")
-                }
-                if (extra.isNotEmpty()) {
-                    Spacer(Modifier.height(6.dp))
-                    Text(
-                        text = extra.joinToString(" · "),
-                        color = Brand.WhiteDim,
-                        fontSize = 10.sp,
-                        textAlign = TextAlign.Center,
-                        modifier = Modifier.fillMaxWidth(),
-                    )
-                }
-
-                Spacer(Modifier.height(12.dp))
-                ChorusPlayerBar(
-                    vm = vm,
-                    audioState = audioState,
-                    pos = chorusPos,
-                    range = chorusRange,
-                    progress = chorusProgress,
-                    playing = chorusPlaying,
-                    modifier = Modifier.fillMaxWidth(),
-                    extraLabel = if (song.externalUrl.isNotBlank()) "完整版" else null,
-                    onExtra = if (song.externalUrl.isNotBlank()) {
-                        { com.xune.guesssong.ui.openFullVersion(revealContext, song.externalUrl) }
-                    } else null,
-                )
-
-                if (question.lyrics.isNotEmpty()) {
-                    Spacer(Modifier.height(14.dp))
-                    LyricLines(
-                        lines = question.lyrics,
-                        currentMs = (question.chorusStartSec * 1000).toLong() + chorusPos,
-                    )
-                }
-                Spacer(Modifier.height(6.dp))
             }
 
-            }
             // 底部操作栏：一条贯通细线 + 左收藏 / 中下一题 / 右分享（三栏对称）
-            Column(Modifier.fillMaxWidth().align(Alignment.CenterHorizontally).widthIn(max = 620.dp)) {
+            Column(Modifier.widthIn(max = if (isWideTwoPane) 1040.dp else 620.dp).fillMaxWidth().align(Alignment.CenterHorizontally)) {
                 Box(Modifier.fillMaxWidth().height(1.dp).background(Color(0x1AFFFFFF)))
                 Row(
                     modifier = Modifier.fillMaxWidth().padding(vertical = 12.dp),

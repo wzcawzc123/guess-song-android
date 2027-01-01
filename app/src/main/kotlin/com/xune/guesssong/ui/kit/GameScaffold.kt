@@ -84,33 +84,34 @@ fun GamePage(
 
     Box(modifier.fillMaxSize()) {
         // 背景 + 滚动列表铺满全屏（含状态栏区），让卡片能滑进横向模糊带内
+        val form = rememberDeviceForm()
+        // 背景层 100% 铺满全屏（含左侧导航区），绝不偏移，否则左侧会露出未绘制底色并被磨砂放大成炫光
+        Box(Modifier.fillMaxSize().layerBackdrop(backdrop)) {
+            SharedStageBackdrop()
+        }
         Box(
             Modifier
                 .fillMaxSize()
-                .layerBackdrop(backdrop)
                 .padding(start = shellStart),
         ) {
-            SharedStageBackdrop()
-            Box(Modifier.fillMaxSize()) {
+            Column(
+                Modifier
+                    .fillMaxSize()
+                    .verticalScroll(rememberScrollState()),
+            ) {
+                Spacer(Modifier.height(104.dp))
                 Column(
                     Modifier
-                        .fillMaxSize()
-                        .verticalScroll(rememberScrollState()),
+                        .widthIn(max = form.maxContentWidth)
+                        .fillMaxWidth()
+                        .align(Alignment.CenterHorizontally)
+                        .padding(horizontal = 20.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
-                    Spacer(Modifier.height(124.dp))
-                    Column(
-                        Modifier
-                            .widthIn(max = 660.dp)
-                            .fillMaxWidth()
-                            .align(Alignment.CenterHorizontally)
-                            .padding(horizontal = 20.dp),
-                        verticalArrangement = Arrangement.spacedBy(10.dp),
-                    ) {
-                        content()
-                        Spacer(Modifier.height(12.dp))
-                    }
-                    Spacer(Modifier.height(28.dp + shellBottom + if (bottomBar != null) 64.dp else 0.dp))
+                    content()
+                    Spacer(Modifier.height(12.dp))
                 }
+                Spacer(Modifier.height(28.dp + shellBottom + if (bottomBar != null) 64.dp else 0.dp))
             }
         }
 
@@ -126,10 +127,10 @@ fun GamePage(
             ) {
             Row(
                 Modifier
-                    .widthIn(max = 660.dp)
+                    .widthIn(max = rememberDeviceForm().maxContentWidth)
                     .fillMaxWidth()
                     .windowInsetsPadding(WindowInsets.statusBars)
-                    .padding(horizontal = 20.dp, vertical = 14.dp),
+                    .padding(horizontal = 20.dp, vertical = 10.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 if (onBack != null) {
@@ -165,13 +166,19 @@ fun GamePage(
                 Box(
                     Modifier
                         .fillMaxWidth()
-                        .windowInsetsPadding(WindowInsets.navigationBars)
-                        .widthIn(max = 660.dp)
-                        .fillMaxWidth()
-                        .padding(horizontal = 20.dp, vertical = 10.dp),
+                        .padding(start = shellStart)
+                        .windowInsetsPadding(WindowInsets.navigationBars),
                     contentAlignment = Alignment.Center,
                 ) {
-                    bottomBar()
+                    Box(
+                        Modifier
+                            .widthIn(max = rememberDeviceForm().maxContentWidth)
+                            .fillMaxWidth()
+                            .padding(horizontal = 20.dp, vertical = 10.dp),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        bottomBar()
+                    }
                 }
             }
         }

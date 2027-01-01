@@ -125,7 +125,8 @@ fun QuizStage(
     val haptics = rememberStageHaptics()
     val clickSfx = rememberClickSfx()
     val reduce = vm.reduceMotion || LocalReduceMotion.current
-    val tabletWide = LocalConfiguration.current.screenWidthDp > LocalConfiguration.current.screenHeightDp
+    val form = rememberDeviceForm()
+    val tabletWide = form.isLandscapeTwoPane
 
     LaunchedEffect(vm.streakBurst) { if (vm.streakBurst > 0) haptics.combo() }
     LaunchedEffect(vm.timeoutSignal) { if (vm.timeoutSignal > 0) haptics.timeout() }
@@ -223,16 +224,18 @@ fun QuizStage(
                 if (tabletWide) {
                     Row(
                         modifier = Modifier
+                            .widthIn(max = 1040.dp)
                             .fillMaxWidth()
                             .weight(1f)
+                            .align(Alignment.CenterHorizontally)
                             .padding(horizontal = 8.dp),
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(44.dp),
+                        horizontalArrangement = Arrangement.spacedBy(40.dp),
                     ) {
-                        Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
-                            Turntable(active = playing || chorusPlaying, size = 290.dp)
+                        Box(Modifier.weight(0.9f).fillMaxWidth(), contentAlignment = Alignment.Center) {
+                            Turntable(active = playing || chorusPlaying, size = if (!form.isTablet) 170.dp else if (form.heightDp >= 700) 280.dp else 230.dp)
                         }
-                        Column(Modifier.weight(1.15f)) {
+                        Column(Modifier.weight(1.1f)) {
                             QuizHud(
                                 streak = run.streak,
                                 ringProgress = ringProgress,
@@ -255,7 +258,7 @@ fun QuizStage(
                     }
                 } else {
                     val cfg = LocalConfiguration.current
-                    val tabletPortrait = minOf(cfg.screenWidthDp, cfg.screenHeightDp) >= 600
+                    val tabletPortrait = form.isTablet
                     Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.TopCenter) {
                         Column(
                             modifier = Modifier
@@ -736,7 +739,7 @@ private fun OptionsList(vm: GameViewModel, question: Question) {
     val revealed = vm.revealed
     val answered = vm.answered
     val letter = listOf("A", "B", "C", "D", "E", "F")
-    val isTablet = LocalConfiguration.current.screenWidthDp >= 600
+    val isTablet = rememberDeviceForm().let { it.isTablet || it.isLandscapeTwoPane }
     // 选项实现只写一次，手机竖排 / 平板 2×2 共用，避免两套样式走样
     val renderOption: @Composable (Int) -> Unit = { index ->
         val text = question.options[index]
@@ -801,7 +804,7 @@ private fun OptionsList(vm: GameViewModel, question: Question) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(48.dp)
+                .height(if (rememberDeviceForm().isLandscapeTwoPane) 54.dp else 48.dp)
                 .graphicsLayer { this.alpha = alpha }
                 .clip(shape)
                 .background(bgBrush, shape)

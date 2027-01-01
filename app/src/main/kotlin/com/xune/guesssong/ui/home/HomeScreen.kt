@@ -54,6 +54,7 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.xune.guesssong.GameViewModel
@@ -110,7 +111,7 @@ fun HomeScreen(vm: GameViewModel, contentPadding: PaddingValues = PaddingValues(
     LaunchedEffect(Unit) { enter.animateTo(1f, tween(620, easing = Motion.EaseEnter)) }
 
     Box(Modifier.fillMaxSize()) {
-        StageBackdrop(cover = cover)
+        StageBackdrop(cover = null)
 
         Box(
             Modifier
@@ -132,7 +133,7 @@ fun HomeScreen(vm: GameViewModel, contentPadding: PaddingValues = PaddingValues(
 
 @Composable
 private fun StageBackdrop(cover: ImageBitmap?) {
-    com.xune.guesssong.ui.kit.SharedStageBackdrop(cover = cover)
+    com.xune.guesssong.ui.kit.SharedStageBackdrop(cover = null)
 }
 
 /** 竖屏：非对称留白，主视觉居中偏上，入口靠文字层级排布。 */
@@ -210,27 +211,28 @@ private fun LandscapeHome(
             .windowInsetsPadding(WindowInsets.navigationBars)
             .padding(contentPadding),
     ) {
-        // 左上：等级（贴内容区左上角）
-        Box(Modifier.align(Alignment.TopStart).padding(start = 40.dp, top = 16.dp)) {
+        // 左上：等级（避开左侧 80dp 竖导航区）
+        Box(Modifier.align(Alignment.TopStart).padding(start = 32.dp, top = 18.dp)) {
             MiniLevel(stats)
         }
 
-        // 两栏：左黑胶、右文字与入口，中间留足横向呼吸
+        // 两栏：左黑胶、右文字与入口（右栏内部全部中轴对齐，标题「弦音」严格居中）
         Row(
             modifier = Modifier
                 .align(Alignment.Center)
-                .fillMaxWidth(0.84f),
+                .fillMaxWidth(0.84f)
+                .widthIn(max = 980.dp),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(72.dp),
+            horizontalArrangement = Arrangement.spacedBy(56.dp),
         ) {
             Column(
                 modifier = Modifier.weight(1f),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
                 VinylStageArt(size = discSize)
-                Spacer(Modifier.height(10.dp))
+                Spacer(Modifier.height(14.dp))
                 LiveWaveform(
-                    modifier = Modifier.width(discSize * 0.7f).height(14.dp),
+                    modifier = Modifier.width(discSize * 0.62f).height(14.dp),
                     bars = 26,
                     active = true,
                     color = Brand.Mint.copy(alpha = 0.5f),
@@ -241,14 +243,16 @@ private fun LandscapeHome(
 
             Column(
                 modifier = Modifier.weight(1f),
-                horizontalAlignment = Alignment.Start,
+                horizontalAlignment = Alignment.CenterHorizontally,
             ) {
                 Text(
                     text = "弦音",
-                    fontSize = 32.sp,
+                    fontSize = 34.sp,
                     fontWeight = FontWeight.Light,
                     color = Color.White,
                     letterSpacing = 8.sp,
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier.offset(x = 4.dp),
                 )
                 Spacer(Modifier.height(8.dp))
                 Text(
@@ -256,30 +260,19 @@ private fun LandscapeHome(
                     fontSize = 12.sp,
                     color = Brand.MintBright.copy(alpha = 0.75f),
                     letterSpacing = 2.sp,
+                    textAlign = TextAlign.Center,
                 )
-                Spacer(Modifier.height(32.dp))
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Box(
-                        Modifier.width(32.dp).height(1.dp)
-                            .background(Brush.horizontalGradient(listOf(Color.Transparent, Brand.Mint.copy(alpha = 0.8f)))),
-                    )
-                    Spacer(Modifier.width(12.dp))
-                    Text(
-                        text = "开始挑战",
-                        fontSize = 22.sp,
-                        color = Color.White,
-                        letterSpacing = 3.sp,
-                        modifier = Modifier
-                            .stageClickable(scaleTo = 0.955f, haptic = true) { vm.navigate(Screen.Setup) }
-                            .padding(horizontal = 12.dp, vertical = 10.dp),
-                    )
-                    Spacer(Modifier.width(12.dp))
-                    Box(
-                        Modifier.width(32.dp).height(1.dp)
-                            .background(Brush.horizontalGradient(listOf(Brand.Mint.copy(alpha = 0.8f), Color.Transparent))),
-                    )
-                }
-                Spacer(Modifier.height(26.dp))
+                Spacer(Modifier.height(28.dp))
+                TextStartAction { vm.navigate(Screen.Setup) }
+                Spacer(Modifier.height(10.dp))
+                Text(
+                    text = "20 首随机歌曲 · 答对得分",
+                    fontSize = 11.sp,
+                    color = Color(0x80FFFFFF),
+                    letterSpacing = 0.5.sp,
+                    textAlign = TextAlign.Center,
+                )
+                Spacer(Modifier.height(20.dp))
                 ModeStrip(
                     vm = vm,
                     modifier = Modifier.padding(vertical = 2.dp),

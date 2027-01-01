@@ -55,23 +55,24 @@ fun SystemPage(
     val backdrop = rememberLayerBackdrop()
 
     Box(Modifier.fillMaxSize()) {
+        val form = rememberDeviceForm()
         Box(Modifier.fillMaxSize().layerBackdrop(backdrop)) {
             SharedStageBackdrop()
-            Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .padding(start = shellStart),
-                contentAlignment = Alignment.TopCenter,
+        }
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(start = shellStart),
+            contentAlignment = Alignment.TopCenter,
+        ) {
+            LazyColumn(
+                state = listState,
+                modifier = Modifier.widthIn(max = form.maxContentWidth).fillMaxSize(),
+                verticalArrangement = Arrangement.spacedBy(0.dp),
             ) {
-                LazyColumn(
-                    state = listState,
-                    modifier = Modifier.widthIn(max = 660.dp).fillMaxSize(),
-                    verticalArrangement = Arrangement.spacedBy(0.dp),
-                ) {
-                    item(key = "__top_inset") { Spacer(Modifier.height(124.dp)) }
-                    content()
-                    item(key = "__bottom_inset") { Spacer(Modifier.height(navBottom + shellBottom + 20.dp)) }
-                }
+                item(key = "__top_inset") { Spacer(Modifier.height(104.dp)) }
+                content()
+                item(key = "__bottom_inset") { Spacer(Modifier.height(navBottom + shellBottom + 24.dp)) }
             }
         }
 
@@ -83,10 +84,10 @@ fun SystemPage(
             Box(Modifier.fillMaxWidth().padding(start = shellStart), contentAlignment = Alignment.Center) {
                 Row(
                 modifier = Modifier
-                    .widthIn(max = 660.dp)
+                    .widthIn(max = form.maxContentWidth)
                     .fillMaxWidth()
                     .statusBarsPadding()
-                    .padding(horizontal = 20.dp, vertical = 12.dp),
+                    .padding(horizontal = 20.dp, vertical = 10.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 if (onBack != null) {

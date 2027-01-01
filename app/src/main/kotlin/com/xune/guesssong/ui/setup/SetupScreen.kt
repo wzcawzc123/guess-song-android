@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBars
+import androidx.compose.foundation.layout.calculateStartPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
@@ -103,23 +104,26 @@ fun SetupScreen(vm: GameViewModel) {
 
     val backdrop = rememberLayerBackdrop()
     Box(Modifier.fillMaxSize()) {
+        val shellStart = LocalShellPadding.current.calculateStartPadding(androidx.compose.ui.platform.LocalLayoutDirection.current)
+        val form = com.xune.guesssong.ui.kit.rememberDeviceForm()
+        Box(Modifier.fillMaxSize().layerBackdrop(backdrop)) {
+            SharedStageBackdrop()
+        }
         Box(
             Modifier
                 .fillMaxSize()
                 .imePadding()
-                .layerBackdrop(backdrop),
+                .padding(start = shellStart),
         ) {
-            SharedStageBackdrop()
-            Box(Modifier.fillMaxSize()) {
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .verticalScroll(listState),
+            ) {
+                Spacer(Modifier.height(104.dp))
                 Column(
                     modifier = Modifier
-                        .fillMaxSize()
-                        .verticalScroll(listState),
-                ) {
-                    Spacer(Modifier.height(124.dp))
-                    Column(
-                        modifier = Modifier
-                            .widthIn(max = 660.dp)
+                        .widthIn(max = form.maxContentWidth)
                             .fillMaxWidth()
                             .align(Alignment.CenterHorizontally)
                             .padding(horizontal = 24.dp),
@@ -451,7 +455,6 @@ fun SetupScreen(vm: GameViewModel) {
                     Spacer(Modifier.height(120.dp))
                 }
             }
-        }
 
         // 顶部横向渐进模糊带
         // 顶部全宽横向渐进模糊带（贯通屏幕左右、无圆角外框）
@@ -460,10 +463,10 @@ fun SetupScreen(vm: GameViewModel) {
             isTop = true,
             modifier = Modifier.align(Alignment.TopCenter).fillMaxWidth(),
         ) {
-            Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.TopCenter) {
+            Box(Modifier.fillMaxWidth().padding(start = shellStart), contentAlignment = Alignment.TopCenter) {
             Row(
                 modifier = Modifier
-                    .widthIn(max = 660.dp)
+                    .widthIn(max = form.maxContentWidth)
                     .fillMaxWidth()
                     .windowInsetsPadding(WindowInsets.statusBars)
                     .padding(horizontal = 24.dp, vertical = 10.dp),
@@ -503,6 +506,7 @@ fun SetupScreen(vm: GameViewModel) {
             Box(
                 Modifier
                     .fillMaxWidth()
+                    .padding(start = shellStart)
                     .windowInsetsPadding(WindowInsets.navigationBars)
                     .padding(horizontal = 24.dp, vertical = 12.dp),
                 contentAlignment = Alignment.Center,
