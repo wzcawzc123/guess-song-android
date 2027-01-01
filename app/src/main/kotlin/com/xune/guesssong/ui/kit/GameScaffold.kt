@@ -87,31 +87,33 @@ fun GamePage(
         val form = rememberDeviceForm()
         // 背景层 100% 铺满全屏（含左侧导航区），绝不偏移，否则左侧会露出未绘制底色并被磨砂放大成炫光
         Box(Modifier.fillMaxSize().layerBackdrop(backdrop)) {
+            // 背景铺满全屏（左缘不露未绘制底色，避免左侧亮条与炫光）
             SharedStageBackdrop()
-        }
-        Box(
-            Modifier
-                .fillMaxSize()
-                .padding(start = shellStart),
-        ) {
-            Column(
+            // 滚动内容也必须在 layerBackdrop 内部，否则磨砂模糊带采不到滑动的卡片与文字！
+            Box(
                 Modifier
                     .fillMaxSize()
-                    .verticalScroll(rememberScrollState()),
+                    .padding(start = shellStart),
             ) {
-                Spacer(Modifier.height(104.dp))
                 Column(
                     Modifier
-                        .widthIn(max = form.maxContentWidth)
-                        .fillMaxWidth()
-                        .align(Alignment.CenterHorizontally)
-                        .padding(horizontal = 20.dp),
-                    verticalArrangement = Arrangement.spacedBy(10.dp),
+                        .fillMaxSize()
+                        .verticalScroll(rememberScrollState()),
                 ) {
-                    content()
-                    Spacer(Modifier.height(12.dp))
+                    Spacer(Modifier.height(124.dp))
+                    Column(
+                        Modifier
+                            .widthIn(max = form.maxContentWidth)
+                            .fillMaxWidth()
+                            .align(Alignment.CenterHorizontally)
+                            .padding(horizontal = 20.dp),
+                        verticalArrangement = Arrangement.spacedBy(10.dp),
+                    ) {
+                        content()
+                        Spacer(Modifier.height(12.dp))
+                    }
+                    Spacer(Modifier.height(28.dp + shellBottom + if (bottomBar != null) 64.dp else 0.dp))
                 }
-                Spacer(Modifier.height(28.dp + shellBottom + if (bottomBar != null) 64.dp else 0.dp))
             }
         }
 

@@ -58,21 +58,21 @@ fun SystemPage(
         val form = rememberDeviceForm()
         Box(Modifier.fillMaxSize().layerBackdrop(backdrop)) {
             SharedStageBackdrop()
-        }
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(start = shellStart),
-            contentAlignment = Alignment.TopCenter,
-        ) {
-            LazyColumn(
-                state = listState,
-                modifier = Modifier.widthIn(max = form.maxContentWidth).fillMaxSize(),
-                verticalArrangement = Arrangement.spacedBy(0.dp),
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(start = shellStart),
+                contentAlignment = Alignment.TopCenter,
             ) {
-                item(key = "__top_inset") { Spacer(Modifier.height(104.dp)) }
-                content()
-                item(key = "__bottom_inset") { Spacer(Modifier.height(navBottom + shellBottom + 24.dp)) }
+                LazyColumn(
+                    state = listState,
+                    modifier = Modifier.widthIn(max = form.maxContentWidth).fillMaxSize(),
+                    verticalArrangement = Arrangement.spacedBy(0.dp),
+                ) {
+                    item(key = "__top_inset") { Spacer(Modifier.height(124.dp)) }
+                    content()
+                    item(key = "__bottom_inset") { Spacer(Modifier.height(navBottom + shellBottom + 24.dp)) }
+                }
             }
         }
 

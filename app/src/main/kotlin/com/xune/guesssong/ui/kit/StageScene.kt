@@ -77,6 +77,33 @@ fun SharedStageBackdrop(cover: ImageBitmap? = null, coverUrl: String? = null) {
                     ),
                 ),
         )
+        // 同色系柔光层（深青/薄荷，极低透明度但具层次）：让顶/底磨砂模糊带能糊出光影层次，而非糊纯色
+        Canvas(
+            Modifier
+                .fillMaxSize()
+                .graphicsLayer { alpha = 0.55f },
+        ) {
+            val w = size.width
+            val h = size.height
+            drawCircle(
+                brush = Brush.radialGradient(
+                    listOf(Brand.Mint.copy(alpha = 0.13f), Color.Transparent),
+                    center = Offset(w * 0.82f, h * 0.18f),
+                    radius = w * 0.55f,
+                ),
+                radius = w * 0.55f,
+                center = Offset(w * 0.82f, h * 0.18f),
+            )
+            drawCircle(
+                brush = Brush.radialGradient(
+                    listOf(Color(0xFF164E5E).copy(alpha = 0.22f), Color.Transparent),
+                    center = Offset(w * 0.15f, h * 0.62f),
+                    radius = w * 0.65f,
+                ),
+                radius = w * 0.65f,
+                center = Offset(w * 0.15f, h * 0.62f),
+            )
+        }
         AmbientStageMotion()
     }
 }

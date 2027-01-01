@@ -108,19 +108,18 @@ fun SetupScreen(vm: GameViewModel) {
         val form = com.xune.guesssong.ui.kit.rememberDeviceForm()
         Box(Modifier.fillMaxSize().layerBackdrop(backdrop)) {
             SharedStageBackdrop()
-        }
-        Box(
-            Modifier
-                .fillMaxSize()
-                .imePadding()
-                .padding(start = shellStart),
-        ) {
+            Box(
+                Modifier
+                    .fillMaxSize()
+                    .imePadding()
+                    .padding(start = shellStart),
+            ) {
             Column(
                 modifier = Modifier
                     .fillMaxSize()
                     .verticalScroll(listState),
             ) {
-                Spacer(Modifier.height(104.dp))
+                Spacer(Modifier.height(124.dp))
                 Column(
                     modifier = Modifier
                         .widthIn(max = form.maxContentWidth)
@@ -455,6 +454,7 @@ fun SetupScreen(vm: GameViewModel) {
                     Spacer(Modifier.height(120.dp))
                 }
             }
+        }
 
         // 顶部横向渐进模糊带
         // 顶部全宽横向渐进模糊带（贯通屏幕左右、无圆角外框）

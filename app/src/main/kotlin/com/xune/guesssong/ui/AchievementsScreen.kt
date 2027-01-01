@@ -1,6 +1,7 @@
 package com.xune.guesssong.ui
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -31,59 +32,52 @@ import com.xune.guesssong.core.Achievements
 import com.xune.guesssong.data.PersistedGame
 import com.xune.guesssong.ui.design.Brand
 import com.xune.guesssong.ui.kit.GamePage
-import com.xune.guesssong.ui.kit.MistGroup
-import com.xune.guesssong.ui.kit.MistStat
+import com.xune.guesssong.ui.kit.StatLine
 import com.xune.guesssong.ui.kit.rememberDeviceForm
 import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.Text
 
 /**
- * 成就页 · 「字与线」薄雾分组版：线性小图标 + 极细进度线，金色仅保留给积分统计。
+ * 成就页 · 恢复 2.0.0 骨架：三栏细线统计 + 独立圆角成就小卡。
+ * 徽章换线性矢量图标（不用 PNG 贴图），进度用 2dp 极简细线，金色只给积分统计。
  */
 @Composable
 fun AchievementsScreen(vm: GameViewModel) {
     val state by vm.gameState.collectAsState()
     val stats = state.stats
     val unlockedCount = Achievements.unlockedCount(state)
-    val twoPane = rememberDeviceForm().isLandscapeTwoPane
+    val twoCols = rememberDeviceForm().isLandscapeTwoPane
 
     GamePage(
         title = "成就",
         subtitle = "已解锁 $unlockedCount / ${Achievements.ALL.size}",
     ) {
-        MistGroup {
-            Row(Modifier.fillMaxWidth()) {
-                MistStat("对局数", "${stats.runs}", Color.White, Modifier.weight(1f))
-                MistStat("最高单局", "${stats.bestRun}", Brand.Gold, Modifier.weight(1f))
-                MistStat("最高连击", "×${stats.bestStreak}", Color.White, Modifier.weight(1f))
-            }
-            MistGroupInnerDivider()
-            Row(Modifier.fillMaxWidth()) {
-                MistStat("累计积分", "${stats.totalScore}", Brand.Gold, Modifier.weight(1f))
-                MistStat("每日挑战", "${stats.dailyRuns}", Color.White, Modifier.weight(1f))
-                MistStat("无尽最佳", "${stats.endlessBest}", Color.White, Modifier.weight(1f))
-            }
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            StatLine("对局数", "${stats.runs}", Color.White, Modifier.weight(1f))
+            StatLine("最高单局", "${stats.bestRun}", Color.White, Modifier.weight(1f))
+            StatLine("最高连击", "×${stats.bestStreak}", Color.White, Modifier.weight(1f))
+        }
+        Spacer(Modifier.height(2.dp))
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            StatLine("累计积分", "${stats.totalScore}", Brand.Gold, Modifier.weight(1f))
+            StatLine("每日挑战", "${stats.dailyRuns}", Color.White, Modifier.weight(1f))
+            StatLine("无尽最佳", "${stats.endlessBest}", Color.White, Modifier.weight(1f))
         }
 
-        if (twoPane) {
+        Spacer(Modifier.height(6.dp))
+        if (twoCols) {
             val half = (Achievements.ALL.size + 1) / 2
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                MistGroup(modifier = Modifier.weight(1f)) {
-                    Achievements.ALL.take(half).forEachIndexed { i, a ->
-                        AchievementItem(a, state, i != half - 1)
-                    }
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Achievements.ALL.take(half).forEach { AchievementRow(it, state) }
                 }
-                MistGroup(modifier = Modifier.weight(1f)) {
-                    Achievements.ALL.drop(half).forEachIndexed { j, a ->
-                        AchievementItem(a, state, j != Achievements.ALL.drop(half).lastIndex)
-                    }
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Achievements.ALL.drop(half).forEach { AchievementRow(it, state) }
                 }
             }
         } else {
-            MistGroup {
-                Achievements.ALL.forEachIndexed { i, a ->
-                    AchievementItem(a, state, i != Achievements.ALL.lastIndex)
-                }
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Achievements.ALL.forEach { AchievementRow(it, state) }
             }
         }
         Spacer(Modifier.height(10.dp))
@@ -91,83 +85,72 @@ fun AchievementsScreen(vm: GameViewModel) {
 }
 
 @Composable
-private fun AchievementItem(achievement: Achievement, state: PersistedGame, showDivider: Boolean) {
+private fun AchievementRow(achievement: Achievement, state: PersistedGame) {
     val unlocked = achievement.unlocked(state)
     val cur = achievement.progress(state)
     val progress = (cur.toFloat() / achievement.goal).coerceIn(0f, 1f)
-    Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
-        Row(
-            modifier = Modifier.fillMaxWidth().padding(top = 14.dp, bottom = 10.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Box(
-                modifier = Modifier
-                    .size(36.dp)
-                    .clip(CircleShape)
-                    .background(if (unlocked) Brand.Mint.copy(alpha = 0.16f) else Color(0x0DFFFFFF)),
-                contentAlignment = Alignment.Center,
-            ) {
-                Icon(
-                    painter = painterResource(badgeLineRes(achievement.badge)),
-                    contentDescription = achievement.title,
-                    tint = if (unlocked) Brand.MintBright else Color(0x66FFFFFF),
-                    modifier = Modifier.size(19.dp),
-                )
-            }
-            Spacer(Modifier.width(12.dp))
-            Column(Modifier.weight(1f)) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(
-                        text = achievement.title,
-                        fontSize = 15.sp,
-                        fontWeight = FontWeight.Medium,
-                        color = if (unlocked) Color.White else Brand.WhiteDim,
-                    )
-                    if (unlocked) {
-                        Spacer(Modifier.width(8.dp))
-                        Text("已解锁", fontSize = 10.sp, color = Brand.MintBright.copy(alpha = 0.85f))
-                    }
-                }
-                Text(
-                    text = achievement.desc,
-                    fontSize = 11.sp,
-                    color = Color(0x80FFFFFF),
-                    modifier = Modifier.padding(top = 2.dp),
-                )
-            }
-            Spacer(Modifier.width(8.dp))
-            Text(
-                text = "$cur / ${achievement.goal}",
-                fontSize = 11.sp,
-                fontWeight = FontWeight.Medium,
-                color = if (unlocked) Brand.MintBright else Brand.WhiteDim,
-            )
-        }
-        // 极简细进度线（2dp 深底 + 薄荷填充）
+    val shape = RoundedCornerShape(18.dp)
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(shape)
+            .background(Brand.Glass)
+            .border(1.dp, Brand.GlassStroke, shape)
+            .padding(horizontal = 14.dp, vertical = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
         Box(
             modifier = Modifier
-                .fillMaxWidth()
-                .padding(start = 48.dp)
-                .height(2.dp)
-                .clip(RoundedCornerShape(50))
-                .background(Color(0x14FFFFFF)),
+                .size(40.dp)
+                .clip(CircleShape)
+                .background(if (unlocked) Brand.Mint.copy(alpha = 0.16f) else Color(0x12FFFFFF)),
+            contentAlignment = Alignment.Center,
         ) {
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth(progress)
-                    .height(2.dp)
-                    .background(if (unlocked) Brand.MintBright else Brand.Mint.copy(alpha = 0.65f)),
+            Icon(
+                painter = painterResource(badgeLineRes(achievement.badge)),
+                contentDescription = achievement.title,
+                tint = if (unlocked) Brand.MintBright else Brand.WhiteDim.copy(alpha = 0.6f),
+                modifier = Modifier.size(20.dp),
             )
         }
-        Spacer(Modifier.height(12.dp))
-        if (showDivider) {
-            Box(
-                Modifier
-                    .fillMaxWidth()
-                    .padding(start = 48.dp)
-                    .height(0.5.dp)
-                    .background(Color(0x0DFFFFFF)),
-            )
+        Spacer(Modifier.width(12.dp))
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    text = achievement.title,
+                    fontSize = 14.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = if (unlocked) Color.White else Brand.WhiteDim,
+                )
+                if (unlocked) {
+                    Spacer(Modifier.width(6.dp))
+                    Text(text = "已解锁", fontSize = 10.sp, fontWeight = FontWeight.Bold, color = Brand.MintBright)
+                }
+            }
+            Text(text = achievement.desc, fontSize = 11.sp, color = Brand.WhiteDim)
+            Row(Modifier.fillMaxWidth().padding(top = 2.dp), verticalAlignment = Alignment.CenterVertically) {
+                Box(
+                    modifier = Modifier
+                        .weight(1f)
+                        .height(2.dp)
+                        .clip(RoundedCornerShape(50))
+                        .background(Color(0x14FFFFFF)),
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth(progress)
+                            .height(2.dp)
+                            .background(if (unlocked) Brand.MintBright else Brand.Mint),
+                    )
+                }
+                Spacer(Modifier.width(10.dp))
+                Text(
+                    text = "$cur / ${achievement.goal}",
+                    fontSize = 10.sp,
+                    fontWeight = FontWeight.Medium,
+                    color = if (unlocked) Brand.MintBright else Brand.WhiteDim,
+                )
+            }
         }
     }
 }
