@@ -61,6 +61,7 @@ class BattleSession(
     private var revealPlayedKey: String = ""
     private var uploadStartedKey: String = ""
     private var lastFinishedCodeRound: String = ""
+    private var lastHealKey: String = ""
     private var justReturnedLobby: Boolean = false
     private var answerSubmitting = false
     private var localConfigVersion = 0L
@@ -185,14 +186,25 @@ class BattleSession(
         updateClock(withToken)
         state = withToken
         if (withToken.phase == "uploading" || withToken.phase == "countdown" || withToken.phase == "playing" || withToken.phase == "lobby") {
+            // 新一局开始（或已在等待大厅）：清掉上一局的结算标记，否则同房号第二局会误判「已看过结算」而跳过结算页
+            if (withToken.phase != "lobby") lastFinishedCodeRound = ""
             inWaitingRoom = true
         } else if (withToken.phase == "finished") {
-            // 进入结算页：只有用户点了「返回等待房间」才置 true；首次进入 finished 必须由 onEnterFinished 重置
+            // 进入结算页：只有用户点了「返回等待房间」才置 true
             if (lastFinishedCodeRound != "${withToken.code}-${withToken.round}" && !justReturnedLobby) {
                 inWaitingRoom = false
                 lastFinishedCodeRound = "${withToken.code}-${withToken.round}"
             }
             justReturnedLobby = false
+            // 自愈：本地已在大厅视图但服务端仍认为我没返回（例如结算页被跳过），主动补一次 back_lobby，避免双方卡死
+            val selfBack = withToken.inLobby[side ?: "host"] ?: false
+            if (inWaitingRoom && !selfBack) {
+                val healKey = "${withToken.code}-${withToken.round}-heal"
+                if (lastHealKey != healKey) {
+                    lastHealKey = healKey
+                    scope.launch { runCatching { client.backLobby(code, token) } }
+                }
+            }
         }
 
         if (withToken.phase == "uploading" && side == "host") {

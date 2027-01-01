@@ -270,6 +270,25 @@ fun BattleScreen(vm: GameViewModel, battle: BattleSession, onExit: () -> Unit) {
             }
         }
 
+        // 结算成绩单：底部固定「返回等待房间」（与其他三处同一磨砂底栏 + LineActionButton）
+        if (inRoom && s != null && s.phase == "finished" && !battle.inWaitingRoom) {
+            FrostedBand(
+                backdrop = backdrop,
+                isTop = false,
+                modifier = Modifier.align(Alignment.BottomCenter).fillMaxWidth(),
+            ) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .windowInsetsPadding(WindowInsets.navigationBars)
+                        .padding(horizontal = 24.dp, vertical = 12.dp),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    LineActionButton(text = "返回等待房间", onClick = { battle.backToLobby() }, fontSize = 20)
+                }
+            }
+        }
+
         // 准备大厅：底部「开始对战」与选玩法/建房完全统一的磨砂底栏 + LineActionButton
         val inLobbyView = inRoom && s != null &&
             (s.phase == "lobby" || s.phase == "uploading" || (s.phase == "finished" && battle.inWaitingRoom))
@@ -849,17 +868,12 @@ private fun BattleFinishedView(battle: BattleSession) {
                 AvatarBadge(if (mySide == "host") s.players.guest.avatar else s.players.host.avatar, if (mySide == "host") s.players.guest.name else s.players.host.name, 38)
             }
         }
-        Spacer(Modifier.height(20.dp))
-        LineActionButton(
-            text = "返回等待房间",
-            onClick = { battle.backToLobby() },
-            fontSize = 20,
-        )
-        Spacer(Modifier.height(6.dp))
+        Spacer(Modifier.height(14.dp))
         Text(
             text = "回到等待房间后可更换玩法、题数与曲库，无需重新建房",
             color = Brand.WhiteDim,
             fontSize = 11.sp,
+            textAlign = TextAlign.Center,
         )
         Spacer(Modifier.height(14.dp))
 
@@ -909,8 +923,6 @@ private fun BattleFinishedView(battle: BattleSession) {
             }
         }
 
-        Spacer(Modifier.height(20.dp))
-        LineActionButton(text = "返回等待房间", onClick = { battle.backToLobby() }, fontSize = 19)
-        Spacer(Modifier.height(40.dp))
+        Spacer(Modifier.height(140.dp))
     }
 }

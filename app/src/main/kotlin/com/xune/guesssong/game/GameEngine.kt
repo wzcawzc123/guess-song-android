@@ -167,22 +167,33 @@ class GameEngine(
         var done = 0
         val results = arrayOfNulls<Question>(total)
         val gate = Semaphore(8)
+        // 兜底替换歌的全局占位表：并发任务必须一起抢同一份占位，
+        // 否则多个任务各自只看「原始计划」，会同时换成同一首歌 → 一局出现重复曲目。
+        val reserved: MutableSet<String> = java.util.concurrent.ConcurrentHashMap.newKeySet()
+        reserved.addAll(planned.map { it.song.songKey })
+        reserved.addAll(seen)
         coroutineScope {
             planned.mapIndexed { idx, item ->
                 async {
                     gate.withPermit {
                         var question = prepareQuestion(item.song, item.distractPool, difficulty, idx, mode, rng)
                         var tries = 0
-                        // 兜底替换歌也用同一首的上下文，避免并发写 picked 竞态；
-                        // 替换候选从曲池里按歌名排除已计划项即可，不依赖共享可变集合。
-                        val excluded = planned.map { it.song.songKey }.toSet() + seen
                         while (question == null && tries < 5) {
-                            val replacement = item.distractPool
-                                .filter { it.songKey !in excluded && canQuiz(it, mode) }
-                                .randomOrNull(random)
-                                ?: break
-                            question = prepareQuestion(replacement, item.distractPool, difficulty, idx, mode, rng)
-                            tries++
+                            // 逐个候选原子占位：add 成功才允许使用，保证并发下也不会撞歌
+                            var accepted: Song? = null
+                            for (cand in item.distractPool.shuffled(random)) {
+                                if (tries >= 5) break
+                                if (!canQuiz(cand, mode)) continue
+                                if (!reserved.add(cand.songKey)) continue
+                                tries++
+                                val q = prepareQuestion(cand, item.distractPool, difficulty, idx, mode, rng)
+                                if (q != null) {
+                                    question = q
+                                    accepted = cand
+                                    break
+                                }
+                            }
+                            if (accepted == null) break
                         }
                         results[idx] = question
                         done++
@@ -193,6 +204,19 @@ class GameEngine(
         }
         val questions = results.filterNotNull().toMutableList()
         if (questions.size < total) throw GameException(modeFailHint(mode))
+        // 防御性自检：万一仍有重复（历史上并发替换撞车），这里剔除重复曲目而不是把重复题发给玩家
+        val uniqueKeys = mutableSetOf<String>()
+        val deduped = questions.filter { q ->
+            val k = q.song.songKey
+            if (k in uniqueKeys) false else { uniqueKeys += k; true }
+        }
+        if (deduped.size != questions.size) {
+            val dropped = questions.size - deduped.size
+            kotlin.runCatching { android.util.Log.w("GameEngine", "去除重复曲目 $dropped 首：${questions.map { it.song.title }}") }
+            questions.clear()
+            questions.addAll(deduped)
+            if (questions.size < MIN_QUESTIONS) throw GameException(modeFailHint(mode))
+        }
         if (request.recordSeen) store.markSeen(questions.map { it.song.songKey })
         return Run(
             id = UUID.randomUUID().toString(),
