@@ -105,7 +105,7 @@ class GameStore(context: Context) {
         current.copy(seen = merged.toList())
     }
 
-    fun resetSeen() = update { it.copy(seen = emptyList()) }
+    fun resetSeen() = update { it.copy(seen = emptyList(), battleSeen = emptyList()) }
 
     fun markBattleSeen(keys: Collection<String>) = update { current ->
         val merged = LinkedHashSet(current.battleSeen)

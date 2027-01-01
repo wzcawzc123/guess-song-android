@@ -48,7 +48,7 @@ fun HistoryScreen(vm: GameViewModel) {
         title = "历史战绩",
         onBack = { vm.goBack() },
         actions = {
-            if (state.seen.isNotEmpty()) {
+            if (state.seen.isNotEmpty() || state.battleSeen.isNotEmpty()) {
                 Text(
                     text = "重置出歌",
                     fontSize = 12.sp,
@@ -117,8 +117,8 @@ fun HistoryScreen(vm: GameViewModel) {
 
     if (confirmReset) {
         ConfirmDialog(
-            title = "重置出歌记录？",
-            message = "当前已出 ${state.seen.size} 首。重置后歌曲重新开始一轮，分数和战绩保留。",
+            title = "重置全部出歌记录？",
+            message = "将同时清空单机已出 ${state.seen.size} 首与联机对战已出的歌曲记录。重置后两种模式都会重新抽歌，分数和战绩保留。",
             confirmText = "重置",
             onConfirm = { vm.resetSeen(); confirmReset = false },
             onDismiss = { confirmReset = false },

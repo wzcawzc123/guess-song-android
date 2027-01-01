@@ -367,7 +367,7 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
 
     fun resetSeen() {
         store.resetSeen()
-        toast("已重置出歌记录")
+        toast("已重置单机与对战的出歌记录")
     }
 
     // ---------- 错题本 / 收藏 / 复习 ----------
