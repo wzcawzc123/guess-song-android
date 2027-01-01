@@ -47,6 +47,10 @@ class BattleSession(
     var notice by mutableStateOf<String?>(null)
         private set
 
+    /** 本地是否停留在「等待大厅」视图（false 且 phase==finished 表示正在展示结算成绩单）。 */
+    var inWaitingRoom by mutableStateOf(true)
+        private set
+
     var remainMs by mutableLongStateOf(0L)
         private set
 
@@ -56,6 +60,8 @@ class BattleSession(
     private var playedRoundKey: String = ""
     private var revealPlayedKey: String = ""
     private var uploadStartedKey: String = ""
+    private var lastFinishedCodeRound: String = ""
+    private var justReturnedLobby: Boolean = false
     private var answerSubmitting = false
     private var localConfigVersion = 0L
     private var lastAppliedConfigVersion = 0L
@@ -88,6 +94,7 @@ class BattleSession(
                 code = s.code
                 token = s.token
                 side = s.side ?: "host"
+                inWaitingRoom = true
                 applyState(s)
                 startLoops()
             } catch (e: Exception) {
@@ -115,6 +122,7 @@ class BattleSession(
                 code = s.code
                 token = s.token
                 side = s.side ?: "guest"
+                inWaitingRoom = true
                 applyState(s)
                 startLoops()
             } catch (e: Exception) {
@@ -176,6 +184,16 @@ class BattleSession(
         val withToken = if (s.token.isBlank() && prevToken.isNotBlank()) s.copy(token = prevToken) else s
         updateClock(withToken)
         state = withToken
+        if (withToken.phase == "uploading" || withToken.phase == "countdown" || withToken.phase == "playing" || withToken.phase == "lobby") {
+            inWaitingRoom = true
+        } else if (withToken.phase == "finished") {
+            // 进入结算页：只有用户点了「返回等待房间」才置 true；首次进入 finished 必须由 onEnterFinished 重置
+            if (lastFinishedCodeRound != "${withToken.code}-${withToken.round}" && !justReturnedLobby) {
+                inWaitingRoom = false
+                lastFinishedCodeRound = "${withToken.code}-${withToken.round}"
+            }
+            justReturnedLobby = false
+        }
 
         if (withToken.phase == "uploading" && side == "host") {
             val upKey = "upload-${withToken.round}-${withToken.mode}-${withToken.categoryKey}"
@@ -284,7 +302,12 @@ class BattleSession(
     }
 
     fun startAsHost() {
-        if (side != "host" || state?.players?.guest?.joined != true) return
+        val st = state ?: return
+        val bothInLobby = (st.inLobby["host"] ?: true) && (st.inLobby["guest"] ?: true)
+        if (side != "host" || st.players.guest.joined != true || !bothInLobby) {
+            notice = "对手还没返回等待房间，暂时不能开局"
+            return
+        }
         scope.launch {
             try {
                 val s = withContext(Dispatchers.IO) { client.setReady(code, token) }
@@ -330,14 +353,19 @@ class BattleSession(
         }
     }
 
-    fun rematch() {
+    fun rematch() = backToLobby()
+
+    /** 返回等待大厅：先本地切回大厅视图，再通知网关；双方都回来后网关才正式切 lobby 并允许开局 */
+    fun backToLobby() {
+        inWaitingRoom = true
+        justReturnedLobby = true
         scope.launch {
             try {
-                val s = withContext(Dispatchers.IO) { client.rematch(code, token) }
+                val s = withContext(Dispatchers.IO) { client.backLobby(code, token) }
                 resetRoundTrackers()
                 applyState(s)
             } catch (e: Exception) {
-                notice = e.message ?: "操作失败"
+                notice = e.message ?: "返回等待房间失败"
             }
         }
     }
@@ -357,6 +385,7 @@ class BattleSession(
         clockJob?.cancel()
         audio.stop()
         code = ""
+        inWaitingRoom = false
         token = ""
         side = null
         state = null

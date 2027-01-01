@@ -41,6 +41,7 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.activity.compose.BackHandler
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -135,8 +136,19 @@ fun BattleScreen(vm: GameViewModel, battle: BattleSession, onExit: () -> Unit) {
     var entryCategory by remember { mutableStateOf(Categories.MIX) }
     var entryRounds by remember { mutableStateOf(10) }
     var entryArtistsText by remember { mutableStateOf("") }
+    // 逐级返回：结算成绩单 -> 等待大厅 -> 建房/加入页（确认退房） -> 首页
+    val handleBack: () -> Unit = back@{
+        if (battle.code.isEmpty()) { onExit(); return@back }
+        val curPhase = battle.state?.phase
+        if (curPhase == "finished" && !battle.inWaitingRoom) {
+            battle.backToLobby()
+        } else {
+            confirmLeave = true
+        }
+    }
+    BackHandler(enabled = true) { handleBack() }
 
-    Box(Modifier.fillMaxSize()) {
+    Box(Modifier.fillMaxSize().edgeSwipeToExit { handleBack() }) {
         // 背景 + 内容统一放进磨砂采样层：顶栏磨砂模糊能看到下方滑过的内容
         Box(Modifier.fillMaxSize().layerBackdrop(backdrop)) {
             SharedStageBackdrop()
@@ -150,7 +162,7 @@ fun BattleScreen(vm: GameViewModel, battle: BattleSession, onExit: () -> Unit) {
                         rounds = entryRounds, onRoundsChange = { entryRounds = it },
                         customArtistsText = entryArtistsText, onCustomArtistsChange = { entryArtistsText = it },
                     )
-                    s == null || s.phase == "lobby" || s.phase == "uploading" -> BattleRoomLobby(vm, battle)
+                    s == null || s.phase == "lobby" || s.phase == "uploading" || (s.phase == "finished" && battle.inWaitingRoom) -> BattleRoomLobby(vm, battle)
                     s.phase == "finished" -> BattleFinishedView(battle)
                     else -> BattlePlayView(battle)
                 }
@@ -175,9 +187,7 @@ fun BattleScreen(vm: GameViewModel, battle: BattleSession, onExit: () -> Unit) {
                         .size(36.dp)
                         .clip(CircleShape)
                         .background(Color(0x14FFFFFF))
-                        .stageClickable(scaleTo = 0.92f) {
-                            if (battle.code.isNotEmpty()) confirmLeave = true else onExit()
-                        },
+                        .stageClickable(scaleTo = 0.92f) { handleBack() },
                     contentAlignment = Alignment.Center,
                 ) {
                     Icon(
@@ -193,7 +203,8 @@ fun BattleScreen(vm: GameViewModel, battle: BattleSession, onExit: () -> Unit) {
                     Text(
                         when {
                             battle.code.isEmpty() -> "局域网 1v1 抢答"
-                            s?.phase == "lobby" || s?.phase == "uploading" -> "房间 ${battle.code} · 准备大厅"
+                            s?.phase == "lobby" || s?.phase == "uploading" || (s?.phase == "finished" && battle.inWaitingRoom) -> "房间 ${battle.code} · 准备大厅"
+                            s?.phase == "finished" -> "房间 ${battle.code} · 本局结算"
                             else -> "房间 ${battle.code} · 第 ${(s?.round ?: 0) + 1} / ${s?.totalRounds ?: 10} 题"
                         },
                         fontSize = 11.sp,
@@ -259,6 +270,50 @@ fun BattleScreen(vm: GameViewModel, battle: BattleSession, onExit: () -> Unit) {
             }
         }
 
+        // 准备大厅：底部「开始对战」与选玩法/建房完全统一的磨砂底栏 + LineActionButton
+        val inLobbyView = inRoom && s != null &&
+            (s.phase == "lobby" || s.phase == "uploading" || (s.phase == "finished" && battle.inWaitingRoom))
+        if (inLobbyView) {
+            val st = s ?: return@Box
+            val isHost = battle.side == "host"
+            val bothReady = (st.inLobby["host"] ?: true) && (st.inLobby["guest"] ?: true) &&
+                st.players.guest.joined && (st.phase == "lobby" || st.phase == "uploading")
+            FrostedBand(
+                backdrop = backdrop,
+                isTop = false,
+                modifier = Modifier.align(Alignment.BottomCenter).fillMaxWidth(),
+            ) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .windowInsetsPadding(WindowInsets.navigationBars)
+                        .padding(horizontal = 24.dp, vertical = 12.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(4.dp),
+                ) {
+                    when {
+                        st.phase == "uploading" -> {
+                            Text("正在备题…", fontSize = 15.sp, color = Brand.WhiteDim)
+                            Text(stRunText(battle.statusText), fontSize = 11.sp, color = Color(0x80FFFFFF))
+                        }
+                        isHost && bothReady -> {
+                            LineActionButton(text = "开始对战", onClick = { battle.startAsHost() }, fontSize = 20)
+                        }
+                        isHost -> {
+                            Text(
+                                if (st.players.guest.joined) "等待对手返回" else "等待对手加入",
+                                fontSize = 15.sp,
+                                color = Brand.WhiteDim,
+                            )
+                        }
+                        else -> {
+                            Text("等待房主开局", fontSize = 15.sp, color = Brand.WhiteDim)
+                        }
+                    }
+                }
+            }
+        }
+
         val notice = battle.notice
         if (notice != null) {
             ToastHost(notice) { battle.clearNotice() }
@@ -283,9 +338,9 @@ fun BattleScreen(vm: GameViewModel, battle: BattleSession, onExit: () -> Unit) {
         if (confirmLeave) {
             val isHost = battle.side == "host"
             ConfirmDialog(
-                title = if (isHost) "解散这个房间？" else "退出当前房间？",
-                message = if (isHost) "解散后双方都会退出本房间，回到创建/加入页面。" else "退出后房主将收到空位通知，可以继续等待其他对手。",
-                confirmText = if (isHost) "解散" else "退出",
+                title = if (isHost) "退出并解散房间？" else "退出当前房间？",
+                message = if (isHost) "你是房主，退出后本房间会解散，双方都将回到创建/加入页面。若想保留房间换玩法，可在结算页点「返回等待房间」。" else "退出后房主将收到空位通知，可以继续等待其他对手。",
+                confirmText = if (isHost) "解散退出" else "退出房间",
                 dismissText = "取消",
                 danger = true,
                 onConfirm = {
@@ -493,6 +548,8 @@ private fun JoinRoomDialog(
     }
 }
 
+private fun stRunText(t: String): String = t.ifBlank { "房主正在准备对战题目" }
+
 @Composable
 private fun BattleRoomLobby(vm: GameViewModel, battle: BattleSession) {
     val s = battle.state ?: return
@@ -536,48 +593,72 @@ private fun BattleRoomLobby(vm: GameViewModel, battle: BattleSession) {
             }
         }
 
-        Spacer(Modifier.height(20.dp))
+        val hostInLobby = s.inLobby["host"] ?: true
+        val guestInLobby = s.inLobby["guest"] ?: true
+        val bothInLobby = hostInLobby && guestInLobby && s.players.guest.joined && (s.phase == "lobby" || s.phase == "uploading")
+
+        // 当前已选配置总览（固定在头像卡片下方，三种状态一致可见）
+        Spacer(Modifier.height(18.dp))
         Text(
-            text = "${GameMode.from(s.mode).label} · ${s.rounds} 题 · ${catLabelOf(s.categoryKey)}",
+            text = "${GameMode.from(s.mode).label} · ${catLabelOf(s.categoryKey)} · ${s.rounds} 题",
             color = Brand.MintBright,
-            fontSize = 15.sp,
+            fontSize = 14.sp,
             fontWeight = FontWeight.Medium,
             textAlign = TextAlign.Center,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
         )
         if (s.categoryKey == Categories.CUSTOM && s.artists.isNotEmpty()) {
-            Spacer(Modifier.height(6.dp))
+            Spacer(Modifier.height(4.dp))
             Text(
                 text = s.artists.joinToString("、"),
-                color = Color(0xB3FFFFFF),
-                fontSize = 12.sp,
+                color = Color(0x99FFFFFF),
+                fontSize = 11.sp,
                 textAlign = TextAlign.Center,
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
             )
         }
-        Text(
-            text = "每题 20 秒 · 答得越快分越高",
-            color = Color(0x80FFFFFF),
-            fontSize = 11.sp,
-            modifier = Modifier.padding(top = 6.dp),
-        )
+        Box(Modifier.fillMaxWidth().padding(top = 12.dp).height(0.6.dp).background(Color(0x14FFFFFF)))
 
-        Spacer(Modifier.height(28.dp))
-        when {
-            s.phase == "uploading" -> {
-                Text(battle.statusText.ifBlank { "房主正在备题…" }, color = Brand.MintBright, fontSize = 14.sp, textAlign = TextAlign.Center)
+        Spacer(Modifier.height(20.dp))
+        if (s.phase != "uploading") {
+            if (!s.players.guest.joined) {
+                Text("等待对手加入房间…", color = Color(0xB3FFFFFF), fontSize = 12.sp)
+            } else if (!bothInLobby) {
+                Text("等待对手返回等待房间…（双方都返回后才能开始新一局）", color = Color(0xB3FFFFFF), fontSize = 12.sp, textAlign = TextAlign.Center)
             }
-            isHost -> {
-                val canStart = s.players.guest.joined
-                if (canStart) {
-                    LineActionButton(text = "开始对战", onClick = { battle.startAsHost() }, fontSize = 20)
-                } else {
-                    Text("对手加入后即可开始对战", color = Brand.WhiteDim, fontSize = 13.sp)
-                }
-            }
-            else -> Text("已就位，等待房主开局…", color = Brand.WhiteDim, fontSize = 14.sp)
+            Spacer(Modifier.height(14.dp))
         }
-        Spacer(Modifier.height(48.dp))
+
+        if (isHost && bothInLobby) {
+            Column(
+                modifier = Modifier.fillMaxWidth(),
+                verticalArrangement = Arrangement.spacedBy(16.dp),
+            ) {
+                com.xune.guesssong.ui.kit.ChoiceSectionLabel("玩法")
+                com.xune.guesssong.ui.kit.GameModeChoiceList(
+                    selectedMode = GameMode.from(s.mode),
+                    onSelect = { m -> battle.updateRoomConfig(m, s.categoryKey, s.rounds, s.artists) },
+                )
+                com.xune.guesssong.ui.kit.ChoiceSectionLabel("题数")
+                com.xune.guesssong.ui.kit.UnderlineChoiceRow(
+                    labels = listOf("10 题", "20 题"),
+                    selectedIndex = if (s.rounds == 20) 1 else 0,
+                    onSelect = { idx ->
+                        battle.updateRoomConfig(GameMode.from(s.mode), s.categoryKey, if (idx == 1) 20 else 10, s.artists)
+                    },
+                )
+                com.xune.guesssong.ui.kit.ChoiceSectionLabel("曲库")
+                CollapsibleCategoryPicker(
+                    options = defaultCategoryOptions(),
+                    selectedKey = s.categoryKey,
+                    onSelect = { key -> battle.updateRoomConfig(GameMode.from(s.mode), key, s.rounds, s.artists) },
+                )
+            }
+        }
+
+        Spacer(Modifier.height(130.dp))
     }
 
     if (showKickConfirm) {
@@ -744,7 +825,7 @@ private fun BattleFinishedView(battle: BattleSession) {
         modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        Spacer(Modifier.height(10.dp))
+        Spacer(Modifier.height(124.dp))
         Text(verdict, color = Color.White, fontSize = 28.sp, fontWeight = FontWeight.Light, letterSpacing = 4.sp)
         Spacer(Modifier.height(12.dp))
 
@@ -768,6 +849,18 @@ private fun BattleFinishedView(battle: BattleSession) {
                 AvatarBadge(if (mySide == "host") s.players.guest.avatar else s.players.host.avatar, if (mySide == "host") s.players.guest.name else s.players.host.name, 38)
             }
         }
+        Spacer(Modifier.height(20.dp))
+        LineActionButton(
+            text = "返回等待房间",
+            onClick = { battle.backToLobby() },
+            fontSize = 20,
+        )
+        Spacer(Modifier.height(6.dp))
+        Text(
+            text = "回到等待房间后可更换玩法、题数与曲库，无需重新建房",
+            color = Brand.WhiteDim,
+            fontSize = 11.sp,
+        )
         Spacer(Modifier.height(14.dp))
 
         // 歌单：每首歌下方细线 + 固定列宽得分，视觉对齐
@@ -816,12 +909,8 @@ private fun BattleFinishedView(battle: BattleSession) {
             }
         }
 
-        Spacer(Modifier.height(14.dp))
-        if (battle.side == "host") {
-            LineActionButton(text = "再来一局", onClick = { battle.rematch() }, fontSize = 19)
-        } else {
-            Text("等待房主发起再来一局…（也可点右上角退出）", color = Brand.WhiteDim, fontSize = 13.sp, modifier = Modifier.padding(vertical = 12.dp))
-        }
-        Spacer(Modifier.height(24.dp))
+        Spacer(Modifier.height(20.dp))
+        LineActionButton(text = "返回等待房间", onClick = { battle.backToLobby() }, fontSize = 19)
+        Spacer(Modifier.height(40.dp))
     }
 }

@@ -57,6 +57,7 @@ data class BattleState(
     val code: String = "",
     val side: String? = null,
     val phase: String = "lobby",
+    @SerialName("inLobby") val inLobby: Map<String, Boolean> = emptyMap(),
     @SerialName("serverNow") val serverNow: Long = 0L,
     @SerialName("phaseEndsAt") val phaseEndsAt: Long = 0L,
     val round: Int = 0,
@@ -143,6 +144,9 @@ class BattleClient(
 
     suspend fun rematch(code: String, token: String): BattleState =
         post("/battle/rematch", obj("code" to code, "token" to token))
+
+    suspend fun backLobby(code: String, token: String): BattleState =
+        post("/battle/back_lobby", obj("code" to code, "token" to token))
 
     suspend fun kick(code: String, token: String): BattleState =
         post("/battle/kick", obj("code" to code, "token" to token))
