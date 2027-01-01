@@ -325,7 +325,8 @@ class GameStore(context: Context) {
          */
         // 7：旧缓存的曲池每分类只拉了 1 页（100 首），升级后强制重拉；
     // 8：网关曲池已扩量（单分类可达上千首），客户端改为最多拉 8 页 ≈800 首，旧缓存作废。
-    const val CHORUS_VERSION = 8
+    // 9：网关加入纯度清洗 + 客户端改为按 pool_total 翻页（每页 200，最多 2000），旧缓存（含跑题歌）作废。
+    const val CHORUS_VERSION = 9
 
         fun comboKey(artists: Collection<String>): String = artists.map { SongText.normalize(it) }.sorted().joinToString("|")
     }

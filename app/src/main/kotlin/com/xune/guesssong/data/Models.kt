@@ -100,9 +100,12 @@ data class GatewayTrack(
 
 @Serializable
 data class TracksPageDto(
+    /** 本页返回的曲目数（不是曲池总量） */
     val total: Int = 0,
     val offset: Int = 0,
     @SerialName("has_more") val hasMore: Boolean = false,
+    /** 曲池总规模（网关给歌单驱动分类附带的字段，用于决定要翻几页） */
+    @SerialName("pool_total") val poolTotal: Int = 0,
     val tracks: List<GatewayTrack> = emptyList(),
 )
 

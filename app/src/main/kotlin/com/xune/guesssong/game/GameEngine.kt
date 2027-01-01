@@ -14,6 +14,7 @@ import com.xune.guesssong.data.GameStore
 import com.xune.guesssong.data.GatewayClient
 import com.xune.guesssong.data.PreviewClient
 import com.xune.guesssong.data.Song
+import com.xune.guesssong.data.TracksPageDto
 import com.xune.guesssong.data.toSong
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
@@ -77,17 +78,45 @@ class GameEngine(
     }
 
     private suspend fun fetchGatewayPool(categoryKey: String, pages: Int = POOL_PAGES_PER_CATEGORY): List<Song> {
+        // 第一页兼作探针：用 pool_total 算出真实需要几页，
+        // 小池分类不必白拉 10 次，大池分类又不会被旧版的 8 页截断。
+        val first = runCatching {
+            gateway.tracks(category = categoryKey, limit = POOL_PAGE_SIZE, offset = 0)
+        }.getOrNull() ?: return emptyList()
+
+        val pageCount = if (!first.hasMore) 1 else pagesNeeded(first.poolTotal, POOL_PAGE_SIZE, pages)
+        val pagesData = arrayOfNulls<TracksPageDto>(pageCount)
+        pagesData[0] = first
+
+        if (pageCount > 1) {
+            // 并发翻页：限 4 路，避免把网关/上游打爆
+            val gate = Semaphore(POOL_FETCH_CONCURRENCY)
+            coroutineScope {
+                (1 until pageCount).map { index ->
+                    async {
+                        gate.withPermit {
+                            // 单页失败不让整局失败：丢这一页，剩下的照样能开局
+                            runCatching {
+                                gateway.tracks(
+                                    category = categoryKey,
+                                    limit = POOL_PAGE_SIZE,
+                                    offset = index * POOL_PAGE_SIZE,
+                                )
+                            }.getOrNull()
+                        }
+                    }
+                }.awaitAll().forEachIndexed { i, page -> pagesData[i + 1] = page }
+            }
+        }
+
         val byKey = LinkedHashMap<String, Song>()
-        var offset = 0
-        repeat(pages) {
-            val page = gateway.tracks(category = categoryKey, limit = POOL_PAGE_SIZE, offset = offset)
+        for (page in pagesData) {
+            if (page == null) continue
             for (track in page.tracks) {
                 if (track.title.isBlank() || track.artist.isBlank()) continue
                 val song = track.toSong(categoryKey)
                 byKey.putIfAbsent(song.songKey, song)
             }
-            offset += POOL_PAGE_SIZE
-            if (!page.hasMore || page.tracks.isEmpty()) return byKey.values.toList()
         }
         return byKey.values.toList()
     }
@@ -710,12 +739,24 @@ class GameEngine(
 
         /** 一局最少出几题：曲池不够 20 首时的兜底下限 */
         const val MIN_QUESTIONS = 8
-        const val POOL_PAGE_SIZE = 100
-        // 单分类最多拉 8 页（每页 100 首 ≈ 800 首）；网关曲池扩量后单分类可达上千首，
-        // 拉得太少会让玩家一直在同一小批歌里打转（旧版 3 页 = 300 首）。
-        const val POOL_PAGES_PER_CATEGORY = 8
+        const val POOL_PAGE_SIZE = 200
+        /** 网关单页上限 200：10 页 = 2000 首，够吃下后端清洗后的最大分类（约 1500） */
+        const val POOL_PAGES_PER_CATEGORY = 10
+        /** 并发翻页路数：太快会把网关的上游网易云接口打出限流 */
+        const val POOL_FETCH_CONCURRENCY = 4
 
         /** 一局里同一位歌手最多出几首；曲池太小时会自动放宽，不会因此报错 */
         const val MAX_PER_ARTIST = 2
+
+        /**
+         * 需要翻多少页：优先按网关给的池子规模算，池子规模未知时按上限拉。
+         * 纯粹的计算，便于单测覆盖边界（0 首 / 刚好整除 / 超过上限 / 负数）。
+         */
+        fun pagesNeeded(poolTotal: Int, pageSize: Int, maxPages: Int): Int {
+            if (pageSize <= 0 || maxPages <= 0) return 0
+            if (poolTotal <= 0) return maxPages
+            val pages = (poolTotal + pageSize - 1) / pageSize
+            return pages.coerceIn(1, maxPages)
+        }
     }
 }
