@@ -4,6 +4,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import com.xune.guesssong.audio.AudioController
@@ -79,6 +80,9 @@ class BattleSession(
 
     /** 屏幕上的表情特效队列（UI 播完调用 consumeReactionFx 移除） */
     val reactionFx = mutableStateListOf<ReactionFx>()
+
+    /** 本局已经结束回合的结果（服务端每次只回当前题，客户端自己攒起来画回合刻度） */
+    val roundHistory = mutableStateMapOf<Int, Map<String, com.xune.guesssong.data.BattleSideResult>>()
 
     /** 本题还剩几次表情（每题 5 次，服务端同样校验） */
     var reactionsLeft by mutableIntStateOf(REACTIONS_PER_ROUND)
@@ -158,6 +162,7 @@ class BattleSession(
         localConfigVersion = 0
         lastAppliedConfigVersion = 0
         localChosen = null
+        roundHistory.clear()
         // 换房 / 重新建房时清掉上一段的返回标记，避免跨房残留
         returnedKey = ""
         lastHealKey = ""
@@ -206,6 +211,10 @@ class BattleSession(
         updateClock(withToken)
         state = withToken
 
+        // 攒下已结算回合的结果（同房新一局 uploading 时清空）
+        if (withToken.phase == "uploading") roundHistory.clear()
+        withToken.roundResult?.let { rr -> roundHistory[withToken.round] = rr }
+
         // 表情：按 id 游标消费，避免轮询重复播放；静音时丢弃对手的表情
         for (r in withToken.reactions) {
             if (r.id <= reactionCursor) continue
@@ -218,6 +227,9 @@ class BattleSession(
         if ((withToken.phase == "countdown" || withToken.phase == "playing") && withToken.round != reactionRound) {
             reactionRound = withToken.round
             reactionsLeft = REACTIONS_PER_ROUND
+            // 换题立即清掉上一题的作答选择，否则倒计时阶段会误显示「你已作答」
+            localChosen = null
+            answerSubmitting = false
         }
         if (withToken.phase == "uploading" || withToken.phase == "countdown" || withToken.phase == "playing" || withToken.phase == "lobby") {
             // 答题中 / 大厅 / 开局准备：都在等待厅视图；结算标记按「房号-题号」记，不需要在这里清

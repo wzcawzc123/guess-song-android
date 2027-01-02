@@ -190,6 +190,13 @@ fun SettingsScreen(vm: GameViewModel) {
 
         item(key = "footer") {
             FooterNote("弦音 ${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})")
+            Text(
+                "表情素材 Twemoji © Twitter, Inc. · CC-BY 4.0",
+                fontSize = 10.sp,
+                color = Color(0x40FFFFFF),
+                modifier = Modifier.fillMaxWidth().padding(bottom = 12.dp),
+                textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+            )
         }
     }
 

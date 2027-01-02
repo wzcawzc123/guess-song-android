@@ -2,6 +2,7 @@ package com.xune.guesssong.ui
 
 import android.graphics.BitmapFactory
 import android.util.Base64
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -11,6 +12,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -28,7 +30,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.statusBarsPadding
-import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
@@ -49,6 +50,10 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.Spring
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.layout.onGloballyPositioned
@@ -725,173 +730,428 @@ private fun BattlePlayView(battle: BattleSession) {
     val oppPlayer = if (mySide == "host") s.players.guest else s.players.host
     val q = s.questions.getOrNull(s.round) ?: return
 
-    // 表情飞行用的三个锚点（头像中心、唱片中心），由布局实时上报，避免算死坐标
+    // 表情飞行锚点（头像中心、黑胶中心）
     var myAvatarPos by remember { mutableStateOf(Offset.Zero) }
     var oppAvatarPos by remember { mutableStateOf(Offset.Zero) }
     var vinylPos by remember { mutableStateOf(Offset.Zero) }
     var reactionOpen by remember { mutableStateOf(false) }
+    LaunchedEffect(s.round) { reactionOpen = false }
+
+    // 表情命中头像的回弹
+    val myHitScale = remember { Animatable(1f) }
+    val oppHitScale = remember { Animatable(1f) }
+    val myHitTilt = remember { Animatable(0f) }
+    val oppHitTilt = remember { Animatable(0f) }
+    val hitScope = androidx.compose.runtime.rememberCoroutineScope()
+
+    val isWide = com.xune.guesssong.ui.design.rememberTabletLandscape()
 
     Box(Modifier.fillMaxSize()) {
-    Column(Modifier.fillMaxSize().statusBarsPadding().padding(top = 64.dp).padding(horizontal = 22.dp)) {
-        // 顶部对决比分条（带头像昵称）
-        Row(Modifier.fillMaxWidth().padding(top = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-            Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) {
-                Box(
-                    Modifier.onGloballyPositioned { c ->
-                        myAvatarPos = c.positionInRoot() + Offset(c.size.width / 2f, c.size.height / 2f)
-                    },
-                ) {
-                    AvatarBadge(myPlayer.avatar, myPlayer.name, 30)
-                }
-                Spacer(Modifier.width(8.dp))
-                Column {
-                    Text(myPlayer.name.ifBlank { "我" }, color = Brand.MintBright, fontSize = 11.sp, maxLines = 1)
-                    Text("${myPlayer.score}", color = Brand.Gold, fontSize = 22.sp, fontWeight = FontWeight.Light)
-                }
-            }
-            Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                val sec = ceil(battle.remainMs / 1000.0).toInt().coerceAtLeast(0)
-                Text(
-                    when (s.phase) {
-                        "countdown" -> "准备"
-                        "reveal" -> "揭晓"
-                        else -> "$sec 秒"
-                    },
-                    color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.Light,
-                )
-                Spacer(Modifier.height(4.dp))
-                Box(Modifier.width(110.dp).height(2.dp).background(Color(0x1AFFFFFF))) {
-                    val frac = if (s.phase == "playing") (battle.remainMs / 20000f).coerceIn(0f, 1f) else 0f
-                    Box(Modifier.fillMaxWidth(frac).height(2.dp).background(Brand.Mint))
-                }
-            }
-            Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.End) {
-                Column(horizontalAlignment = Alignment.End) {
-                    Text(oppPlayer.name, color = Brand.WhiteDim, fontSize = 11.sp, maxLines = 1)
-                    Text("${oppPlayer.score}", color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.Light)
-                }
-                Spacer(Modifier.width(8.dp))
-                Box(
-                    Modifier.onGloballyPositioned { c ->
-                        oppAvatarPos = c.positionInRoot() + Offset(c.size.width / 2f, c.size.height / 2f)
-                    },
-                ) {
-                    AvatarBadge(oppPlayer.avatar, oppPlayer.name, 30)
-                }
-            }
-        }
-        Spacer(Modifier.height(8.dp))
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-            Text(
-                when {
-                    s.phase == "reveal" -> if (s.roundResult?.get(mySide)?.correct == true) "回答正确" else "回答错误 / 超时"
-                    battle.localChosen != null -> "你已作答"
-                    s.opponentAnswered -> "对方已作答，抓紧！"
-                    else -> GameMode.from(q.mode).playingHint()
-                },
-                fontSize = 12.sp,
-                color = if (s.opponentAnswered && battle.localChosen == null) Brand.MintBright else Brand.WhiteDim,
-            )
-            Text(if (s.opponentAnswered) "对手：已答" else "对手：思考中", fontSize = 12.sp, color = if (s.opponentAnswered) Brand.MintBright else Brand.WhiteDim)
-        }
-
-        // 主区
-        Column(
-            modifier = Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.Center,
+        Box(
+            modifier = Modifier.fillMaxSize().statusBarsPadding().padding(top = 68.dp),
+            contentAlignment = Alignment.TopCenter,
         ) {
-            Spacer(Modifier.height(8.dp))
-            if (q.mode == GameMode.LYRIC.key) {
-                // 看词猜歌：题干用与单机一致的 LyricQuizStage 线条歌词令牌
-                LyricQuizStage(q.lyrics, size = 148.dp)
-            } else {
-                val audioSt by battle.audio.state.collectAsState()
-                val angle = com.xune.guesssong.ui.design.rememberVinylRotation(periodMs = if (audioSt.isPlaying) 5000 else 12000).value
-                Box(
-                    Modifier.onGloballyPositioned { c ->
-                        vinylPos = c.positionInRoot() + Offset(c.size.width / 2f, c.size.height / 2f)
-                    },
+            if (isWide) {
+                // 平板横屏：左「比分 + 黑胶舞台」，右「回合刻度 + 字与线选项」
+                Row(
+                    modifier = Modifier
+                        .fillMaxHeight()
+                        .widthIn(max = 1120.dp)
+                        .padding(horizontal = 36.dp, vertical = 10.dp),
+                    verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    VinylDisc(angle = angle, size = 124.dp)
+                    Column(
+                        modifier = Modifier.weight(0.44f).fillMaxHeight(),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.SpaceEvenly,
+                    ) {
+                        BattleScoreHeader(
+                            myName = myPlayer.name, myAvatar = myPlayer.avatar, myScore = myPlayer.score,
+                            oppName = oppPlayer.name, oppAvatar = oppPlayer.avatar, oppScore = oppPlayer.score,
+                            phase = s.phase, remainMs = battle.remainMs,
+                            onMyAvatar = { myAvatarPos = it }, myHitScale = myHitScale.value, myHitTilt = myHitTilt.value,
+                            onOppAvatar = { oppAvatarPos = it }, oppHitScale = oppHitScale.value, oppHitTilt = oppHitTilt.value,
+                        )
+                        BattleVinylAndStatus(
+                            battle = battle, vinylSize = 168.dp,
+                            onVinylPos = { vinylPos = it },
+                        )
+                    }
+                    Column(
+                        modifier = Modifier.weight(0.56f).padding(start = 40.dp),
+                        verticalArrangement = Arrangement.Center,
+                    ) {
+                        BattleRoundRuler(
+                            total = s.totalRounds, current = s.round,
+                            history = battle.roundHistory, mySide = mySide,
+                        )
+                        Spacer(Modifier.height(18.dp))
+                        BattleOptionsFlow(
+                            options = q.options, correctIndex = q.correctIndex,
+                            phase = s.phase, myChosen = battle.localChosen,
+                            rowHeight = 58.dp, onChoose = battle::choose,
+                        )
+                    }
+                }
+            } else {
+                // 手机竖屏 / 平板竖屏：一条中轴贯穿，左右对台
+                Column(
+                    modifier = Modifier
+                        .fillMaxHeight()
+                        .widthIn(max = 560.dp)
+                        .verticalScroll(rememberScrollState())
+                        .padding(horizontal = 22.dp, vertical = 8.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                ) {
+                    BattleScoreHeader(
+                        myName = myPlayer.name, myAvatar = myPlayer.avatar, myScore = myPlayer.score,
+                        oppName = oppPlayer.name, oppAvatar = oppPlayer.avatar, oppScore = oppPlayer.score,
+                        phase = s.phase, remainMs = battle.remainMs,
+                        onMyAvatar = { myAvatarPos = it }, myHitScale = myHitScale.value, myHitTilt = myHitTilt.value,
+                        onOppAvatar = { oppAvatarPos = it }, oppHitScale = oppHitScale.value, oppHitTilt = oppHitTilt.value,
+                    )
+                    Spacer(Modifier.height(12.dp))
+                    BattleRoundRuler(
+                        total = s.totalRounds, current = s.round,
+                        history = battle.roundHistory, mySide = mySide,
+                    )
+                    Spacer(Modifier.height(8.dp))
+                    BattleVinylAndStatus(
+                        battle = battle, vinylSize = 136.dp,
+                        onVinylPos = { vinylPos = it },
+                    )
+                    Spacer(Modifier.height(14.dp))
+                    BattleOptionsFlow(
+                        options = q.options, correctIndex = q.correctIndex,
+                        phase = s.phase, myChosen = battle.localChosen,
+                        rowHeight = 52.dp, onChoose = battle::choose,
+                    )
+                    Spacer(Modifier.height(110.dp))
                 }
             }
-            Spacer(Modifier.height(12.dp))
-            if (s.phase == "reveal") {
-                Text(q.song.title, color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.Medium, textAlign = TextAlign.Center)
-                Text("${q.song.artist} · 副歌回放中", color = Brand.WhiteDim, fontSize = 12.sp, modifier = Modifier.padding(top = 3.dp))
-            }
-            Spacer(Modifier.height(12.dp))
+        }
 
-            val letters = listOf("A", "B", "C", "D")
-            q.options.take(4).chunked(2).forEachIndexed { rIdx, _ ->
-                Row(Modifier.fillMaxWidth().padding(vertical = 5.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    for (c in 0..1) {
-                        val idx = rIdx * 2 + c
-                        val text = q.options.getOrNull(idx) ?: ""
-                        val isCorrect = s.phase == "reveal" && idx == q.correctIndex
-                        val isMine = battle.localChosen == idx
-                        val bg = when {
-                            isCorrect -> Brand.Mint.copy(alpha = 0.32f)
-                            s.phase == "reveal" && isMine && !isCorrect -> Brand.Danger.copy(alpha = 0.26f)
-                            s.phase == "playing" && isMine -> Brand.Mint.copy(alpha = 0.22f)
-                            else -> Color(0x0DFFFFFF)
+        ReactionDock(
+            expanded = reactionOpen,
+            onToggle = { reactionOpen = !reactionOpen },
+            left = battle.reactionsLeft,
+            visible = s.phase == "countdown" || s.phase == "playing" || s.phase == "reveal",
+            onSend = { kind -> battle.emitReaction(kind) },
+        )
+
+        ReactionFlightLayer(
+            events = battle.reactionFx,
+            myAvatar = myAvatarPos,
+            oppAvatar = oppAvatarPos,
+            vinylCenter = vinylPos,
+            onImpact = { ev ->
+                val hitTarget = if (ev.mine) oppHitScale else myHitScale
+                val tiltTarget = if (ev.mine) oppHitTilt else myHitTilt
+                hitScope.launch {
+                    kotlinx.coroutines.coroutineScope {
+                        launch {
+                            hitTarget.snapTo(1f)
+                            hitTarget.animateTo(1.22f, spring(dampingRatio = 0.45f, stiffness = Spring.StiffnessHigh))
+                            hitTarget.animateTo(1f, spring(dampingRatio = 0.55f, stiffness = Spring.StiffnessMedium))
                         }
-                        val bd = when {
-                            isCorrect -> Brand.MintBright.copy(alpha = 0.85f)
-                            isMine -> Color.White.copy(alpha = 0.85f)
-                            else -> Color.Transparent
-                        }
-                        Box(
-                            modifier = Modifier
-                                .weight(1f)
-                                .height(52.dp)
-                                .clip(RoundedCornerShape(50))
-                                .background(bg)
-                                .border(1.dp, bd, RoundedCornerShape(50))
-                                .stageClickable(scaleTo = 0.97f) { battle.choose(idx) }
-                                .padding(horizontal = 14.dp),
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                Text(letters[idx], color = Brand.MintBright, fontSize = 13.sp, fontWeight = FontWeight.Bold)
-                                Spacer(Modifier.width(8.dp))
-                                Text(text, color = Color.White, fontSize = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                            }
+                        launch {
+                            tiltTarget.snapTo(0f)
+                            tiltTarget.animateTo(if (ev.mine) -9f else 9f, spring(dampingRatio = 0.4f, stiffness = Spring.StiffnessHigh))
+                            tiltTarget.animateTo(0f, spring(dampingRatio = 0.5f, stiffness = Spring.StiffnessMedium))
                         }
                     }
                 }
+            },
+            onDone = battle::consumeReactionFx,
+        )
+    }
+}
+
+/** 对阵头：左我右对手，金色分数（对手 60% 透明度分主客），中间是倒计时数字 */
+@Composable
+private fun BattleScoreHeader(
+    myName: String, myAvatar: String, myScore: Int,
+    oppName: String, oppAvatar: String, oppScore: Int,
+    phase: String, remainMs: Long,
+    onMyAvatar: (Offset) -> Unit, myHitScale: Float, myHitTilt: Float,
+    onOppAvatar: (Offset) -> Unit, oppHitScale: Float, oppHitTilt: Float,
+) {
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) {
+            Box(
+                Modifier
+                    .onGloballyPositioned { c ->
+                        onMyAvatar(c.positionInRoot() + Offset(c.size.width / 2f, c.size.height / 2f))
+                    }
+                    .graphicsLayer {
+                        scaleX = myHitScale
+                        scaleY = myHitScale
+                        rotationZ = myHitTilt
+                    },
+            ) {
+                AvatarBadge(myAvatar, myName, 32)
             }
-            if (s.phase == "reveal") {
-                val myRes = s.roundResult?.get(mySide)
-                val oppRes = s.roundResult?.get(oppSide)
-                Spacer(Modifier.height(10.dp))
-                Text("本题：我 +${myRes?.points ?: 0} 分  ·  对方 +${oppRes?.points ?: 0} 分", color = Brand.Gold, fontSize = 12.sp)
+            Spacer(Modifier.width(10.dp))
+            Column {
+                Text(myName.ifBlank { "我" }, color = Brand.MintBright, fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text("$myScore", color = Brand.Gold, fontSize = 26.sp, fontWeight = FontWeight.Light)
             }
-            Spacer(Modifier.height(12.dp))
+        }
+        Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.padding(horizontal = 12.dp)) {
+            val sec = ceil(remainMs / 1000.0).toInt().coerceAtLeast(0)
+            Text(
+                when (phase) {
+                    "countdown" -> "准备"
+                    "reveal" -> "揭晓"
+                    else -> "$sec"
+                },
+                color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.Light,
+            )
+            Text(
+                when (phase) {
+                    "countdown" -> "即将开始"
+                    "reveal" -> "副歌回放"
+                    else -> "秒"
+                },
+                color = Brand.WhiteDim, fontSize = 10.sp,
+            )
+        }
+        Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.End) {
+            Column(horizontalAlignment = Alignment.End) {
+                Text(oppName, color = Brand.WhiteDim, fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text("$oppScore", color = Brand.Gold.copy(alpha = 0.6f), fontSize = 26.sp, fontWeight = FontWeight.Light)
+            }
+            Spacer(Modifier.width(10.dp))
+            Box(
+                Modifier
+                    .onGloballyPositioned { c ->
+                        onOppAvatar(c.positionInRoot() + Offset(c.size.width / 2f, c.size.height / 2f))
+                    }
+                    .graphicsLayer {
+                        scaleX = oppHitScale
+                        scaleY = oppHitScale
+                        rotationZ = oppHitTilt
+                    },
+            ) {
+                AvatarBadge(oppAvatar, oppName, 32)
+            }
         }
     }
+}
 
-    // 表情坞：对局阶段可见（大厅/结算不显示）
-    ReactionDock(
-        expanded = reactionOpen,
-        onToggle = { reactionOpen = !reactionOpen },
-        left = battle.reactionsLeft,
-        visible = s.phase == "countdown" || s.phase == "playing" || s.phase == "reveal",
-        onSend = { kind ->
-            reactionOpen = false
-            battle.emitReaction(kind)
-        },
-    )
+/**
+ * 回合刻度尺：一条 1px 细横线代表整场对局。
+ * 我赢的回合在线上挑一道向上的薄荷刻，对手赢的回合向下压一道暗红刻，当前回合是一道长白刻。
+ */
+@Composable
+private fun BattleRoundRuler(
+    total: Int,
+    current: Int,
+    history: Map<Int, Map<String, com.xune.guesssong.data.BattleSideResult>>,
+    mySide: String,
+) {
+    val oppSide = if (mySide == "host") "guest" else "host"
+    val count = total.coerceIn(1, 30)
+    Canvas(Modifier.fillMaxWidth().height(32.dp)) {
+        val midY = size.height / 2f
+        val left = 4.dp.toPx()
+        val right = size.width - 4.dp.toPx()
+        drawLine(Color(0x1FFFFFFF), Offset(left, midY), Offset(right, midY), strokeWidth = 1.5f)
+        val step = if (count > 1) (right - left) / (count - 1) else 0f
+        for (i in 0 until count) {
+            val x = left + i * step
+            when {
+                i == current -> {
+                    drawLine(Color(0x55FFFFFF), Offset(x, midY - 11.dp.toPx()), Offset(x, midY + 11.dp.toPx()), strokeWidth = 4.dp.toPx())
+                    drawLine(Color.White, Offset(x, midY - 11.dp.toPx()), Offset(x, midY + 11.dp.toPx()), strokeWidth = 2.5f)
+                }
+                history.containsKey(i) -> {
+                    val r = history[i]
+                    val meOk = r?.get(mySide)?.correct == true
+                    val opOk = r?.get(oppSide)?.correct == true
+                    when {
+                        meOk && !opOk -> drawLine(Brand.Mint, Offset(x, midY - 10.dp.toPx()), Offset(x, midY), strokeWidth = 3f, cap = androidx.compose.ui.graphics.StrokeCap.Round)
+                        opOk && !meOk -> drawLine(Brand.Danger.copy(alpha = 0.8f), Offset(x, midY), Offset(x, midY + 10.dp.toPx()), strokeWidth = 3f, cap = androidx.compose.ui.graphics.StrokeCap.Round)
+                        else -> drawLine(Color(0x66FFFFFF), Offset(x, midY - 3.dp.toPx()), Offset(x, midY + 3.dp.toPx()), strokeWidth = 2f)
+                    }
+                }
+                else -> drawLine(Color(0x33FFFFFF), Offset(x, midY - 3.dp.toPx()), Offset(x, midY + 3.dp.toPx()), strokeWidth = 2f)
+            }
+        }
+    }
+}
 
-    // 表情飞行层
-    ReactionFlightLayer(
-        events = battle.reactionFx,
-        myAvatar = myAvatarPos,
-        oppAvatar = oppAvatarPos,
-        vinylCenter = vinylPos,
-        onDone = battle::consumeReactionFx,
-    )
+/** 中轴黑胶：细竖轴穿盘而过，外圈 1px 细环倒计时，下方是作答状态或揭晓文字流 */
+@Composable
+private fun BattleVinylAndStatus(
+    battle: BattleSession,
+    vinylSize: androidx.compose.ui.unit.Dp,
+    onVinylPos: (Offset) -> Unit,
+) {
+    val s = battle.state ?: return
+    val mySide = battle.side ?: "host"
+    val oppSide = if (mySide == "host") "guest" else "host"
+    val q = s.questions.getOrNull(s.round) ?: return
+    val audioSt by battle.audio.state.collectAsState()
+    val angle = com.xune.guesssong.ui.design.rememberVinylRotation(periodMs = if (audioSt.isPlaying) 5000 else 12000).value
+
+    Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
+        Box(
+            modifier = Modifier.size(vinylSize + 40.dp),
+            contentAlignment = Alignment.Center,
+        ) {
+            // 中轴细线（被黑胶遮住中间段，只露出上下两截）
+            Canvas(Modifier.fillMaxSize()) {
+                drawLine(
+                    color = Color(0x16FFFFFF),
+                    start = Offset(size.width / 2f, 0f),
+                    end = Offset(size.width / 2f, size.height),
+                    strokeWidth = 1.5f,
+                )
+            }
+            // 倒计时细环
+            if (s.phase == "playing") {
+                val frac = (battle.remainMs / 20000f).coerceIn(0f, 1f)
+                val ringColor = if (frac * 20f <= 3f) Brand.Gold else Brand.Mint
+                Canvas(Modifier.fillMaxSize()) {
+                    val r = size.minDimension / 2f - 4.dp.toPx()
+                    drawArc(
+                        color = Color(0x14FFFFFF),
+                        startAngle = -90f, sweepAngle = 360f, useCenter = false,
+                        topLeft = Offset(center.x - r, center.y - r),
+                        size = androidx.compose.ui.geometry.Size(r * 2, r * 2),
+                        style = androidx.compose.ui.graphics.drawscope.Stroke(width = 1.5.dp.toPx()),
+                    )
+                    drawArc(
+                        color = ringColor.copy(alpha = 0.85f),
+                        startAngle = -90f, sweepAngle = 360f * frac, useCenter = false,
+                        topLeft = Offset(center.x - r, center.y - r),
+                        size = androidx.compose.ui.geometry.Size(r * 2, r * 2),
+                        style = androidx.compose.ui.graphics.drawscope.Stroke(
+                            width = 1.5.dp.toPx(),
+                            cap = androidx.compose.ui.graphics.StrokeCap.Round,
+                        ),
+                    )
+                }
+            }
+            Box(
+                modifier = Modifier.onGloballyPositioned { c ->
+                    onVinylPos(c.positionInRoot() + Offset(c.size.width / 2f, c.size.height / 2f))
+                },
+            ) {
+                if (q.mode == GameMode.LYRIC.key) {
+                    LyricQuizStage(q.lyrics, size = vinylSize)
+                } else {
+                    VinylDisc(angle = angle, size = vinylSize)
+                }
+            }
+        }
+
+        Spacer(Modifier.height(8.dp))
+        Box(Modifier.fillMaxWidth().heightIn(min = 60.dp), contentAlignment = Alignment.TopCenter) {
+            if (s.phase == "reveal") {
+                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    Text(q.song.title, color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text(q.song.artist, color = Brand.WhiteDim, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 3.dp))
+                    val myPts = s.roundResult?.get(mySide)?.points ?: 0
+                    val opPts = s.roundResult?.get(oppSide)?.points ?: 0
+                    Spacer(Modifier.height(5.dp))
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text("我 +$myPts", color = Brand.MintBright, fontSize = 11.sp)
+                        Text("  ·  ", color = Color(0x44FFFFFF), fontSize = 11.sp)
+                        Text("对手 +$opPts", color = Brand.WhiteDim, fontSize = 11.sp)
+                    }
+                }
+            } else {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Box(
+                        Modifier
+                            .size(5.dp)
+                            .clip(CircleShape)
+                            .background(if (s.opponentAnswered) Brand.MintBright else Color(0x33FFFFFF)),
+                    )
+                    Spacer(Modifier.width(8.dp))
+                    Text(
+                        when {
+                            battle.localChosen != null && s.opponentAnswered -> "双方已作答"
+                            battle.localChosen != null -> "你已作答 · 等对手"
+                            s.opponentAnswered -> "对手已作答 · 抓紧"
+                            else -> GameMode.from(q.mode).playingHint()
+                        },
+                        fontSize = 12.sp,
+                        color = if (s.opponentAnswered && battle.localChosen == null) Brand.MintBright else Brand.WhiteDim,
+                    )
+                }
+            }
+        }
+    }
+}
+
+/** 选项四行文字流：去掉胶囊卡片，用字母 + 文字 + 左侧竖条 + 极细分隔线表达状态 */
+@Composable
+private fun BattleOptionsFlow(
+    options: List<String>,
+    correctIndex: Int,
+    phase: String,
+    myChosen: Int?,
+    rowHeight: androidx.compose.ui.unit.Dp,
+    onChoose: (Int) -> Unit,
+) {
+    val letters = listOf("A", "B", "C", "D")
+    Column(Modifier.fillMaxWidth()) {
+        options.take(4).forEachIndexed { idx, text ->
+            val revealing = phase == "reveal"
+            val isCorrect = revealing && idx == correctIndex
+            val isMine = myChosen == idx
+            val wrongMine = revealing && isMine && !isCorrect
+
+            val barColor = when {
+                isCorrect -> Brand.MintBright
+                wrongMine -> Brand.Danger.copy(alpha = 0.85f)
+                !revealing && isMine -> Brand.Mint
+                else -> Color.Transparent
+            }
+            val letterColor = when {
+                isCorrect || (!revealing && isMine) -> Brand.MintBright
+                wrongMine -> Brand.Danger.copy(alpha = 0.85f)
+                revealing -> Color(0x40FFFFFF)
+                else -> Brand.MintBright.copy(alpha = 0.75f)
+            }
+            val textColor = when {
+                isCorrect -> Brand.MintBright
+                wrongMine -> Color(0x88FFFFFF)
+                revealing -> Color(0x42FFFFFF)
+                !revealing && isMine -> Color.White
+                else -> Color(0xE0FFFFFF)
+            }
+
+            Column(Modifier.fillMaxWidth()) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(rowHeight)
+                        .stageClickable(enabled = phase == "playing", scaleTo = 0.99f) { onChoose(idx) },
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Box(Modifier.width(2.dp).height(20.dp).background(barColor))
+                    Spacer(Modifier.width(14.dp))
+                    Text(letters[idx], color = letterColor, fontSize = 13.sp, fontWeight = FontWeight.Medium, modifier = Modifier.width(22.dp))
+                    Text(
+                        text, color = textColor,
+                        fontSize = 15.sp,
+                        fontWeight = if (isCorrect || (!revealing && isMine)) FontWeight.Medium else FontWeight.Normal,
+                        maxLines = 1, overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f),
+                    )
+                    if (isCorrect) {
+                        Text("正确答案", color = Brand.MintBright.copy(alpha = 0.85f), fontSize = 11.sp, modifier = Modifier.padding(start = 8.dp))
+                    } else if (wrongMine) {
+                        Text("你的选择", color = Brand.Danger.copy(alpha = 0.75f), fontSize = 11.sp, modifier = Modifier.padding(start = 8.dp))
+                    }
+                }
+                Box(Modifier.fillMaxWidth().height(0.5.dp).background(Color(0x12FFFFFF)))
+            }
+        }
     }
 }
 
