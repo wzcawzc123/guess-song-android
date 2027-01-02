@@ -50,3 +50,23 @@ fun openFullVersion(context: Context, url: String) {
         context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
     }
 }
+
+/** 分享一段文字（分享歌单里的单曲、战绩都用这一处，避免每页各写一遍 Intent） */
+fun shareText(context: Context, text: String) {
+    runCatching {
+        val send = Intent(Intent.ACTION_SEND).apply {
+            type = "text/plain"
+            putExtra(Intent.EXTRA_TEXT, text)
+        }
+        context.startActivity(
+            Intent.createChooser(send, "分享").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+        )
+    }
+}
+
+/** 结算页「听完整版」的跳转地址：QQ 音乐页 > 网易云网页 > 其它外链 */
+fun fullVersionUrlOf(id: String, qqMusicUrl: String, externalUrl: String): String {
+    if (qqMusicUrl.isNotBlank()) return qqMusicUrl
+    if (id.startsWith("ne_")) return "https://music.163.com/song?id=" + id.removePrefix("ne_")
+    return externalUrl
+}

@@ -51,6 +51,15 @@ data class BattleQuestion(
     val fullLength: Boolean = true,
 )
 
+/** 对战表情（服务端只存 emotion key，不接受自由文字） */
+@Serializable
+data class BattleReaction(
+    val id: Long = 0L,
+    val side: String = "",
+    val kind: String = "",
+    val round: Int = 0,
+)
+
 @Serializable
 data class BattleState(
     val ok: Boolean = false,
@@ -73,6 +82,8 @@ data class BattleState(
     @SerialName("roundResult") val roundResult: Map<String, BattleSideResult>? = null,
     @SerialName("allResults") val allResults: Map<Int, Map<String, BattleSideResult>>? = null,
     val questions: List<BattleQuestion> = emptyList(),
+    /** 最近的表情（按 id 游标消费，避免轮询重复播放） */
+    val reactions: List<BattleReaction> = emptyList(),
     val token: String = "",
 )
 
@@ -144,6 +155,9 @@ class BattleClient(
 
     suspend fun rematch(code: String, token: String): BattleState =
         post("/battle/rematch", obj("code" to code, "token" to token))
+
+    suspend fun reaction(code: String, token: String, kind: String): BattleState =
+        post("/battle/reaction", obj("code" to code, "token" to token, "kind" to kind))
 
     suspend fun backLobby(code: String, token: String): BattleState =
         post("/battle/back_lobby", obj("code" to code, "token" to token))

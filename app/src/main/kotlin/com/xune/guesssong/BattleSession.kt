@@ -1,7 +1,9 @@
 package com.xune.guesssong
 
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import com.xune.guesssong.audio.AudioController
@@ -12,6 +14,7 @@ import com.xune.guesssong.data.BattleClient
 import com.xune.guesssong.data.BattleQuestion
 import com.xune.guesssong.data.BattleState
 import com.xune.guesssong.data.ProfileStore
+import com.xune.guesssong.game.BattleUiState
 import com.xune.guesssong.game.RunRequest
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
@@ -61,15 +64,28 @@ class BattleSession(
     private var playedRoundKey: String = ""
     private var revealPlayedKey: String = ""
     private var uploadStartedKey: String = ""
-    private var lastFinishedCodeRound: String = ""
+    /** 已点过「返回等待房间」的那一局（房号-题号）；空串表示本局还没点过 */
+    private var returnedKey: String = ""
     private var lastHealKey: String = ""
-    private var justReturnedLobby: Boolean = false
     private var answerSubmitting = false
     private var localConfigVersion = 0L
     private var lastAppliedConfigVersion = 0L
 
     var localChosen by mutableStateOf<Int?>(null)
         private set
+
+    /** 一条表情特效：mine=true 是我发出的（原地播放），false 是对手发来的 */
+    data class ReactionFx(val key: Long, val kind: String, val mine: Boolean)
+
+    /** 屏幕上的表情特效队列（UI 播完调用 consumeReactionFx 移除） */
+    val reactionFx = mutableStateListOf<ReactionFx>()
+
+    /** 本题还剩几次表情（每题 5 次，服务端同样校验） */
+    var reactionsLeft by mutableIntStateOf(REACTIONS_PER_ROUND)
+        private set
+
+    private var reactionCursor: Long = 0L
+    private var reactionRound: Int = -1
 
     private fun updateClock(s: BattleState) {
         clockOffsetMs = s.serverNow - System.currentTimeMillis()
@@ -142,6 +158,9 @@ class BattleSession(
         localConfigVersion = 0
         lastAppliedConfigVersion = 0
         localChosen = null
+        // 换房 / 重新建房时清掉上一段的返回标记，避免跨房残留
+        returnedKey = ""
+        lastHealKey = ""
     }
 
     private fun startLoops() {
@@ -186,20 +205,34 @@ class BattleSession(
         val withToken = if (s.token.isBlank() && prevToken.isNotBlank()) s.copy(token = prevToken) else s
         updateClock(withToken)
         state = withToken
+
+        // 表情：按 id 游标消费，避免轮询重复播放；静音时丢弃对手的表情
+        for (r in withToken.reactions) {
+            if (r.id <= reactionCursor) continue
+            reactionCursor = r.id
+            if (r.side != side && !profile.muteBattleReactions.value) {
+                reactionFx += ReactionFx(r.id, r.kind, mine = false)
+            }
+        }
+        // 每题重置可发次数（countdown 时 round 已经切到新题）
+        if ((withToken.phase == "countdown" || withToken.phase == "playing") && withToken.round != reactionRound) {
+            reactionRound = withToken.round
+            reactionsLeft = REACTIONS_PER_ROUND
+        }
         if (withToken.phase == "uploading" || withToken.phase == "countdown" || withToken.phase == "playing" || withToken.phase == "lobby") {
-            // 新一局开始（或已在等待大厅）：清掉上一局的结算标记，否则同房号第二局会误判「已看过结算」而跳过结算页
-            if (withToken.phase != "lobby") lastFinishedCodeRound = ""
+            // 答题中 / 大厅 / 开局准备：都在等待厅视图；结算标记按「房号-题号」记，不需要在这里清
             inWaitingRoom = true
         } else if (withToken.phase == "finished") {
-            // 进入结算页：只有用户点了「返回等待房间」才置 true
-            if (lastFinishedCodeRound != "${withToken.code}-${withToken.round}" && !justReturnedLobby) {
-                inWaitingRoom = false
-                lastFinishedCodeRound = "${withToken.code}-${withToken.round}"
-            }
-            justReturnedLobby = false
-            // 自愈：本地已在大厅视图但服务端仍认为我没返回（例如结算页被跳过），主动补一次 back_lobby，避免双方卡死
+            // 结算卡显示条件：这一局我还没点过「返回等待房间」（按局记录，跨局不残留）
+            inWaitingRoom = !BattleUiState.shouldShowSettlement(
+                phase = withToken.phase,
+                code = withToken.code,
+                round = withToken.round,
+                returnedKey = returnedKey,
+            )
+            // 自愈只兜「我点过返回但服务端没记住」，绝不再把「在大厅视图」当成用户意图
             val selfBack = withToken.inLobby[side ?: "host"] ?: false
-            if (inWaitingRoom && !selfBack) {
+            if (BattleUiState.shouldHealBackLobby(withToken.code, withToken.round, returnedKey, selfBack)) {
                 val healKey = "${withToken.code}-${withToken.round}-heal"
                 if (lastHealKey != healKey) {
                     lastHealKey = healKey
@@ -269,7 +302,8 @@ class BattleSession(
                     correctIndex = q.correctIndex,
                     mode = q.mode.key,
                     guessStartSec = q.guessStartSec,
-                    clipSeconds = q.clipSeconds,
+                    // 对战统一 10 秒听歌片段（单机仍按难度 12/8/5 秒，互不影响）
+                    clipSeconds = minOf(q.clipSeconds, BATTLE_CLIP_SECONDS),
                     chorusStartSec = q.chorusStartSec,
                     chorusSeconds = q.chorusSeconds,
                     fullLength = q.fullLength,
@@ -369,10 +403,41 @@ class BattleSession(
 
     fun rematch() = backToLobby()
 
+    /** 发送一个表情：本地先飞，再通知网关（局域网延迟低，体验上等同实时） */
+    fun emitReaction(kind: String) {
+        val s = state ?: return
+        if (s.phase != "countdown" && s.phase != "playing" && s.phase != "reveal") return
+        if (reactionsLeft <= 0) return
+        reactionsLeft -= 1
+        reactionFx += ReactionFx(System.nanoTime(), kind, mine = true)
+        scope.launch {
+            try {
+                val next = withContext(Dispatchers.IO) { client.reaction(code, token, kind) }
+                applyState(next)
+            } catch (e: Exception) {
+                reactionsLeft += 1
+                notice = e.message ?: "表情没发出去"
+            }
+        }
+    }
+
+    /** UI 播完一条特效后出队 */
+    fun consumeReactionFx(key: Long) {
+        reactionFx.removeAll { it.key == key }
+    }
+
+    /** 房间内开关：不接收对手表情（自己仍可发） */
+    fun setMuteReactions(mute: Boolean) = profile.setMuteBattleReactions(mute)
+
+    /** 房间内「接收对手表情」开关的真实状态（持久化在 ProfileStore） */
+    val muteOpponentReactions: kotlinx.coroutines.flow.StateFlow<Boolean>
+        get() = profile.muteBattleReactions
+
     /** 返回等待大厅：先本地切回大厅视图，再通知网关；双方都回来后网关才正式切 lobby 并允许开局 */
     fun backToLobby() {
         inWaitingRoom = true
-        justReturnedLobby = true
+        // 记录「这一局已返回」：即使服务端这次没记住，也只补发这一局
+        returnedKey = BattleUiState.roundKey(code, state?.round ?: 0)
         scope.launch {
             try {
                 val s = withContext(Dispatchers.IO) { client.backLobby(code, token) }
@@ -412,3 +477,9 @@ class BattleSession(
 
     fun clearNotice() { notice = null }
 }
+
+/** 对战听歌片段统一 10 秒 */
+private const val BATTLE_CLIP_SECONDS = 10
+
+/** 每题可发表情次数（宽松限制；服务端同样按 5 次校验） */
+private const val REACTIONS_PER_ROUND = 5

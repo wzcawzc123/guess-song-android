@@ -50,6 +50,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInRoot
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
@@ -163,7 +167,7 @@ fun BattleScreen(vm: GameViewModel, battle: BattleSession, onExit: () -> Unit) {
                         customArtistsText = entryArtistsText, onCustomArtistsChange = { entryArtistsText = it },
                     )
                     s == null || s.phase == "lobby" || s.phase == "uploading" || (s.phase == "finished" && battle.inWaitingRoom) -> BattleRoomLobby(vm, battle)
-                    s.phase == "finished" -> BattleFinishedView(battle)
+                    s.phase == "finished" -> BattleFinishedView(vm, battle)
                     else -> BattlePlayView(battle)
                 }
             }
@@ -612,6 +616,22 @@ private fun BattleRoomLobby(vm: GameViewModel, battle: BattleSession) {
             }
         }
 
+        // 表情静音开关（放在房间里，只影响接收；自己仍可发）
+        val muted by battle.muteOpponentReactions.collectAsState()
+        Spacer(Modifier.height(10.dp))
+        Row(
+            Modifier.fillMaxWidth().padding(horizontal = 6.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text("接收对手表情", color = Brand.WhiteDim, fontSize = 12.sp, modifier = Modifier.weight(1f))
+            Text(
+                if (muted) "已关闭" else "已开启",
+                color = if (muted) Brand.WhiteDim else Brand.MintBright,
+                fontSize = 12.sp,
+                modifier = Modifier.stageClickable { battle.setMuteReactions(!muted) }.padding(6.dp),
+            )
+        }
+
         val hostInLobby = s.inLobby["host"] ?: true
         val guestInLobby = s.inLobby["guest"] ?: true
         val bothInLobby = hostInLobby && guestInLobby && s.players.guest.joined && (s.phase == "lobby" || s.phase == "uploading")
@@ -705,11 +725,24 @@ private fun BattlePlayView(battle: BattleSession) {
     val oppPlayer = if (mySide == "host") s.players.guest else s.players.host
     val q = s.questions.getOrNull(s.round) ?: return
 
+    // 表情飞行用的三个锚点（头像中心、唱片中心），由布局实时上报，避免算死坐标
+    var myAvatarPos by remember { mutableStateOf(Offset.Zero) }
+    var oppAvatarPos by remember { mutableStateOf(Offset.Zero) }
+    var vinylPos by remember { mutableStateOf(Offset.Zero) }
+    var reactionOpen by remember { mutableStateOf(false) }
+
+    Box(Modifier.fillMaxSize()) {
     Column(Modifier.fillMaxSize().statusBarsPadding().padding(top = 64.dp).padding(horizontal = 22.dp)) {
         // 顶部对决比分条（带头像昵称）
         Row(Modifier.fillMaxWidth().padding(top = 4.dp), verticalAlignment = Alignment.CenterVertically) {
             Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) {
-                AvatarBadge(myPlayer.avatar, myPlayer.name, 30)
+                Box(
+                    Modifier.onGloballyPositioned { c ->
+                        myAvatarPos = c.positionInRoot() + Offset(c.size.width / 2f, c.size.height / 2f)
+                    },
+                ) {
+                    AvatarBadge(myPlayer.avatar, myPlayer.name, 30)
+                }
                 Spacer(Modifier.width(8.dp))
                 Column {
                     Text(myPlayer.name.ifBlank { "我" }, color = Brand.MintBright, fontSize = 11.sp, maxLines = 1)
@@ -738,7 +771,13 @@ private fun BattlePlayView(battle: BattleSession) {
                     Text("${oppPlayer.score}", color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.Light)
                 }
                 Spacer(Modifier.width(8.dp))
-                AvatarBadge(oppPlayer.avatar, oppPlayer.name, 30)
+                Box(
+                    Modifier.onGloballyPositioned { c ->
+                        oppAvatarPos = c.positionInRoot() + Offset(c.size.width / 2f, c.size.height / 2f)
+                    },
+                ) {
+                    AvatarBadge(oppPlayer.avatar, oppPlayer.name, 30)
+                }
             }
         }
         Spacer(Modifier.height(8.dp))
@@ -769,7 +808,13 @@ private fun BattlePlayView(battle: BattleSession) {
             } else {
                 val audioSt by battle.audio.state.collectAsState()
                 val angle = com.xune.guesssong.ui.design.rememberVinylRotation(periodMs = if (audioSt.isPlaying) 5000 else 12000).value
-                VinylDisc(angle = angle, size = 124.dp)
+                Box(
+                    Modifier.onGloballyPositioned { c ->
+                        vinylPos = c.positionInRoot() + Offset(c.size.width / 2f, c.size.height / 2f)
+                    },
+                ) {
+                    VinylDisc(angle = angle, size = 124.dp)
+                }
             }
             Spacer(Modifier.height(12.dp))
             if (s.phase == "reveal") {
@@ -826,11 +871,35 @@ private fun BattlePlayView(battle: BattleSession) {
             Spacer(Modifier.height(12.dp))
         }
     }
+
+    // 表情坞：对局阶段可见（大厅/结算不显示）
+    ReactionDock(
+        expanded = reactionOpen,
+        onToggle = { reactionOpen = !reactionOpen },
+        left = battle.reactionsLeft,
+        visible = s.phase == "countdown" || s.phase == "playing" || s.phase == "reveal",
+        onSend = { kind ->
+            reactionOpen = false
+            battle.emitReaction(kind)
+        },
+    )
+
+    // 表情飞行层
+    ReactionFlightLayer(
+        events = battle.reactionFx,
+        myAvatar = myAvatarPos,
+        oppAvatar = oppAvatarPos,
+        vinylCenter = vinylPos,
+        onDone = battle::consumeReactionFx,
+    )
+    }
 }
 
 @Composable
-private fun BattleFinishedView(battle: BattleSession) {
+private fun BattleFinishedView(vm: GameViewModel, battle: BattleSession) {
     val s = battle.state ?: return
+    val persisted by vm.store.state.collectAsState()
+    val favKeys = persisted.favorites.map { it.key }.toSet()
     val mySide = battle.side ?: "host"
     val oppSide = if (mySide == "host") "guest" else "host"
     val myScore = if (mySide == "host") s.players.host.score else s.players.guest.score
@@ -911,6 +980,40 @@ private fun BattleFinishedView(battle: BattleSession) {
                             textAlign = TextAlign.End,
                         )
                     }
+                    // 收藏 / 分享 / 听完整版：全部复用现有能力（收藏夹、系统分享、直达音乐 App）
+                    Row(
+                        Modifier.fillMaxWidth().padding(start = 24.dp, bottom = 9.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        val ctx = LocalContext.current
+                        val fav = favKeys.contains(q.song.songKey)
+                        val dim = Color(0x59FFFFFF)
+                        Text(
+                            if (fav) "已收藏" else "收藏",
+                            color = if (fav) Brand.Gold else dim,
+                            fontSize = 11.sp,
+                            modifier = Modifier.stageClickable { vm.toggleFavorite(q.song) }.padding(vertical = 2.dp),
+                        )
+                        Text("·", color = Color(0x26FFFFFF), fontSize = 11.sp, modifier = Modifier.padding(horizontal = 9.dp))
+                        Text(
+                            "分享",
+                            color = dim,
+                            fontSize = 11.sp,
+                            modifier = Modifier.stageClickable {
+                                shareText(ctx, "我在《弦音》对战里猜到了《${q.song.title}》—— ${q.song.artist}")
+                            }.padding(vertical = 2.dp),
+                        )
+                        Text("·", color = Color(0x26FFFFFF), fontSize = 11.sp, modifier = Modifier.padding(horizontal = 9.dp))
+                        val fullUrl = fullVersionUrlOf(q.song.id, q.song.qqMusicUrl, q.song.externalUrl)
+                        Text(
+                            "听完整版",
+                            color = if (fullUrl.isBlank()) Color(0x26FFFFFF) else dim,
+                            fontSize = 11.sp,
+                            modifier = if (fullUrl.isBlank()) Modifier else
+                                Modifier.stageClickable { openFullVersion(ctx, fullUrl) }.padding(vertical = 2.dp),
+                        )
+                    }
+
                     // 用户点名的「歌名下方的线条」：每首歌下方一条细线（最后一首也保留轻微收边线或去除）
                     Box(
                         Modifier

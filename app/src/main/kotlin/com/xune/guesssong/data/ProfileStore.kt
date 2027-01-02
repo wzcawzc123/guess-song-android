@@ -21,6 +21,15 @@ class ProfileStore(context: Context) {
     private val _avatarBase64 = MutableStateFlow(prefs.getString("avatar_b64", "").orEmpty())
     val avatarBase64: StateFlow<String> = _avatarBase64
 
+    /** 对战里是否接收对手的表情（默认接收；静音只影响接收，不影响自己发） */
+    private val _muteBattleReactions = MutableStateFlow(prefs.getBoolean("mute_battle_reactions", false))
+    val muteBattleReactions: StateFlow<Boolean> = _muteBattleReactions
+
+    fun setMuteBattleReactions(mute: Boolean) {
+        prefs.edit().putBoolean("mute_battle_reactions", mute).apply()
+        _muteBattleReactions.value = mute
+    }
+
     fun setNickname(name: String) {
         val clean = name.trim().take(12).ifBlank { "乐迷" }
         prefs.edit().putString("nickname", clean).apply()
