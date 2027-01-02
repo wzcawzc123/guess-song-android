@@ -59,32 +59,6 @@ val BATTLE_REACTIONS = listOf(
 fun reactionResOf(kind: String): Int =
     BATTLE_REACTIONS.firstOrNull { it.key == kind }?.res ?: R.drawable.emoji_niua
 
-/** 线描笑眼图标：两条上弯弧 + 一条嘴弧，和「字与线」同语言 */
-@Composable
-fun SmileyGlyph(color: Color = Brand.MintBright, enabled: Boolean = true, size: Int = 22) {
-    val alpha = if (enabled) 1f else 0.35f
-    Canvas(Modifier.size(size.dp)) {
-        val w = this.size.width
-        val h = this.size.height
-        val stroke = Stroke(width = w * 0.075f, cap = StrokeCap.Round)
-        val c = color.copy(alpha = alpha)
-        // 左眼、右眼：上弯的短弧
-        drawArc(
-            color = c, startAngle = 200f, sweepAngle = 140f, useCenter = false, style = stroke,
-            topLeft = Offset(w * 0.10f, h * 0.22f), size = androidx.compose.ui.geometry.Size(w * 0.26f, h * 0.22f),
-        )
-        drawArc(
-            color = c, startAngle = 200f, sweepAngle = 140f, useCenter = false, style = stroke,
-            topLeft = Offset(w * 0.62f, h * 0.22f), size = androidx.compose.ui.geometry.Size(w * 0.26f, h * 0.22f),
-        )
-        // 嘴：下弯弧
-        drawArc(
-            color = c, startAngle = 20f, sweepAngle = 140f, useCenter = false, style = stroke,
-            topLeft = Offset(w * 0.26f, h * 0.46f), size = androidx.compose.ui.geometry.Size(w * 0.48f, h * 0.30f),
-        )
-    }
-}
-
 /**
  * 表情坞：底部一个笑眼按钮，点开沿半圆展开 8 枚表情，再点收起。
  *
@@ -153,14 +127,19 @@ fun ReactionDock(
             modifier = Modifier
                 .offset { IntOffset((cx - with(density) { 26.dp.toPx() }).toInt(), (cy - with(density) { 26.dp.toPx() }).toInt()) }
                 .size(52.dp)
-                .graphicsLayer { alpha = if (expanded) 0.55f else 1f }
-                .clip(CircleShape)
-                .background(Color(0xA6121E24))
-                .border(1.dp, if (expanded) Brand.Mint.copy(alpha = 0.6f) else Color(0x26FFFFFF), CircleShape)
+                .graphicsLayer {
+                    alpha = if (left > 0) 1f else 0.4f
+                    if (expanded) rotationZ = -8f
+                }
                 .stageClickable(scaleTo = 0.94f) { onToggle() },
             contentAlignment = Alignment.Center,
         ) {
-            SmileyGlyph(enabled = left > 0)
+            // 图标库里的薄荷猫脸（自带圆底），比自绘更贴合现有图标语言
+            Image(
+                painter = painterResource(R.drawable.icon_61_cat_face),
+                contentDescription = "表情",
+                modifier = Modifier.size(52.dp),
+            )
         }
 
         // 剩余次数：按钮下方 5 个小点

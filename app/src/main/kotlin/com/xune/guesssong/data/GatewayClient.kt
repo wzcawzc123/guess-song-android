@@ -62,6 +62,7 @@ class GatewayClient(
         artist: String? = null,
         limit: Int = 100,
         offset: Int = 0,
+        lyrics: Boolean = false,
     ): TracksPageDto {
         val params = buildMap {
             if (!category.isNullOrBlank()) put("category", category)
@@ -69,6 +70,8 @@ class GatewayClient(
             put("limit", limit.toString())
             put("offset", offset.toString())
             put("audio", "false")
+            // 建题库只要元数据：网关默认会逐首抓歌词，混搭 12 分类会被拖到一两分钟
+            put("lyrics", lyrics.toString())
         }
         return request("/tracks", params = params)
     }
