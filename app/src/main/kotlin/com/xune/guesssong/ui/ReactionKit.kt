@@ -17,6 +17,11 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -81,24 +86,14 @@ val BATTLE_REACTIONS = listOf(
 fun reactionResOf(kind: String): Int =
     BATTLE_REACTIONS.firstOrNull { it.key == kind }?.res ?: R.drawable.emoji_niua
 
-/**
- * 双层微弧扇面的槽位坐标（相对按钮中心，单位 dp，y 向上为正）。
- *
- * 为什么不用单道半圆：8 枚 40dp 圆片排在一条弧上，弦距只有 ~46dp，圆片几乎贴上，
- * 也塞不下「牛啊」这类词标签。改成 2×4 的浅弧扇面后：
- * - 列距 78dp，圆片之间留近 40dp 空白，每枚下方都有词；
- * - 两行各自微弯（中间高两端低），保留「扇面展开」的弧线感；
- * - 面板最高点在按钮上方 156dp，配合按钮贴近底部，不会压到上面的选项。
- */
-private val SLOT_DX = listOf(-117f, -39f, 39f, 117f, -117f, -39f, 39f, 117f)
-private val SLOT_DY = listOf(66f, 72f, 72f, 66f, 122f, 128f, 128f, 122f)
-
-/** 展开顺序：近排中间两枚先绽开 → 近排两侧 → 远排中间 → 远排两侧；收起时倒序 */
 private val OPEN_ORDER = listOf(1, 2, 0, 3, 5, 6, 4, 7)
 
 /**
- * 表情坞：底部猫脸按钮，点开沿双层浅弧扇面展开，再点（或点空白）收起。
- * 发送后不收起，方便在揭晓窗口里连续表达。
+ * 表情面板（布局流内组件）：调用方把它放在选项区下方。
+ *
+ * 为什么不再用全屏浮层：浮层往上展开会直接压在 C / D 选项上（实测截图反馈）。
+ * 放进正常布局流后，展开时面板把自己的高度从 0 撑到 148dp，把上方内容整体往上顶，
+ * 结构上不可能遮挡选项；同时不再拦截全屏点击，面板开着也能直接点选项作答。
  */
 @Composable
 fun ReactionDock(
@@ -109,9 +104,7 @@ fun ReactionDock(
     onSend: (String) -> Unit,
 ) {
     if (!visible) return
-    val density = LocalDensity.current
     val scope = rememberCoroutineScope()
-    val bottomInset = WindowInsets.navigationBars.getBottom(density).toFloat()
 
     val progress = remember { List(BATTLE_REACTIONS.size) { Animatable(0f) } }
     val kicks = remember { List(BATTLE_REACTIONS.size) { Animatable(0f) } }
@@ -122,167 +115,149 @@ fun ReactionDock(
             if (expanded) {
                 OPEN_ORDER.forEachIndexed { rank, idx ->
                     launch {
-                        delay(rank * 24L)
+                        delay(rank * 22L)
                         progress[idx].animateTo(
                             1f,
-                            spring(dampingRatio = 0.68f, stiffness = Spring.StiffnessMedium),
+                            spring(dampingRatio = 0.7f, stiffness = Spring.StiffnessMedium),
                         )
                     }
                 }
             } else {
-                // 外排先收、近排后收，像扇子合拢
                 OPEN_ORDER.asReversed().forEachIndexed { rank, idx ->
                     launch {
-                        delay(rank * 12L)
-                        progress[idx].animateTo(0f, tween(120, easing = LinearEasing))
+                        delay(rank * 8L)
+                        progress[idx].animateTo(0f, tween(110, easing = LinearEasing))
                     }
                 }
             }
         }
     }
 
-    BoxWithConstraints(Modifier.fillMaxSize()) {
-        val wPx = with(density) { maxWidth.toPx() }
-        val hPx = with(density) { maxHeight.toPx() }
-        val cx = wPx / 2f
-        // 按钮放在手势导航区上方，整个扇面往下落，远离选项区
-        val cy = hPx - bottomInset - with(density) { 44.dp.toPx() }
+    val panelHeight by androidx.compose.animation.core.animateDpAsState(
+        targetValue = if (expanded) 148.dp else 0.dp,
+        animationSpec = tween(if (expanded) 240 else 160),
+        label = "reactionPanelHeight",
+    )
 
-        // 展开时点空白处收起（透明层拦截点击，不压暗背景，也防止误点下面的选项）
-        if (expanded) {
-            Box(
-                Modifier
-                    .fillMaxSize()
-                    .clickable(
-                        interactionSource = remember { MutableInteractionSource() },
-                        indication = null,
-                        onClick = onToggle,
-                    ),
-            )
-        }
-
-        // 8 枚表情（槽位 → 词）
-        BATTLE_REACTIONS.forEachIndexed { index, spec ->
-            val p = progress[index].value
-            if (p <= 0.01f) return@forEachIndexed
-            val kick = kicks[index].value
-            val kickWave = if (kick in 0.001f..0.999f) sin(kick * PI.toFloat()) else 0f
-
-            val dx = with(density) { SLOT_DX[index].dp.toPx() } * p
-            val dyUp = with(density) { SLOT_DY[index].dp.toPx() } * p
-            // 发射反馈：圆片沿自己所在方向向外轻轻一顶再弹回
-            val len = kotlin.math.hypot(dx, dyUp).coerceAtLeast(1f)
-            val extra = with(density) { 12.dp.toPx() } * kickWave
-            val ox = cx + dx + dx / len * extra
-            val oy = cy - dyUp - dyUp / len * extra
-
-            val alpha = p.coerceIn(0f, 1f)
-            val scale = (0.35f + 0.65f * p).coerceIn(0.2f, 1.15f)
-            val enabled = left > 0
-            val unitW = with(density) { 64.dp.toPx() }
-            val unitTop = oy - with(density) { 20.dp.toPx() }
-
+    Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(panelHeight)
+                .clipToBounds(),
+        ) {
             Column(
-                modifier = Modifier
-                    .offset { IntOffset((ox - unitW / 2).toInt(), unitTop.toInt()) }
-                    .width(64.dp)
-                    .graphicsLayer {
-                        this.alpha = alpha
-                        scaleX = scale
-                        scaleY = scale
-                    },
-                horizontalAlignment = Alignment.CenterHorizontally,
+                modifier = Modifier.fillMaxWidth().padding(top = 4.dp, bottom = 6.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                Box(
-                    modifier = Modifier
-                        .size(40.dp)
-                        .clip(CircleShape)
-                        .background(Color(0xF214232A))
-                        .border(
-                            1.dp,
-                            if (index == lastSentIndex && left > 0) Brand.Mint.copy(alpha = 0.8f)
-                            else Color(0x2EFFFFFF),
-                            CircleShape,
-                        )
-                        .stageClickable(scaleTo = 0.86f) {
-                            if (!enabled) return@stageClickable
-                            lastSentIndex = index
-                            scope.launch {
-                                kicks[index].snapTo(0f)
-                                kicks[index].animateTo(1f, tween(280))
+                listOf(0, 1).forEach { rowIdx ->
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceEvenly,
+                    ) {
+                        for (col in 0 until 4) {
+                            val index = rowIdx * 4 + col
+                            val spec = BATTLE_REACTIONS[index]
+                            val p = progress[index].value
+                            val kick = kicks[index].value
+                            val kickWave = if (kick in 0.001f..0.999f) sin(kick * PI.toFloat()) else 0f
+                            val enabled = left > 0
+                            Column(
+                                modifier = Modifier
+                                    .width(64.dp)
+                                    .graphicsLayer {
+                                        alpha = p.coerceIn(0f, 1f)
+                                        val sc = (0.4f + 0.6f * p + 0.08f * kickWave).coerceIn(0.2f, 1.12f)
+                                        scaleX = sc
+                                        scaleY = sc
+                                    },
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                            ) {
+                                Box(
+                                    modifier = Modifier
+                                        .size(38.dp)
+                                        .clip(CircleShape)
+                                        .background(Color(0xF214232A))
+                                        .border(
+                                            1.dp,
+                                            if (index == lastSentIndex && enabled) Brand.Mint.copy(alpha = 0.85f)
+                                            else Color(0x2EFFFFFF),
+                                            CircleShape,
+                                        )
+                                        .stageClickable(scaleTo = 0.86f) {
+                                            if (!enabled) return@stageClickable
+                                            lastSentIndex = index
+                                            scope.launch {
+                                                kicks[index].snapTo(0f)
+                                                kicks[index].animateTo(1f, tween(280))
+                                            }
+                                            onSend(spec.key)
+                                        },
+                                    contentAlignment = Alignment.Center,
+                                ) {
+                                    Image(
+                                        painter = painterResource(spec.res),
+                                        contentDescription = spec.label,
+                                        modifier = Modifier
+                                            .size(24.dp)
+                                            .graphicsLayer { this.alpha = if (enabled) 1f else 0.4f },
+                                    )
+                                }
+                                Text(
+                                    text = spec.label,
+                                    color = if (enabled) Color(0xD9FFFFFF) else Color(0x55FFFFFF),
+                                    fontSize = 11.sp,
+                                    fontWeight = FontWeight.Normal,
+                                    textAlign = TextAlign.Center,
+                                    maxLines = 1,
+                                    modifier = Modifier.padding(top = 3.dp),
+                                )
                             }
-                            onSend(spec.key)
-                        },
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Image(
-                        painter = painterResource(spec.res),
-                        contentDescription = spec.label,
-                        modifier = Modifier
-                            .size(26.dp)
-                            .graphicsLayer { this.alpha = if (enabled) 1f else 0.4f },
-                    )
+                        }
+                    }
                 }
-                Text(
-                    text = spec.label,
-                    color = if (enabled) Color(0xD9FFFFFF) else Color(0x55FFFFFF),
-                    fontSize = 11.sp,
-                    fontWeight = FontWeight.Normal,
-                    textAlign = TextAlign.Center,
-                    maxLines = 1,
-                    modifier = Modifier.padding(top = 4.dp),
-                )
             }
         }
 
-        // 按钮：miuix 线性 Smile 矢量图标 + 极细圆环，贴合「字与线」
-        val btnPx = with(density) { 44.dp.toPx() }
         Box(
-            modifier = Modifier
-                .offset { IntOffset((cx - btnPx / 2).toInt(), (cy - btnPx / 2).toInt()) }
-                .size(44.dp)
-                .clip(CircleShape)
-                .background(Color(0xB814232A))
-                .border(0.6.dp, if (expanded) Brand.Mint.copy(alpha = 0.65f) else Color(0x2BFFFFFF), CircleShape)
-                .graphicsLayer {
-                    scaleX = if (expanded) 0.94f else 1f
-                    scaleY = scaleX
-                }
-                .stageClickable(scaleTo = 0.92f) { onToggle() },
+            modifier = Modifier.size(58.dp),
             contentAlignment = Alignment.Center,
         ) {
-            Icon(
-                painter = rememberSymbolPainter(MiuixIcons.Symbol.Smile),
-                contentDescription = "表情",
-                tint = Brand.MintBright.copy(alpha = if (left > 0) 0.95f else 0.4f),
+            Box(
                 modifier = Modifier
-                    .size(22.dp)
-                    .graphicsLayer { rotationZ = if (expanded) 180f else 0f },
-            )
-        }
-
-        // 刻度环：只在展开或有剩余次数变化时显示一圈极细的弧段
-        val ringSize = with(density) { 62.dp.toPx() }
-        Canvas(
-            modifier = Modifier
-                .offset { IntOffset((cx - ringSize / 2).toInt(), (cy - ringSize / 2).toInt()) }
-                .size(62.dp)
-                .graphicsLayer { this.alpha = if (left < 5 || expanded) 1f else 0f },
-        ) {
-            val r = size.minDimension / 2f - 1.5f
-            val topLeft = Offset(center.x - r, center.y - r)
-            val arcSize = Size(r * 2, r * 2)
-            repeat(5) { i ->
-                val start = -90f + i * 72f - 24f
-                drawArc(
-                    color = if (i < left) Brand.MintBright.copy(alpha = 0.85f) else Color(0x26FFFFFF),
-                    startAngle = start,
-                    sweepAngle = 48f,
-                    useCenter = false,
-                    topLeft = topLeft,
-                    size = arcSize,
-                    style = Stroke(width = 2f, cap = StrokeCap.Round),
+                    .size(44.dp)
+                    .clip(CircleShape)
+                    .background(Color(0xB814232A))
+                    .border(0.6.dp, if (expanded) Brand.Mint.copy(alpha = 0.65f) else Color(0x2BFFFFFF), CircleShape)
+                    .stageClickable(scaleTo = 0.92f) { onToggle() },
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(
+                    painter = rememberSymbolPainter(MiuixIcons.Symbol.Smile),
+                    contentDescription = "表情",
+                    tint = Brand.MintBright.copy(alpha = if (left > 0) 0.95f else 0.4f),
+                    modifier = Modifier
+                        .size(22.dp)
+                        .graphicsLayer { rotationZ = if (expanded) 180f else 0f },
                 )
+            }
+            if (left < 5 || expanded) {
+                Canvas(Modifier.size(54.dp)) {
+                    val r = size.minDimension / 2f - 1.5f
+                    val topLeft = Offset(center.x - r, center.y - r)
+                    val arcSize = Size(r * 2, r * 2)
+                    repeat(5) { i ->
+                        drawArc(
+                            color = if (i < left) Brand.MintBright.copy(alpha = 0.85f) else Color(0x26FFFFFF),
+                            startAngle = -90f + i * 72f - 24f,
+                            sweepAngle = 48f,
+                            useCenter = false,
+                            topLeft = topLeft,
+                            size = arcSize,
+                            style = Stroke(width = 2f, cap = StrokeCap.Round),
+                        )
+                    }
+                }
             }
         }
     }

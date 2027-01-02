@@ -778,7 +778,10 @@ private fun BattlePlayView(battle: BattleSession) {
                         )
                     }
                     Column(
-                        modifier = Modifier.weight(0.56f).padding(start = 40.dp),
+                        modifier = Modifier
+                            .weight(0.56f)
+                            .padding(start = 40.dp)
+                            .verticalScroll(rememberScrollState()),
                         verticalArrangement = Arrangement.Center,
                     ) {
                         BattleRoundRuler(
@@ -791,15 +794,30 @@ private fun BattlePlayView(battle: BattleSession) {
                             phase = s.phase, myChosen = battle.localChosen,
                             rowHeight = 58.dp, onChoose = battle::choose,
                         )
+                        ReactionDock(
+                            expanded = reactionOpen,
+                            onToggle = { reactionOpen = !reactionOpen },
+                            left = battle.reactionsLeft,
+                            visible = s.phase == "countdown" || s.phase == "playing" || s.phase == "reveal",
+                            onSend = { kind -> battle.emitReaction(kind) },
+                        )
                     }
                 }
             } else {
                 // 手机竖屏 / 平板竖屏：一条中轴贯穿，左右对台
+                val playScroll = rememberScrollState()
+                LaunchedEffect(reactionOpen) {
+                    if (reactionOpen) {
+                        // 等面板高度动画（240ms）结束再滚到底，确保滚到真实最大偏移
+                        kotlinx.coroutines.delay(250)
+                        playScroll.animateScrollTo(playScroll.maxValue)
+                    }
+                }
                 Column(
                     modifier = Modifier
                         .fillMaxHeight()
                         .widthIn(max = 560.dp)
-                        .verticalScroll(rememberScrollState())
+                        .verticalScroll(playScroll)
                         .padding(horizontal = 22.dp, vertical = 8.dp),
                     horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
@@ -826,18 +844,18 @@ private fun BattlePlayView(battle: BattleSession) {
                         phase = s.phase, myChosen = battle.localChosen,
                         rowHeight = 52.dp, onChoose = battle::choose,
                     )
-                    Spacer(Modifier.height(110.dp))
+                    Spacer(Modifier.height(4.dp))
+                    ReactionDock(
+                        expanded = reactionOpen,
+                        onToggle = { reactionOpen = !reactionOpen },
+                        left = battle.reactionsLeft,
+                        visible = s.phase == "countdown" || s.phase == "playing" || s.phase == "reveal",
+                        onSend = { kind -> battle.emitReaction(kind) },
+                    )
+                    Spacer(Modifier.height(20.dp))
                 }
             }
         }
-
-        ReactionDock(
-            expanded = reactionOpen,
-            onToggle = { reactionOpen = !reactionOpen },
-            left = battle.reactionsLeft,
-            visible = s.phase == "countdown" || s.phase == "playing" || s.phase == "reveal",
-            onSend = { kind -> battle.emitReaction(kind) },
-        )
 
         ReactionFlightLayer(
             events = battle.reactionFx,
